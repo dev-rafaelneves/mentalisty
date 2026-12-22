@@ -55,10 +55,19 @@ export default function DashboardLayout({
     return null;
   }
 
+  const emailHandle = workspace.user.email.split("@")[0]?.toLowerCase() ?? "";
+  const rawUserName = workspace.user.name.trim();
+  const resolvedDisplayName =
+    rawUserName && rawUserName.toLowerCase() !== emailHandle
+      ? rawUserName
+      : workspace.settings.pixRecipientName?.trim() ||
+        workspace.organization.name.replace(/^Consultório\s+/i, "").trim() ||
+        rawUserName;
+
   return (
     <DashboardShell
       workspaceName={workspace.organization.name}
-      userName={workspace.user.name}
+      userName={resolvedDisplayName}
       crpNumber={workspace.profile?.crpNumber}
       emailVerified={workspace.user.emailVerified}
     >

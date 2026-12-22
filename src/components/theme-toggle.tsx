@@ -21,24 +21,35 @@ export function ThemeToggle({
         onClick={toggleTheme}
         aria-label={
           isDark
-            ? "Alternar para modo claro editorial (Linen)"
-            : "Alternar para modo escuro noturno (Floresta Profunda)"
+            ? "Alternar para tema claro editorial"
+            : "Alternar para tema escuro noturno"
         }
         className={cn(
           "inline-flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/60 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted cursor-pointer",
           className,
         )}
       >
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
           {isDark ? (
-            <Moon className="h-3.5 w-3.5 text-terracotta" />
+            <Moon className="h-3.5 w-3.5 text-terracotta shrink-0" />
           ) : (
-            <Sun className="h-3.5 w-3.5 text-terracotta" />
+            <Sun className="h-3.5 w-3.5 text-terracotta shrink-0" />
           )}
-          <span>{isDark ? "Floresta Profunda" : "Editorial Claro"}</span>
+          <span>{isDark ? "Modo noturno" : "Modo claro"}</span>
         </span>
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-          {isDark ? "Escuro" : "Claro"}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition-colors",
+            isDark ? "bg-primary" : "bg-border-strong",
+          )}
+        >
+          <span
+            className={cn(
+              "inline-block h-3.5 w-3.5 rounded-full bg-surface shadow-xs transition-transform",
+              isDark ? "translate-x-4" : "translate-x-0.5",
+            )}
+          />
         </span>
       </button>
     );
@@ -55,7 +66,7 @@ export function ThemeToggle({
           : "Alternar para modo escuro noturno"
       }
       className={cn(
-        "inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground transition-all hover:border-border-strong hover:bg-surface-muted hover:text-foreground cursor-pointer",
+        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground transition-all hover:border-border-strong hover:bg-surface-muted hover:text-foreground cursor-pointer",
         className,
       )}
     >

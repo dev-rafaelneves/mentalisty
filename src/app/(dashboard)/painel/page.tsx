@@ -48,6 +48,10 @@ import {
 } from "@/modules/scheduling/service";
 import { SESSION_STATUS_META } from "@/modules/scheduling/validators";
 
+function pluralize(count: number, singular: string, plural: string): string {
+  return count === 1 ? singular : plural;
+}
+
 function getEditorialGreeting(): string {
   const hour = new Date().getHours();
   if (hour < 12) return "Bom dia";
@@ -177,7 +181,15 @@ export default function DashboardHomePage() {
 
   if (!workspace) return null;
 
-  const firstName = workspace.user.name.split(" ")[0];
+  const emailHandle = workspace.user.email.split("@")[0]?.toLowerCase() ?? "";
+  const rawUserName = workspace.user.name.trim();
+  const displayName =
+    rawUserName && rawUserName.toLowerCase() !== emailHandle
+      ? rawUserName
+      : workspace.settings.pixRecipientName?.trim() ||
+        workspace.organization.name.replace(/^Consultório\s+/i, "").trim() ||
+        rawUserName;
+  const firstName = displayName.split(/\s+/)[0] || "Psicólogo(a)";
 
   return (
     <div className="space-y-6">
@@ -204,7 +216,8 @@ export default function DashboardHomePage() {
                 {workspace.profile?.crpNumber ?? "não informado"}
               </span>{" "}
               · Plano {workspace.subscription.planName} ·{" "}
-              {patientMetrics.withLgpdConsent}/{patientMetrics.total} termos LGPD
+              {patientMetrics.withLgpdConsent}/{patientMetrics.total}{" "}
+              {pluralize(patientMetrics.total, "termo LGPD", "termos LGPD")}
             </p>
           </div>
 
@@ -260,8 +273,8 @@ export default function DashboardHomePage() {
               </p>
               <p className="mt-0.5 font-mono text-2xl font-semibold text-foreground tabular-nums">
                 {loadingData ? "..." : agendaSummary.weekTotalCount}
-                <span className="ml-1 font-sans text-xs font-normal text-muted-foreground">
-                  sessões
+                <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
+                  {pluralize(agendaSummary.weekTotalCount, "sessão", "sessões")}
                 </span>
               </p>
             </div>
@@ -281,7 +294,14 @@ export default function DashboardHomePage() {
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-foreground">
                 <Users className="h-4 w-4" />
               </span>
-              <Badge tone="neutral">{patientMetrics.withAnamnesis} anamneses</Badge>
+              <Badge tone="neutral">
+                {patientMetrics.withAnamnesis}{" "}
+                {pluralize(
+                  patientMetrics.withAnamnesis,
+                  "anamnese",
+                  "anamneses",
+                )}
+              </Badge>
             </div>
             <div>
               <p className="text-xs font-medium text-muted-foreground">
@@ -311,7 +331,12 @@ export default function DashboardHomePage() {
                 <FileCheck2 className="h-4 w-4" />
               </span>
               <Badge tone="success">
-                {clinicalMetrics.privateNotesCount} privadas
+                {clinicalMetrics.privateNotesCount}{" "}
+                {pluralize(
+                  clinicalMetrics.privateNotesCount,
+                  "privada",
+                  "privadas",
+                )}
               </Badge>
             </div>
             <div>
@@ -320,14 +345,24 @@ export default function DashboardHomePage() {
               </p>
               <p className="mt-0.5 font-mono text-2xl font-semibold text-foreground tabular-nums">
                 {loadingData ? "..." : clinicalMetrics.finalizedEvolutionsCount}
-                <span className="ml-1 font-sans text-xs font-normal text-muted-foreground">
-                  finalizadas
+                <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground">
+                  {pluralize(
+                    clinicalMetrics.finalizedEvolutionsCount,
+                    "finalizada",
+                    "finalizadas",
+                  )}
                 </span>
               </p>
             </div>
             <p className="text-xs text-muted-foreground">
-              {clinicalMetrics.draftEvolutionsCount} rascunho(s) ·{" "}
-              {recentLogsCount} logs auditados
+              {clinicalMetrics.draftEvolutionsCount}{" "}
+              {pluralize(
+                clinicalMetrics.draftEvolutionsCount,
+                "rascunho",
+                "rascunhos",
+              )}{" "}
+              · {recentLogsCount}{" "}
+              {pluralize(recentLogsCount, "log auditado", "logs auditados")}
             </p>
           </CardBody>
         </Card>
@@ -356,8 +391,8 @@ export default function DashboardHomePage() {
                   : formatCentsToBrl(financeSummary.receivedCents)}
               </p>
             </div>
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span className="truncate">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+              <span className="whitespace-nowrap">
                 A receber:{" "}
                 <strong className="font-mono text-foreground">
                   {formatCentsToBrl(
@@ -367,7 +402,7 @@ export default function DashboardHomePage() {
               </span>
               <Link
                 href="/financeiro"
-                className="inline-flex items-center gap-1 font-semibold text-primary hover:underline shrink-0"
+                className="inline-flex items-center gap-1 font-semibold text-primary hover:underline shrink-0 whitespace-nowrap"
               >
                 Abrir
                 <ArrowRight className="h-3 w-3" />

@@ -123,7 +123,7 @@ export function CardBody({
 }
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors",
+  "inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors",
   {
     variants: {
       tone: {
