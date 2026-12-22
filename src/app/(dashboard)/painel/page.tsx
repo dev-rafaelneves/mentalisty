@@ -1,18 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
-  CheckCircle2,
   ExternalLink,
+  FileCheck2,
+  FileJson2,
+  FilePenLine,
+  FileSpreadsheet,
   Loader2,
+  MailWarning,
+  MapPin,
   Plus,
+  Users,
   Video,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import {
+  AlertBanner,
   Badge,
   Button,
   Card,
@@ -39,6 +47,58 @@ import {
   type AgendaSessionItem,
 } from "@/modules/scheduling/service";
 import { SESSION_STATUS_META } from "@/modules/scheduling/validators";
+
+function getEditorialGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Bom dia";
+  if (hour < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
+function formatTodayEditorialDate(): string {
+  const formatted = new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: DEFAULT_TIMEZONE,
+  }).format(new Date());
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+const DAILY_SHORTCUTS = [
+  {
+    href: "/agenda",
+    icon: CalendarDays,
+    title: "Agendar sessão ou série",
+    description:
+      "Crie horários avulsos, semanais ou quinzenais com detecção automática de conflitos.",
+    badge: "Agenda",
+  },
+  {
+    href: "/pacientes/novo",
+    icon: Users,
+    title: "Cadastrar paciente & link LGPD",
+    description:
+      "Gere o link público de pré-cadastro e anamnese inicial para preenchimento no celular.",
+    badge: "Pacientes",
+  },
+  {
+    href: "/financeiro",
+    icon: FileSpreadsheet,
+    title: "Fechamento & Receita Saúde",
+    description:
+      "Dê baixa em pagamentos Pix, acompanhe pacotes e exporte o CSV para o Carnê-Leão.",
+    badge: "Financeiro",
+  },
+  {
+    href: "/configuracoes",
+    icon: FileJson2,
+    title: "Backup JSON & Auditoria LGPD",
+    description:
+      "Baixe uma cópia completa do consultório com checksum SHA-256 e revise os logs.",
+    badge: "Segurança",
+  },
+];
 
 export default function DashboardHomePage() {
   const { workspace } = useAuth();
@@ -72,6 +132,9 @@ export default function DashboardHomePage() {
     pendingCents: 0,
     overdueCents: 0,
   });
+
+  const greeting = useMemo(() => getEditorialGreeting(), []);
+  const todayLabel = useMemo(() => formatTodayEditorialDate(), []);
 
   useEffect(() => {
     if (!workspace) return;
@@ -118,108 +181,162 @@ export default function DashboardHomePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-            {workspace.organization.name}
-          </p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold text-foreground">
-            Olá, {firstName}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            CRP {workspace.profile?.crpNumber ?? "não informado"} · Plano{" "}
-            {workspace.subscription.planName}
-          </p>
-        </div>
+      {/* Editorial Greeting Banner */}
+      <section className="rounded-3xl border border-border bg-surface bg-editorial-atmosphere p-6 sm:p-7 shadow-[var(--shadow-card)]">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold uppercase tracking-[0.14em] text-terracotta">
+                {todayLabel}
+              </span>
+              <span className="text-border-strong">·</span>
+              <span className="text-muted-foreground">
+                {workspace.organization.name}
+              </span>
+            </div>
+            <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
+              {greeting},{" "}
+              <span className="italic text-primary">{firstName}</span>.
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              CRP{" "}
+              <span className="font-mono text-foreground/90">
+                {workspace.profile?.crpNumber ?? "não informado"}
+              </span>{" "}
+              · Plano {workspace.subscription.planName} ·{" "}
+              {patientMetrics.withLgpdConsent}/{patientMetrics.total} termos LGPD
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/agenda">
-            <Button size="sm">
-              <CalendarDays className="h-4 w-4" />
-              Abrir agenda
-            </Button>
-          </Link>
-          <Link href="/pacientes/novo">
-            <Button variant="outline" size="sm">
-              <Plus className="h-4 w-4" />
-              Novo paciente
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Link href="/agenda">
+              <Button size="md">
+                <CalendarDays className="h-4 w-4" />
+                Abrir agenda
+              </Button>
+            </Link>
+            <Link href="/pacientes/novo">
+              <Button variant="outline" size="md">
+                <Plus className="h-4 w-4" />
+                Novo paciente
+              </Button>
+            </Link>
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* Operational & Security Status Cards */}
+      {/* Subtle Email Verification Prompt (Only when pending) */}
+      {!workspace.user.emailVerified ? (
+        <AlertBanner tone="warning" title="Confirme seu e-mail profissional">
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
+            <span className="inline-flex items-center gap-1.5 text-xs">
+              <MailWarning className="h-4 w-4 shrink-0" />
+              Verificar seu e-mail aumenta a segurança da sua conta no Firebase
+              Auth.
+            </span>
+            <Link
+              href="/configuracoes"
+              className="text-xs font-semibold underline hover:opacity-80"
+            >
+              Verificar em Segurança →
+            </Link>
+          </div>
+        </AlertBanner>
+      ) : null}
+
+      {/* Editorial KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
-          <CardBody className="pt-6 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Agenda da Semana
+          <CardBody className="pt-5 pb-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                <CalendarDays className="h-4 w-4" />
               </span>
               <Badge tone="sage">{agendaSummary.todaySessions.length} hoje</Badge>
             </div>
-            <p className="font-serif text-2xl font-semibold text-foreground">
-              {loadingData ? "..." : `${agendaSummary.weekTotalCount} sessões`}
-            </p>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Agenda da Semana
+              </p>
+              <p className="mt-0.5 font-mono text-2xl font-semibold text-foreground tabular-nums">
+                {loadingData ? "..." : agendaSummary.weekTotalCount}
+                <span className="ml-1 font-sans text-xs font-normal text-muted-foreground">
+                  sessões
+                </span>
+              </p>
+            </div>
             <Link
               href="/agenda"
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
-              Ver semana completa
+              Ver semana
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </CardBody>
         </Card>
 
         <Card>
-          <CardBody className="pt-6 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Pacientes Ativos
+          <CardBody className="pt-5 pb-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                <Users className="h-4 w-4" />
               </span>
-              <Badge tone="sage">{patientMetrics.withAnamnesis} anamneses</Badge>
+              <Badge tone="neutral">{patientMetrics.withAnamnesis} anamneses</Badge>
             </div>
-            <p className="font-serif text-2xl font-semibold text-foreground">
-              {loadingData ? "..." : patientMetrics.active}
-            </p>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Pacientes Ativos
+              </p>
+              <p className="mt-0.5 font-mono text-2xl font-semibold text-foreground tabular-nums">
+                {loadingData ? "..." : patientMetrics.active}
+                <span className="ml-1 font-sans text-xs font-normal text-muted-foreground">
+                  de {patientMetrics.total}
+                </span>
+              </p>
+            </div>
             <Link
               href="/pacientes"
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
-              Ver lista de pacientes
+              Gerenciar fichas
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </CardBody>
         </Card>
 
         <Card>
-          <CardBody className="pt-6 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Prontuário CFP
+          <CardBody className="pt-5 pb-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-terracotta-soft text-terracotta-foreground">
+                <FileCheck2 className="h-4 w-4" />
               </span>
               <Badge tone="success">
                 {clinicalMetrics.privateNotesCount} privadas
               </Badge>
             </div>
-            <p className="font-serif text-2xl font-semibold text-foreground">
-              {loadingData
-                ? "..."
-                : `${clinicalMetrics.finalizedEvolutionsCount} finalizadas`}
-            </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Prontuário CFP
+              </p>
+              <p className="mt-0.5 font-mono text-2xl font-semibold text-foreground tabular-nums">
+                {loadingData ? "..." : clinicalMetrics.finalizedEvolutionsCount}
+                <span className="ml-1 font-sans text-xs font-normal text-muted-foreground">
+                  finalizadas
+                </span>
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">
               {clinicalMetrics.draftEvolutionsCount} rascunho(s) ·{" "}
-              {patientMetrics.withLgpdConsent}/{patientMetrics.total} LGPD ·{" "}
-              {recentLogsCount} logs.
+              {recentLogsCount} logs auditados
             </p>
           </CardBody>
         </Card>
 
         <Card>
-          <CardBody className="pt-6 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Financeiro do Mês
+          <CardBody className="pt-5 pb-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+                <Wallet className="h-4 w-4" />
               </span>
               {financeSummary.overdueCents > 0 ? (
                 <Badge tone="danger">
@@ -229,21 +346,28 @@ export default function DashboardHomePage() {
                 <Badge tone="success">Em dia</Badge>
               )}
             </div>
-            <p className="font-serif text-2xl font-semibold text-foreground">
-              {loadingData
-                ? "..."
-                : formatCentsToBrl(financeSummary.receivedCents)}
-            </p>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Recebido no Mês
+              </p>
+              <p className="mt-0.5 font-mono text-2xl font-semibold text-foreground tabular-nums">
+                {loadingData
+                  ? "..."
+                  : formatCentsToBrl(financeSummary.receivedCents)}
+              </p>
+            </div>
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>
+              <span className="truncate">
                 A receber:{" "}
-                {formatCentsToBrl(
-                  financeSummary.pendingCents + financeSummary.overdueCents,
-                )}
+                <strong className="font-mono text-foreground">
+                  {formatCentsToBrl(
+                    financeSummary.pendingCents + financeSummary.overdueCents,
+                  )}
+                </strong>
               </span>
               <Link
                 href="/financeiro"
-                className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                className="inline-flex items-center gap-1 font-semibold text-primary hover:underline shrink-0"
               >
                 Abrir
                 <ArrowRight className="h-3 w-3" />
@@ -253,17 +377,17 @@ export default function DashboardHomePage() {
         </Card>
       </div>
 
-      {/* Today's Agenda Card */}
+      {/* Today's Sessions Timeline */}
       <Card>
         <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-serif text-xl font-semibold text-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+                Rotina Clínica
+              </p>
+              <h2 className="mt-0.5 font-serif text-2xl font-semibold text-foreground">
                 Atendimentos de Hoje
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Acesso rápido às sessões de hoje, teleconsulta e fichas dos pacientes.
-              </p>
             </div>
             <Link
               href={
@@ -274,62 +398,109 @@ export default function DashboardHomePage() {
             >
               <Button variant="outline" size="sm">
                 Ver agenda do dia
+                <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
           </div>
         </CardHeader>
+
         <CardBody>
           {loadingData ? (
-            <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Carregando atendimentos...
+            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              Carregando atendimentos de hoje...
             </div>
           ) : agendaSummary.todaySessions.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4">
-              Nenhum atendimento agendado para hoje.{" "}
-              <Link href="/agenda" className="font-medium text-primary hover:underline">
-                Abrir agenda para agendar →
-              </Link>
-            </p>
+            <div className="rounded-2xl border border-dashed border-border bg-surface-muted/35 py-10 px-4 text-center space-y-2.5">
+              <p className="font-serif text-lg font-semibold text-foreground">
+                Dia livre na agenda
+              </p>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Nenhum atendimento agendado para hoje. Aproveite para atualizar
+                evoluções ou planejar sua semana.
+              </p>
+              <div className="pt-1">
+                <Link href="/agenda">
+                  <Button variant="outline" size="sm">
+                    <Plus className="h-3.5 w-3.5" />
+                    Agendar sessão
+                  </Button>
+                </Link>
+              </div>
+            </div>
           ) : (
-            <div className="divide-y divide-border">
+            <div className="space-y-2.5">
               {agendaSummary.todaySessions.map((session) => {
                 const meta = SESSION_STATUS_META[session.status];
                 const name = session.patientSocialName || session.patientName;
                 return (
                   <div
                     key={session.id}
-                    className="py-3 flex flex-wrap items-center justify-between gap-3"
+                    className="rounded-2xl border border-border/90 bg-surface-muted/30 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-border-strong transition-colors"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="font-mono text-sm font-semibold text-foreground">
-                        {session.startTime}
-                      </span>
-                      <Link
-                        href={`/pacientes/detalhe?id=${session.patientId}`}
-                        className="font-medium text-foreground hover:text-primary truncate"
-                      >
-                        {name}
-                      </Link>
-                      <Badge tone={meta.tone}>{meta.shortLabel}</Badge>
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="rounded-xl bg-surface border border-border px-3 py-1.5 text-center shrink-0">
+                        <span className="block font-mono text-sm font-semibold text-foreground tabular-nums">
+                          {session.startTime}
+                        </span>
+                        <span className="block font-mono text-[10px] text-muted-foreground tabular-nums">
+                          {session.endTime}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/pacientes/detalhe?id=${session.patientId}`}
+                            className="font-semibold text-foreground hover:text-primary truncate"
+                          >
+                            {name}
+                          </Link>
+                          <Badge tone={meta.tone}>{meta.shortLabel}</Badge>
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground inline-flex items-center gap-1.5">
+                          {session.modality === "ONLINE" ? (
+                            <>
+                              <Video className="h-3 w-3 text-primary" />
+                              Teleconsulta online
+                            </>
+                          ) : (
+                            <>
+                              <MapPin className="h-3 w-3 text-terracotta" />
+                              Atendimento presencial
+                            </>
+                          )}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {session.modality === "ONLINE" && session.telehealthUrl ? (
                         <a
                           href={session.telehealthUrl}
                           target="_blank"
                           rel="noreferrer"
                         >
-                          <Button variant="outline" size="sm">
+                          <Button variant="primary" size="sm">
                             <Video className="h-3.5 w-3.5" />
                             Teleconsulta
                             <ExternalLink className="h-3 w-3" />
                           </Button>
                         </a>
                       ) : null}
+
+                      <Link
+                        href={`/pacientes/detalhe?id=${session.patientId}&sessionId=${session.id}&tab=prontuario`}
+                      >
+                        <Button variant="outline" size="sm">
+                          <FilePenLine className="h-3.5 w-3.5" />
+                          Evolução
+                        </Button>
+                      </Link>
+
                       <Link href={`/agenda?view=day&date=${session.dateKey}`}>
                         <Button variant="ghost" size="sm">
-                          Detalhes
+                          Agenda
                         </Button>
                       </Link>
                     </div>
@@ -341,80 +512,45 @@ export default function DashboardHomePage() {
         </CardBody>
       </Card>
 
-      {/* MVP Modules Readiness */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-serif text-xl font-semibold text-foreground">
-                Progresso do Consultório (MVP)
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Fases 0, 1, 2, 3 e 4 ativas 100% no Firebase Spark.
-              </p>
-            </div>
-            <Badge tone="success">MVP Completo · Fase 4</Badge>
-          </div>
-        </CardHeader>
-        <CardBody className="grid gap-3 sm:grid-cols-2">
-          <div className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4">
-            <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                Fase 0 &amp; 1 · Fundação, Pacientes &amp; Anamnese LGPD
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Firestore Rules multi-tenant, onboarding, fichas, arquivamento CFP e link público.
-              </p>
-            </div>
-          </div>
+      {/* Operational Quick Shortcuts (Replaces MVP Phase Progress Card) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-serif text-xl font-semibold text-foreground">
+            Atalhos do Consultório
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            Fluxos mais usados no dia a dia
+          </span>
+        </div>
 
-          <Link
-            href="/agenda"
-            className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 hover:bg-emerald-50/70 transition-colors"
-          >
-            <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                Fase 2 · Agenda Clínica e Recorrência
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Visões Dia/Semana/Mês, recorrência semanal/quinzenal, falta cobrada vs. isenta e WhatsApp.
-              </p>
-            </div>
-          </Link>
-
-          <Link
-            href="/pacientes"
-            className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 hover:bg-emerald-50/70 transition-colors"
-          >
-            <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                Fase 3 · Prontuário Psicológico &amp; Anotações Privadas (CFP)
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Autosave de rascunhos, travamento imutável com SHA-256/CRP, adendos e Registro Documental separado.
-              </p>
-            </div>
-          </Link>
-
-          <Link
-            href="/financeiro"
-            className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 hover:bg-emerald-50/70 transition-colors"
-          >
-            <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                Fase 4 · Financeiro, Receita Saúde &amp; PDFs
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Cobrança automática por sessão/pacote, Pix WhatsApp, CSV Receita Saúde, Recibo e Declaração CFP.
-              </p>
-            </div>
-          </Link>
-        </CardBody>
-      </Card>
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          {DAILY_SHORTCUTS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.title}
+                href={item.href}
+                className="group rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] hover:border-primary/40 hover:bg-surface-elevated transition-all flex items-start gap-4"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                      {item.title}
+                    </p>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

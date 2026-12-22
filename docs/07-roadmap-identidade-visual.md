@@ -31,10 +31,10 @@ Direção criativa aprovada: **Editorial Sereno & Sofisticado** (papel *linen* q
 
 ---
 
-## Etapa V3 — Shell do App & Painel Principal (`DashboardShell` + `/painel`)
+## Etapa V3 — Shell do App & Painel Principal (`DashboardShell` + `/painel`) ✅
 **Escopo:** Elevar a navegação diária e a tela inicial do consultório (desktop + mobile PWA).
-- [ ] Refinar `DashboardShell` (sidebar editorial com seletor de tema Claro/Escuro, indicador de consultório, estados ativos mais elegantes, header mobile e bottom nav polida).
-- [ ] Redesign do `/painel`: saudação editorial por período do dia (*Bom dia / Boa tarde / Boa noite*), cards KPI com hierarquia tipográfica tabular, linha do tempo de **Atendimentos de Hoje** com ações rápidas, e remoção do bloco de "progresso de fases do MVP" substituído por atalhos operacionais reais do consultório.
+- [x] Refinar `DashboardShell` (sidebar editorial `w-72` com avatar de iniciais, indicador ativo em terracota, `ThemeToggle`, header mobile translúcido e bottom nav polida).
+- [x] Redesign do `/painel`: saudação editorial por período do dia (*Bom dia / Boa tarde / Boa noite*), data formatada, cards KPI com números tabulares `JetBrains Mono`, linha do tempo de **Atendimentos de Hoje** com atalho direto para Evolução e Teleconsulta, e substituição do bloco de "fases do MVP" por **Atalhos do Consultório**.
 
 ---
 

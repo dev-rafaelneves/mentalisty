@@ -100,4 +100,24 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(onboarding).toContain("ThemeToggle");
     expect(workspaceForm).toContain("Progresso da configuração");
   });
+
+  it("delivers Etapa V3 editorial DashboardShell and Painel without MVP/Beta dev cards", () => {
+    const shell = readFileSync(
+      resolve(ROOT, "src/components/dashboard-shell.tsx"),
+      "utf-8",
+    );
+    const painel = readFileSync(
+      resolve(ROOT, "src/app/(dashboard)/painel/page.tsx"),
+      "utf-8",
+    );
+
+    expect(shell).not.toMatch(/beta/i);
+    expect(shell).toContain("ThemeToggle");
+    expect(shell).toContain("getInitials");
+
+    expect(painel).not.toMatch(/beta/i);
+    expect(painel).not.toContain("Progresso do Consultório (MVP)");
+    expect(painel).toContain("getEditorialGreeting");
+    expect(painel).toContain("Atalhos do Consultório");
+  });
 });

@@ -26,6 +26,13 @@ const NAV_ITEMS = [
   { href: "/configuracoes", label: "Configurações", mobileLabel: "Ajustes", icon: Settings },
 ] as const;
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "M";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function DashboardShell({
   children,
   workspaceName,
@@ -42,6 +49,7 @@ export function DashboardShell({
   const pathname = usePathname();
   const router = useRouter();
   const { signOut } = useAuth();
+  const initials = getInitials(userName);
 
   async function handleSignOut() {
     await signOut();
@@ -49,30 +57,44 @@ export function DashboardShell({
   }
 
   return (
-    <div className="min-h-dvh flex flex-col lg:flex-row bg-background">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-68 lg:flex-col lg:fixed lg:inset-y-0 border-r border-border bg-surface">
-        <div className="p-5 border-b border-border/80">
+    <div className="min-h-dvh flex flex-col lg:flex-row bg-background text-foreground">
+      {/* Desktop Editorial Sidebar */}
+      <aside className="hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 border-r border-border bg-surface">
+        <div className="p-5 pb-4 border-b border-border/80">
           <BrandLogo href="/painel" />
-          <div className="mt-4 rounded-xl bg-surface-muted/70 px-3 py-2.5">
-            <p className="text-xs font-semibold text-foreground truncate">
-              {workspaceName}
-            </p>
-            <div className="mt-1 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-muted-foreground truncate">
-                {crpNumber ? `CRP ${crpNumber}` : userName}
+
+          <div className="mt-5 rounded-2xl border border-border/80 bg-surface-muted/55 p-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground font-serif text-sm font-semibold ring-1 ring-primary/15">
+                {initials}
               </span>
-              {emailVerified ? (
-                <Badge tone="success" className="px-1.5 py-0 text-[10px]">
-                  <MailCheck className="h-3 w-3" />
-                  OK
-                </Badge>
-              ) : null}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-foreground truncate">
+                  {workspaceName}
+                </p>
+                <div className="mt-0.5 flex items-center justify-between gap-1.5">
+                  <span className="font-mono text-[11px] text-muted-foreground truncate">
+                    {crpNumber ? `CRP ${crpNumber}` : userName}
+                  </span>
+                  {emailVerified ? (
+                    <Badge tone="success" className="px-1.5 py-0 text-[10px]">
+                      <MailCheck className="h-2.5 w-2.5" />
+                      OK
+                    </Badge>
+                  ) : null}
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1" aria-label="Navegação principal">
+        <nav
+          className="flex-1 px-3 py-4 space-y-1 overflow-y-auto"
+          aria-label="Navegação principal"
+        >
+          <p className="px-3.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            Consultório
+          </p>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -81,42 +103,64 @@ export function DashboardShell({
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                  "relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
                   active
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-surface-muted hover:text-foreground",
+                    ? "bg-accent text-accent-foreground shadow-xs ring-1 ring-primary/15"
+                    : "text-muted-foreground hover:bg-surface-muted/80 hover:text-foreground",
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-terracotta"
+                  />
+                ) : null}
+                <Icon
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    active ? "text-primary" : "text-muted-foreground",
+                  )}
+                />
                 <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-border/80 space-y-3">
+        <div className="p-4 border-t border-border/80 space-y-3 bg-surface-muted/25">
           <ThemeToggle variant="pill" className="w-full" />
-          <div className="px-1">
-            <p className="text-xs font-medium text-foreground truncate">{userName}</p>
-            <p className="text-[11px] text-muted-foreground">Consultório Individual · v1.0</p>
+
+          <div className="px-1 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-foreground truncate">
+                {userName}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Mentalisty v1.0
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleSignOut}
+              title="Sair da conta"
+              aria-label="Sair da conta"
+              className="shrink-0"
+            >
+              <LogOut className="h-4 w-4" />
+              Sair
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full justify-start"
-            onClick={handleSignOut}
-          >
-            <LogOut className="h-4 w-4" />
-            Sair da conta
-          </Button>
-          <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
-            <Link href="/privacidade" className="hover:text-foreground">
+
+          <div className="flex items-center justify-center gap-2 pt-1 border-t border-border/60 text-[11px] text-muted-foreground">
+            <Link href="/privacidade" className="hover:text-foreground transition-colors">
               Privacidade
             </Link>
             <span>·</span>
-            <Link href="/termos" className="hover:text-foreground">
+            <Link href="/termos" className="hover:text-foreground transition-colors">
               Termos
             </Link>
           </div>
@@ -124,7 +168,7 @@ export function DashboardShell({
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="lg:hidden sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-surface/95 backdrop-blur-sm px-4">
+      <header className="lg:hidden sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-surface/92 backdrop-blur-md px-4">
         <BrandLogo href="/painel" />
         <div className="flex items-center gap-1.5">
           <ThemeToggle variant="icon" />
@@ -142,7 +186,7 @@ export function DashboardShell({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 lg:pl-68 pb-20 lg:pb-10">
+      <main className="flex-1 lg:pl-72 pb-24 lg:pb-12">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
           <PwaInstallBanner />
           {children}
@@ -152,9 +196,9 @@ export function DashboardShell({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Navegação móvel"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-surface/95 backdrop-blur-sm"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-surface/94 backdrop-blur-md"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-5 px-1 py-1.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -163,9 +207,12 @@ export function DashboardShell({
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-medium transition-colors",
-                  active ? "text-primary" : "text-muted-foreground",
+                  "flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-colors",
+                  active
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground",
                 )}
               >
                 <Icon className="h-4 w-4" />
