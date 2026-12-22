@@ -3,22 +3,26 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 active:scale-[0.985] cursor-pointer",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs",
+        primary:
+          "bg-primary text-primary-foreground hover:bg-primary-hover shadow-[0_1px_2px_rgba(20,53,44,0.18),0_4px_12px_-4px_rgba(20,53,44,0.32)]",
         secondary:
           "bg-surface-muted text-foreground hover:bg-border/70 border border-border",
         outline:
-          "border border-border bg-surface text-foreground hover:bg-surface-muted",
-        ghost: "text-muted-foreground hover:bg-surface-muted hover:text-foreground",
-        danger: "bg-danger text-danger-foreground hover:bg-danger/90",
+          "border border-border bg-surface text-foreground hover:border-border-strong hover:bg-surface-muted/70",
+        terracotta:
+          "bg-terracotta text-white hover:opacity-92 shadow-[0_1px_2px_rgba(122,66,36,0.22)]",
+        ghost:
+          "text-muted-foreground hover:bg-surface-muted/80 hover:text-foreground",
+        danger: "bg-danger text-danger-foreground hover:opacity-92",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
+        sm: "h-8.5 px-3 text-xs",
         md: "h-10 px-4",
-        lg: "h-11 px-6 text-base",
+        lg: "h-11.5 px-6 text-[15px]",
         icon: "h-9 w-9",
       },
     },
@@ -51,7 +55,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      "flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-60",
+      "flex h-10 w-full rounded-xl border border-border bg-surface px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground/65 transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-60",
       className,
     )}
     {...props}
@@ -66,7 +70,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "flex min-h-[92px] w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-60",
+      "flex min-h-[96px] w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/65 transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-60",
       className,
     )}
     {...props}
@@ -80,7 +84,10 @@ export function FieldLabel({
 }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return (
     <label
-      className={cn("block text-sm font-medium text-foreground mb-1.5", className)}
+      className={cn(
+        "block text-[13px] font-medium text-foreground mb-1.5",
+        className,
+      )}
       {...props}
     />
   );
@@ -93,7 +100,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgba(28,36,33,0.04)]",
+        "rounded-2xl border border-border bg-surface shadow-[var(--shadow-card)] transition-colors",
         className,
       )}
       {...props}
@@ -116,15 +123,21 @@ export function CardBody({
 }
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
+  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors",
   {
     variants: {
       tone: {
-        neutral: "bg-surface-muted text-muted-foreground",
-        sage: "bg-accent text-accent-foreground",
-        success: "bg-emerald-50 text-emerald-800 border border-emerald-200/70",
-        warning: "bg-amber-50 text-amber-800 border border-amber-200/70",
-        danger: "bg-red-50 text-red-800 border border-red-200/70",
+        neutral:
+          "bg-surface-muted text-muted-foreground border border-border/60",
+        sage: "bg-accent text-accent-foreground border border-primary/15",
+        terracotta:
+          "bg-terracotta-soft text-terracotta-foreground border border-terracotta/20",
+        success:
+          "bg-emerald-50 text-emerald-800 border border-emerald-200/80 dark:bg-emerald-950/55 dark:text-emerald-200 dark:border-emerald-800/70",
+        warning:
+          "bg-amber-50 text-amber-900 border border-amber-200/80 dark:bg-amber-950/55 dark:text-amber-200 dark:border-amber-800/70",
+        danger:
+          "bg-red-50 text-red-800 border border-red-200/80 dark:bg-red-950/55 dark:text-red-200 dark:border-red-800/70",
       },
     },
     defaultVariants: {
@@ -156,9 +169,12 @@ export function AlertBanner({
 }) {
   const styles = {
     neutral: "border-border bg-surface-muted/70 text-foreground",
-    success: "border-emerald-200 bg-emerald-50/80 text-emerald-950",
-    warning: "border-amber-200 bg-amber-50/80 text-amber-950",
-    danger: "border-red-200 bg-red-50/80 text-red-950",
+    success:
+      "border-emerald-200 bg-emerald-50/80 text-emerald-950 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-emerald-100",
+    warning:
+      "border-amber-200 bg-amber-50/80 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/45 dark:text-amber-100",
+    danger:
+      "border-red-200 bg-red-50/80 text-red-950 dark:border-red-800/70 dark:bg-red-950/45 dark:text-red-100",
   }[tone];
 
   return (

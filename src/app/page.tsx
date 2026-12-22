@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarCheck2, FileLock2, ShieldCheck, Wallet } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge, Button, Card, CardBody } from "@/components/ui/primitives";
 
 export default function HomePage() {
@@ -15,6 +16,7 @@ export default function HomePage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <BrandLogo href="/" />
           <div className="flex items-center gap-2.5">
+            <ThemeToggle variant="icon" />
             {!loading && firebaseUser ? (
               <Link href="/painel">
                 <Button size="sm">
@@ -30,7 +32,7 @@ export default function HomePage() {
                   </Button>
                 </Link>
                 <Link href="/cadastro">
-                  <Button size="sm">Começar no Beta</Button>
+                  <Button size="sm">Começar grátis</Button>
                 </Link>
               </>
             )}
@@ -41,8 +43,8 @@ export default function HomePage() {
       <main className="flex-1">
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
           <div className="max-w-3xl">
-            <Badge tone="sage" className="mb-5">
-              Beta Fechado · Pensado para Psicólogos Autônomos
+            <Badge tone="terracotta" className="mb-5">
+              Mentalisty v1.0 · Pensado para Psicólogos Autônomos
             </Badge>
             <h1 className="font-serif text-4xl font-semibold tracking-tight text-foreground sm:text-5xl leading-[1.12]">
               Seu consultório organizado, leve e protegido pelo sigilo que a Psicologia exige.

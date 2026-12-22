@@ -1,44 +1,126 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
   --color-surface-muted: var(--surface-muted);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-soft: var(--terracotta-soft);
+  --color-terracotta-foreground: var(--terracotta-foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
   --color-warning: var(--warning);
   --color-success: var(--success);
-  --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, ui-serif, serif;
+
+  --font-sans: "Plus Jakarta Sans Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces Variable", "Iowan Old Style", Georgia, ui-serif, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* ==========================================================================
+   Mentalisty v1.0 — Modo Claro Editorial ("Linen")
+   ========================================================================== */
 :root {
-  --background: #f8f7f4;
-  --foreground: #1c2421;
-  --surface: #ffffff;
-  --surface-muted: #f0eee8;
-  --border: #e3dfd6;
-  --primary: #2d5a4c;
-  --primary-foreground: #f7faf8;
-  --accent: #e5efe9;
-  --accent-foreground: #1e3f35;
-  --muted-foreground: #5c6863;
+  color-scheme: light;
+  --background: #f7f4ee;
+  --foreground: #18231e;
+  --surface: #fffdf9;
+  --surface-elevated: #ffffff;
+  --surface-muted: #efeae0;
+  --border: #e2dacb;
+  --border-strong: #cfc4b0;
+  --primary: #1f4e42;
+  --primary-hover: #173c32;
+  --primary-foreground: #f6f9f7;
+  --accent: #e4efe9;
+  --accent-foreground: #173d33;
+  --terracotta: #b86f49;
+  --terracotta-soft: #f6eae1;
+  --terracotta-foreground: #7a4224;
+  --muted-foreground: #58665f;
   --danger: #b43c3c;
   --danger-foreground: #ffffff;
   --warning: #b0731e;
-  --success: #246a49;
+  --success: #216847;
+
+  --shadow-card: 0 1px 2px rgba(24, 35, 30, 0.04), 0 10px 26px -18px rgba(24, 35, 30, 0.12);
+  --shadow-elevated: 0 12px 32px -12px rgba(24, 35, 30, 0.16), 0 2px 6px rgba(24, 35, 30, 0.05);
+}
+
+/* ==========================================================================
+   Mentalisty v1.0 — Modo Escuro Noturno ("Floresta Profunda")
+   ========================================================================== */
+.dark {
+  color-scheme: dark;
+  --background: #0f1613;
+  --foreground: #f1ede5;
+  --surface: #16201c;
+  --surface-elevated: #1c2924;
+  --surface-muted: #1c2823;
+  --border: #283831;
+  --border-strong: #374d43;
+  --primary: #52ad8f;
+  --primary-hover: #65be9f;
+  --primary-foreground: #0a1410;
+  --accent: #1c352d;
+  --accent-foreground: #cce9dd;
+  --terracotta: #d79268;
+  --terracotta-soft: #2d2119;
+  --terracotta-foreground: #f3c6a8;
+  --muted-foreground: #9baaa2;
+  --danger: #de6060;
+  --danger-foreground: #ffffff;
+  --warning: #dba04b;
+  --success: #45a878;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 28px -18px rgba(0, 0, 0, 0.65);
+  --shadow-elevated: 0 16px 38px -12px rgba(0, 0, 0, 0.72), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--foreground);
+}
+
+/* Editorial optical polish for serif headlines */
+.font-serif {
+  font-variation-settings: "SOFT" 55, "WONK" 0;
+}
+
+/* Subtle editorial linen glow used in hero & auth surfaces */
+.bg-editorial-atmosphere {
+  background-image:
+    radial-gradient(60rem 36rem at 12% -6%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 62%),
+    radial-gradient(48rem 32rem at 92% 4%, color-mix(in srgb, var(--terracotta) 9%, transparent), transparent 60%);
+}
+
+.dark .bg-editorial-atmosphere {
+  background-image:
+    radial-gradient(60rem 36rem at 12% -6%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 62%),
+    radial-gradient(48rem 32rem at 92% 4%, color-mix(in srgb, var(--terracotta) 11%, transparent), transparent 60%);
 }

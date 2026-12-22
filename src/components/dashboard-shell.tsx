@@ -14,6 +14,7 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
@@ -94,10 +95,11 @@ export function DashboardShell({
           })}
         </nav>
 
-        <div className="p-4 border-t border-border/80">
-          <div className="mb-3 px-1">
+        <div className="p-4 border-t border-border/80 space-y-3">
+          <ThemeToggle variant="pill" className="w-full" />
+          <div className="px-1">
             <p className="text-xs font-medium text-foreground truncate">{userName}</p>
-            <p className="text-[11px] text-muted-foreground">Plano Beta Fechado</p>
+            <p className="text-[11px] text-muted-foreground">Consultório Individual · v1.0</p>
           </div>
           <Button
             type="button"
@@ -124,16 +126,19 @@ export function DashboardShell({
       {/* Mobile Top Header */}
       <header className="lg:hidden sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-surface/95 backdrop-blur-sm px-4">
         <BrandLogo href="/painel" />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleSignOut}
-          aria-label="Sair"
-        >
-          <LogOut className="h-4 w-4" />
-          Sair
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <ThemeToggle variant="icon" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleSignOut}
+            aria-label="Sair"
+          >
+            <LogOut className="h-4 w-4" />
+            Sair
+          </Button>
+        </div>
       </header>
 
       {/* Main Content */}

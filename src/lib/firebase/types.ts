@@ -37,14 +37,14 @@ export const DEFAULT_ANAMNESIS_SCHEMA: AnamnesisQuestionItem[] = [
 export const PLAN_CATALOG = {
   beta_free: {
     slug: "beta_free",
-    name: "Beta Fechado",
+    name: "Gratuito",
     maxActivePatients: null,
     maxMembers: 1,
     priceMonthlyCents: 0,
   },
   solo_pro: {
     slug: "solo_pro",
-    name: "Autônomo Pro",
+    name: "Profissional",
     maxActivePatients: null,
     maxMembers: 1,
     priceMonthlyCents: 6900,

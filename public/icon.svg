@@ -1,11 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="30" fill="#2D5A4C" />
+  <defs>
+    <linearGradient id="mentalistyBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#245B4D" />
+      <stop offset="100%" stop-color="#13332B" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#mentalistyBg)" />
+  <rect x="4" y="4" width="120" height="120" rx="26" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="2" />
   <path
-    d="M32 88V44.5C32 40.91 36.22 39.01 38.89 41.41L64 64L89.11 41.41C91.78 39.01 96 40.91 96 44.5V88"
-    stroke="#F7FAF8"
-    stroke-width="11"
+    d="M24 94V49C24 41.5 32.8 37.6 38.4 42.6C46.8 50.1 54.6 62.5 64 62.5C73.4 62.5 81.2 50.1 89.6 42.6C95.2 37.6 104 41.5 104 49V94"
+    stroke="#F6F9F7"
+    stroke-width="10.5"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-  <circle cx="64" cy="36" r="7" fill="#CBE2D5" />
+  <path
+    d="M64 40V96"
+    stroke="#F6F9F7"
+    stroke-width="9.5"
+    stroke-linecap="round"
+  />
+  <circle cx="64" cy="24" r="7.5" fill="#DF9C6E" />
 </svg>
