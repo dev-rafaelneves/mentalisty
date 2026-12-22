@@ -1,19 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CalendarClock,
   CheckCircle2,
   ExternalLink,
+  FileBadge2,
   FilePenLine,
   Loader2,
   MapPin,
   MessageCircle,
+  Package,
   Pencil,
+  Printer,
   Repeat,
   UserRound,
   Video,
+  Wallet,
   X,
   XCircle,
 } from "lucide-react";
@@ -26,6 +30,23 @@ import {
 } from "@/components/ui/primitives";
 import { formatCentsToBrl } from "@/lib/validators";
 import { buildWhatsAppUrl, renderWhatsAppTemplate } from "@/lib/whatsapp";
+import {
+  openAttendanceDeclarationPrintWindow,
+  openReceiptPrintWindow,
+} from "@/modules/finance/print-documents";
+import {
+  buildAttendanceDeclarationDocument,
+  buildPaymentReceiptDocument,
+  getFinancialEntryForSession,
+  markFinancialEntryPaid,
+  type BillingPackageView,
+  type FinancialEntryView,
+} from "@/modules/finance/service";
+import { FINANCIAL_STATUS_META } from "@/modules/finance/validators";
+import {
+  DEFAULT_TIMEZONE,
+  formatDateKeyInTz,
+} from "@/modules/scheduling/date-utils";
 import {
   type AgendaSessionItem,
   cancelSession,
@@ -80,6 +101,28 @@ export function SessionDrawer({
   const [editTelehealthUrl, setEditTelehealthUrl] = useState("");
   const [editPriceBrl, setEditPriceBrl] = useState("150,00");
   const [scope, setScope] = useState<"SINGLE" | "THIS_AND_FOLLOWING">("SINGLE");
+  const [sessionEntry, setSessionEntry] = useState<FinancialEntryView | null>(
+    null,
+  );
+  const [coveredPkg, setCoveredPkg] = useState<BillingPackageView | null>(null);
+  const [docBusy, setDocBusy] = useState(false);
+
+  const sessionId = session?.id ?? null;
+
+  const refreshBillingState = useCallback(async () => {
+    if (!sessionId) {
+      setSessionEntry(null);
+      setCoveredPkg(null);
+      return;
+    }
+    const info = await getFinancialEntryForSession(organizationId, sessionId);
+    setSessionEntry(info.entry);
+    setCoveredPkg(info.coveredByPackage);
+  }, [organizationId, sessionId]);
+
+  useEffect(() => {
+    void refreshBillingState();
+  }, [refreshBillingState, session?.status]);
 
   if (!session) return null;
 
@@ -134,6 +177,7 @@ export function SessionDrawer({
       await changeSessionStatus({ userId, organizationId }, session.id, nextStatus);
       setNotice(`Status atualizado para "${SESSION_STATUS_META[nextStatus].label}".`);
       await onMutated();
+      await refreshBillingState();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Não foi possível alterar o status.",
@@ -238,6 +282,79 @@ export function SessionDrawer({
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleQuickMarkPaid() {
+    if (!sessionEntry) return;
+    setError(null);
+    setNotice(null);
+    setDocBusy(true);
+    try {
+      const todayKey = formatDateKeyInTz(new Date(), DEFAULT_TIMEZONE);
+      await markFinancialEntryPaid(
+        { userId, organizationId },
+        sessionEntry.id,
+        { paidDate: todayKey, paymentMethod: "PIX" },
+      );
+      setNotice("Pagamento registrado como pago via Pix.");
+      await refreshBillingState();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Erro ao registrar pagamento.",
+      );
+    } finally {
+      setDocBusy(false);
+    }
+  }
+
+  async function handleGenerateDeclaration() {
+    if (!session) return;
+    setError(null);
+    setDocBusy(true);
+    try {
+      const doc = await buildAttendanceDeclarationDocument(
+        { userId, organizationId },
+        session.id,
+      );
+      const opened = openAttendanceDeclarationPrintWindow(doc);
+      if (!opened) {
+        setError(
+          "Pop-up bloqueado pelo navegador. Libere pop-ups para imprimir a declaração.",
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível gerar a declaração.",
+      );
+    } finally {
+      setDocBusy(false);
+    }
+  }
+
+  async function handleGenerateReceipt() {
+    if (!sessionEntry) return;
+    setError(null);
+    setDocBusy(true);
+    try {
+      const doc = await buildPaymentReceiptDocument(
+        { userId, organizationId },
+        sessionEntry.id,
+      );
+      const opened = openReceiptPrintWindow(doc);
+      if (!opened) {
+        setError(
+          "Pop-up bloqueado pelo navegador. Libere pop-ups para imprimir o recibo.",
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível gerar o recibo.",
+      );
+    } finally {
+      setDocBusy(false);
     }
   }
 
@@ -404,6 +521,96 @@ export function SessionDrawer({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Finance & Official Documents Quick Box */}
+              <div className="space-y-2.5 border-t border-border pt-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Financeiro &amp; Documentos (PDF)
+                </p>
+
+                {coveredPkg ? (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 px-3.5 py-2.5 text-xs text-emerald-950 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Package className="h-4 w-4 text-primary" />
+                      Coberta por pacote: {coveredPkg.title}
+                    </span>
+                    <Link
+                      href="/financeiro"
+                      className="font-semibold text-primary hover:underline shrink-0"
+                    >
+                      Ver
+                    </Link>
+                  </div>
+                ) : sessionEntry ? (
+                  <div className="rounded-xl border border-border bg-surface-muted/40 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                        <Wallet className="h-4 w-4 text-primary" />
+                        {formatCentsToBrl(sessionEntry.amountCents)}
+                      </span>
+                      <Badge
+                        tone={
+                          FINANCIAL_STATUS_META[sessionEntry.displayStatus].tone
+                        }
+                      >
+                        {
+                          FINANCIAL_STATUS_META[sessionEntry.displayStatus]
+                            .label
+                        }
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {sessionEntry.status === "PENDING" ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={docBusy}
+                          onClick={handleQuickMarkPaid}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Marcar paga (Pix)
+                        </Button>
+                      ) : sessionEntry.status === "PAID" ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={docBusy}
+                          onClick={handleGenerateReceipt}
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          Recibo (PDF)
+                        </Button>
+                      ) : null}
+                      <Link href="/financeiro">
+                        <Button type="button" variant="ghost" size="sm">
+                          Abrir Financeiro
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Ao marcar como <strong>Realizada</strong> ou{" "}
+                    <strong>Falta cobrada</strong>, a cobrança é sincronizada
+                    automaticamente no Financeiro.
+                  </p>
+                )}
+
+                {session.status === "COMPLETED" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={docBusy}
+                    onClick={handleGenerateDeclaration}
+                    className="w-full"
+                  >
+                    <FileBadge2 className="h-4 w-4" />
+                    Declaração de Comparecimento (PDF · CFP)
+                  </Button>
+                ) : null}
               </div>
 
               <div className="space-y-2 border-t border-border pt-4">

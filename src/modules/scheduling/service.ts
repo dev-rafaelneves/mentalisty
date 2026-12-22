@@ -1,5 +1,6 @@
 import { auditLog } from "@/lib/audit";
 import { getStore, type MentalistyStore } from "@/lib/firebase/store";
+import { syncSessionBilling } from "@/modules/finance/service";
 import type {
   OrganizationSettingsDoc,
   PatientDoc,
@@ -577,6 +578,8 @@ export async function changeSessionStatus(
     },
     store,
   );
+
+  await syncSessionBilling(ctx, sessionId, store);
 }
 
 export async function rescheduleSession(
@@ -679,6 +682,8 @@ export async function rescheduleSession(
     store,
   );
 
+  await syncSessionBilling(ctx, original.id, store);
+
   return { newSessionId };
 }
 
@@ -717,6 +722,8 @@ export async function cancelSession(
       store,
     );
 
+    await syncSessionBilling(ctx, target.id, store);
+
     return { canceledCount: 1 };
   }
 
@@ -735,6 +742,7 @@ export async function cancelSession(
       `organizations/${ctx.organizationId}/sessions/${row.id}`,
       { status: "CANCELED", updatedAt: nowIso },
     );
+    await syncSessionBilling(ctx, row.id, store);
   }
 
   await store.updateDoc<RecurrenceRuleDoc>(

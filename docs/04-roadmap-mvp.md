@@ -51,14 +51,14 @@ Plano incremental focado em colocar um **MVP sólido, seguro e utilizável no ar
 
 ---
 
-## Fase 4: Financeiro, Cobrança Pix e Documentos PDF (Client-Side Spark)
+## Fase 4: Financeiro, Cobrança Pix e Documentos PDF (Client-Side Spark) ✅
 **Objetivo:** Fechar o ciclo operacional do consultório do agendamento ao controle fiscal mantendo custo zero no Spark.
-- [ ] Integração automática Agenda → Financeiro (por sessão realizada / falta cobrada).
-- [ ] Gestão de **Pacotes de Sessões** e **Mensalidades** vinculados às sessões.
-- [ ] Painel Financeiro Mensal (Recebido, Pendente, Atrasado, Previsto) + baixa manual em 1 clique.
-- [ ] Botão de cobrança rápida no WhatsApp (`wa.me`) com valor, referência e Chave Pix.
-- [ ] Tela e exportação CSV de **Apoio ao Receita Saúde** (CPF pagador, CPF beneficiário, data, valor + marcação de *"já lançado"*).
-- [ ] Geração client-side de PDFs no navegador: Declaração de Comparecimento (Res. CFP 06/2019), Recibo Simples e Exportação de Prontuário Psicológico (excluindo Anotações Privadas).
+- [x] Integração automática Agenda → Financeiro (por sessão `Realizada` / `Falta cobrada`, com estorno/isenção automática em `Falta não cobrada` / `Cancelada` / `Remarcada`, sem duplicidades).
+- [x] Gestão de **Pacotes de Sessões** e **Mensalidades** vinculados automaticamente às sessões com contagem de créditos e sem cobrança duplicada.
+- [x] Painel Financeiro Mensal (Recebido, Pendente, Em atraso, Previsto da Agenda) + baixa manual em 1 clique com data e forma de pagamento + indicador de pendências na Lista de Pacientes e no Painel.
+- [x] Botão de cobrança rápida no WhatsApp (`wa.me`) com valor, referência e Chave Pix configurada.
+- [x] Aba e exportação CSV/TSV de **Apoio ao Receita Saúde** (regime de caixa, CPF pagador vs. CPF beneficiário separados + marcação de *"Já lançado no Receita Saúde"*).
+- [x] Geração client-side de PDFs no navegador (escape HTML estrito): **Declaração de Comparecimento** (Res. CFP 06/2019, direto no Drawer da Agenda), **Recibo Simples de Pagamento** (com aviso PF sobre Receita Saúde) e **Exportação de Prontuário Psicológico** (excluindo Anotações Privadas).
 
 ---
 

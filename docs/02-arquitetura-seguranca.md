@@ -10,7 +10,7 @@
 | **Autenticação** | **Firebase Authentication (Web SDK)** | E-mail/senha, verificação de e-mail (`sendEmailVerification`), redefinição de senha (`sendPasswordResetEmail`) e reautenticação para troca de senha — 100% gratuito no Spark |
 | **UI & Estilo** | **Tailwind CSS v4 + Radix Tabs + Lucide Icons** | Interface calma, acessível, rápida e responsiva (Desktop-first + PWA mobile-friendly) |
 | **Validação** | **Zod** | Validação tipada aplicada antes de qualquer gravação no Firestore (e reforçada nas Security Rules) |
-| **Geração de PDF (Fase 4)** | **PDF Client-Side no Navegador** (impressão estruturada / gerador JS client-side) | Gera Declaração de Comparecimento, Recibo Simples e Exportação de Prontuário diretamente no navegador do psicólogo, mantendo 100% compatibilidade com Spark |
+| **Geração de PDF** | **PDF Client-Side no Navegador** (impressão estruturada com escape HTML estrito) | Gera Prontuário Psicológico (CFP Res. 01/2009), Declaração de Comparecimento (CFP Res. 06/2019) e Recibo Simples de Pagamento diretamente no navegador, 100% compatível com Spark |
 
 ---
 
@@ -26,7 +26,7 @@ src/
 │   │   ├── painel/               # Visão geral, atendimentos de hoje e indicadores LGPD
 │   │   ├── agenda/               # Calendário Dia/Semana/Mês + recorrência + drawer rápido
 │   │   ├── pacientes/            # Lista, /novo e /detalhe?id=... (Prontuário CFP, Anotações Privadas, Anamnese, Ficha)
-│   │   ├── financeiro/           # (Fase 4: cobranças, pacotes, Receita Saúde)
+│   │   ├── financeiro/           # Painel mensal, cobranças, pacotes, Pix WhatsApp, Receita Saúde (CSV) e Recibos PDF
 │   │   └── configuracoes/        # Perfil CRP, Pix, templates WhatsApp, Segurança, Auditoria
 │   └── onboarding/               # Configuração inicial obrigatória do consultório
 ├── components/
@@ -39,7 +39,7 @@ src/
 │   ├── patients/                 # CRUD pacientes, arquivamento CFP, anamnese, links públicos e auto-sync
 │   ├── scheduling/               # Sessões, expansão semanal/quinzenal, conflitos, remarcação
 │   ├── clinical/                 # Prontuário CFP, travamento SHA-256, adendos imutáveis, anotações privadas e exportação PDF
-│   └── finance/                  # (Fase 4) Cobrança por sessão/pacote, Receita Saúde, PDFs
+│   └── finance/                  # Sincronização Agenda->Financeiro, pacotes/mensalidades, Receita Saúde CSV e PDFs client-side
 └── lib/
     ├── firebase/                 # client.ts, store.ts (ClientFirestoreStore + MemoryDocumentStore), types.ts
     ├── audit/                    # Trilha de auditoria append-only com sanitização de campos sensíveis

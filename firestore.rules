@@ -144,14 +144,24 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Phase 4 financial packages & entries
+      // Phase 4 financial packages & entries (strict tenant scoping, no physical delete)
       match /billing_packages/{pkgId} {
-        allow read, create, update: if isOrgMember(orgId);
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId;
+        allow update: if isOrgMember(orgId)
+          && request.resource.data.organizationId == resource.data.organizationId
+          && request.resource.data.patientId == resource.data.patientId;
         allow delete: if false;
       }
 
       match /financial_entries/{entryId} {
-        allow read, create, update: if isOrgMember(orgId);
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId;
+        allow update: if isOrgMember(orgId)
+          && request.resource.data.organizationId == resource.data.organizationId
+          && request.resource.data.patientId == resource.data.patientId;
         allow delete: if false;
       }
 

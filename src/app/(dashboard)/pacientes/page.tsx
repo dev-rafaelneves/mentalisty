@@ -10,10 +10,15 @@ import {
   Search,
   ShieldCheck,
   Users,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { Badge, Button, Card, CardBody } from "@/components/ui/primitives";
 import { formatCentsToBrl } from "@/lib/validators";
+import {
+  getPendingBalancesByPatient,
+  type PatientPendingBalance,
+} from "@/modules/finance/service";
 import {
   getPatientMetrics,
   listPatients,
@@ -41,6 +46,9 @@ export default function PatientsPage() {
     "ALL" | "ACTIVE" | "PAUSED" | "ARCHIVED"
   >("ACTIVE");
   const [patientsList, setPatientsList] = useState<PatientListItem[]>([]);
+  const [pendingBalances, setPendingBalances] = useState<
+    Record<string, PatientPendingBalance>
+  >({});
   const [metrics, setMetrics] = useState<PatientMetrics>({
     total: 0,
     active: 0,
@@ -59,11 +67,13 @@ export default function PatientsPage() {
     Promise.all([
       listPatients(workspace.organization.id, { search, status: statusFilter }),
       getPatientMetrics(workspace.organization.id),
+      getPendingBalancesByPatient(workspace.organization.id),
     ])
-      .then(([list, m]) => {
+      .then(([list, m, balances]) => {
         if (!active) return;
         setPatientsList(list);
         setMetrics(m);
+        setPendingBalances(balances);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -209,6 +219,9 @@ export default function PatientsPage() {
             <div className="divide-y divide-border border-t border-border/70">
               {patientsList.map((patient) => {
                 const st = STATUS_BADGE[patient.status];
+                const balance = pendingBalances[patient.id];
+                const totalPendingCents =
+                  (balance?.pendingCents ?? 0) + (balance?.overdueCents ?? 0);
                 return (
                   <Link
                     key={patient.id}
@@ -223,6 +236,16 @@ export default function PatientsPage() {
                             : patient.fullName}
                         </p>
                         <Badge tone={st.tone}>{st.label}</Badge>
+                        {totalPendingCents > 0 ? (
+                          <Badge
+                            tone={balance.overdueCount > 0 ? "danger" : "warning"}
+                          >
+                            <Wallet className="h-3 w-3" />
+                            {balance.overdueCount > 0
+                              ? `Atraso ${formatCentsToBrl(totalPendingCents)}`
+                              : `Pendente ${formatCentsToBrl(totalPendingCents)}`}
+                          </Badge>
+                        ) : null}
                         {patient.lgpdConsentAt ? (
                           <Badge tone="sage">
                             <ShieldCheck className="h-3 w-3" />

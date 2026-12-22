@@ -8,11 +8,8 @@ import {
   CheckCircle2,
   ExternalLink,
   Loader2,
-  MailCheck,
-  MailWarning,
   Plus,
   Video,
-  Wallet,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import {
@@ -23,14 +20,20 @@ import {
   CardHeader,
 } from "@/components/ui/primitives";
 import { listRecentAuditLogs } from "@/lib/audit";
+import { formatCentsToBrl } from "@/lib/validators";
 import {
   getClinicalDashboardMetrics,
   type ClinicalDashboardMetrics,
 } from "@/modules/clinical/service";
+import { getMonthlyFinanceOverview } from "@/modules/finance/service";
 import {
   getPatientMetrics,
   type PatientMetrics,
 } from "@/modules/patients/service";
+import {
+  DEFAULT_TIMEZONE,
+  formatDateKeyInTz,
+} from "@/modules/scheduling/date-utils";
 import {
   getAgendaDashboardSummary,
   type AgendaSessionItem,
@@ -64,10 +67,17 @@ export default function DashboardHomePage() {
       draftEvolutionsCount: 0,
       privateNotesCount: 0,
     });
+  const [financeSummary, setFinanceSummary] = useState({
+    receivedCents: 0,
+    pendingCents: 0,
+    overdueCents: 0,
+  });
 
   useEffect(() => {
     if (!workspace) return;
     let active = true;
+    const todayKey = formatDateKeyInTz(new Date(), DEFAULT_TIMEZONE);
+    const currentMonthKey = todayKey.slice(0, 7);
 
     Promise.all([
       listRecentAuditLogs(workspace.organization.id, 10),
@@ -77,13 +87,21 @@ export default function DashboardHomePage() {
         userId: workspace.user.id,
         organizationId: workspace.organization.id,
       }),
+      getMonthlyFinanceOverview(workspace.organization.id, currentMonthKey, {
+        todayDateKey: todayKey,
+      }),
     ])
-      .then(([logs, metrics, agenda, clinical]) => {
+      .then(([logs, metrics, agenda, clinical, finance]) => {
         if (!active) return;
         setRecentLogsCount(logs.length);
         setPatientMetrics(metrics);
         setAgendaSummary(agenda);
         setClinicalMetrics(clinical);
+        setFinanceSummary({
+          receivedCents: finance.summary.receivedCents,
+          pendingCents: finance.summary.pendingCents,
+          overdueCents: finance.summary.overdueCents,
+        });
       })
       .finally(() => {
         if (active) setLoadingData(false);
@@ -201,32 +219,36 @@ export default function DashboardHomePage() {
           <CardBody className="pt-6 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Verificação da Conta
+                Financeiro do Mês
               </span>
-              {workspace.user.emailVerified ? (
-                <Badge tone="success">
-                  <MailCheck className="h-3 w-3" />
-                  Verificado
+              {financeSummary.overdueCents > 0 ? (
+                <Badge tone="danger">
+                  Atraso {formatCentsToBrl(financeSummary.overdueCents)}
                 </Badge>
               ) : (
-                <Badge tone="warning">
-                  <MailWarning className="h-3 w-3" />
-                  Pendente
-                </Badge>
+                <Badge tone="success">Em dia</Badge>
               )}
             </div>
-            <p className="font-serif text-lg font-semibold text-foreground">
-              {workspace.user.emailVerified
-                ? "E-mail confirmado"
-                : "Confirme seu e-mail"}
+            <p className="font-serif text-2xl font-semibold text-foreground">
+              {loadingData
+                ? "..."
+                : formatCentsToBrl(financeSummary.receivedCents)}
             </p>
-            <Link
-              href="/configuracoes"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-            >
-              Gerenciar segurança
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                A receber:{" "}
+                {formatCentsToBrl(
+                  financeSummary.pendingCents + financeSummary.overdueCents,
+                )}
+              </span>
+              <Link
+                href="/financeiro"
+                className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+              >
+                Abrir
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
           </CardBody>
         </Card>
       </div>
@@ -328,10 +350,10 @@ export default function DashboardHomePage() {
                 Progresso do Consultório (MVP)
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Fases 0, 1, 2 e 3 ativas 100% no Firebase Spark.
+                Fases 0, 1, 2, 3 e 4 ativas 100% no Firebase Spark.
               </p>
             </div>
-            <Badge tone="success">Fase 3 · Concluída</Badge>
+            <Badge tone="success">MVP Completo · Fase 4</Badge>
           </div>
         </CardHeader>
         <CardBody className="grid gap-3 sm:grid-cols-2">
@@ -379,15 +401,15 @@ export default function DashboardHomePage() {
 
           <Link
             href="/financeiro"
-            className="flex items-start gap-3 rounded-xl border border-border p-4 hover:bg-surface-muted/50 transition-colors"
+            className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 hover:bg-emerald-50/70 transition-colors"
           >
-            <Wallet className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold text-foreground">
                 Fase 4 · Financeiro, Receita Saúde &amp; PDFs
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Cobrança por sessão/pacote, exportação Receita Saúde e declarações em PDF.
+                Cobrança automática por sessão/pacote, Pix WhatsApp, CSV Receita Saúde, Recibo e Declaração CFP.
               </p>
             </div>
           </Link>

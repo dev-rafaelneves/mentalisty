@@ -27,8 +27,8 @@ flowchart TD
     Orgs --> Evolutions["clinical_evolutions/{evoId}"]
     Evolutions --> Addendums["addendums/{addendumId} (append-only)"]
     Orgs --> PrivateNotes["private_notes/{noteId} (sigilo autor)"]
-    Orgs --> Packages["billing_packages/{pkgId} (Fase 4)"]
-    Orgs --> Finance["financial_entries/{entryId} (Fase 4)"]
+    Orgs --> Packages["billing_packages/{pkgId}"]
+    Orgs --> Finance["financial_entries/{entryId}"]
 ```
 
 > **Catálogo de planos:** os planos SaaS (`beta_free`, `solo_pro`, `clinic`) são definidos em constante tipada (`PLAN_CATALOG` em `src/lib/firebase/types.ts`), dispensando scripts de seed no servidor.
@@ -106,8 +106,15 @@ Todas protegidas por `isOrgMember(orgId)` nas Security Rules:
 - `id`, `organizationId`, `patientId`, `sessionId`, `authorUserId` (validado nas Rules em `get`, `list`, `create` e `update`).
 - `noteDate` (`YYYY-MM-DD`), `title`, `content`, `tags` (array de etiquetas temáticas), `archivedAt` (arquivamento suave sem exclusão física), `createdAt`, `updatedAt`.
 
-#### Coleções planejadas para Fase 4 (regras e índices já preparados)
-- **Fase 4:** `organizations/{orgId}/billing_packages/{pkgId}` e `organizations/{orgId}/financial_entries/{entryId}`.
+#### `organizations/{orgId}/billing_packages/{pkgId}` *(Pacotes e Mensalidades · Sem delete)*
+- `id`, `organizationId`, `patientId`, `type` (`SESSION_PACKAGE` | `MONTHLY_PLAN`), `title`, `referenceMonth` (`YYYY-MM`).
+- `totalSessions`, `usedSessions`, `totalPriceCents`, `status` (`ACTIVE` | `COMPLETED` | `ARCHIVED`), `startsOn`, `expiresOn`, `createdAt`, `updatedAt`.
+
+#### `organizations/{orgId}/financial_entries/{entryId}` *(Lançamentos Financeiros · Sem delete)*
+- `id`, `organizationId`, `patientId`, `sessionId`, `billingPackageId`, `sourceType` (`SESSION` | `PACKAGE` | `MANUAL`).
+- `description`, `competenceMonth` (`YYYY-MM`), `dueDate` (`YYYY-MM-DD`), `amountCents`, `status` (`PENDING` | `PAID` | `WAIVED` — atraso calculado dinamicamente quando `PENDING` e `dueDate < hoje`).
+- `paidDate`, `paidAt`, `paymentMethod` (`PIX` | `TRANSFER` | `CASH` | `CARD` | `OTHER`), `notes`, `whatsappBillingSentAt`.
+- `receitaSaudeLaunched` (boolean), `receitaSaudeLaunchedAt`, `createdAt`, `updatedAt`.
 
 ---
 

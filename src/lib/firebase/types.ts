@@ -331,3 +331,50 @@ export interface PrivateNoteDoc extends Record<string, unknown> {
   createdAt: string;
   updatedAt: string;
 }
+
+export type BillingPackageType = "SESSION_PACKAGE" | "MONTHLY_PLAN";
+export type BillingPackageStatus = "ACTIVE" | "COMPLETED" | "ARCHIVED";
+
+export interface BillingPackageDoc extends Record<string, unknown> {
+  id: string;
+  organizationId: string;
+  patientId: string;
+  type: BillingPackageType;
+  title: string;
+  referenceMonth: string | null; // YYYY-MM
+  totalSessions: number | null;
+  usedSessions: number;
+  totalPriceCents: number;
+  status: BillingPackageStatus;
+  startsOn: string; // YYYY-MM-DD
+  expiresOn: string | null; // YYYY-MM-DD
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FinancialEntrySourceType = "SESSION" | "PACKAGE" | "MANUAL";
+export type FinancialEntryStatus = "PENDING" | "PAID" | "WAIVED";
+export type PaymentMethod = "PIX" | "TRANSFER" | "CASH" | "CARD" | "OTHER";
+
+export interface FinancialEntryDoc extends Record<string, unknown> {
+  id: string;
+  organizationId: string;
+  patientId: string;
+  sessionId: string | null;
+  billingPackageId: string | null;
+  sourceType: FinancialEntrySourceType;
+  description: string;
+  competenceMonth: string; // YYYY-MM
+  dueDate: string; // YYYY-MM-DD
+  amountCents: number;
+  status: FinancialEntryStatus;
+  paidDate: string | null; // YYYY-MM-DD
+  paidAt: string | null;
+  paymentMethod: PaymentMethod | null;
+  notes: string | null;
+  whatsappBillingSentAt: string | null;
+  receitaSaudeLaunched: boolean;
+  receitaSaudeLaunchedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
