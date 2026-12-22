@@ -3,10 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { sendPasswordResetEmail } from "firebase/auth";
-import { Loader2, MailCheck } from "lucide-react";
+import { ArrowLeft, KeyRound, Loader2, MailCheck } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import {
   AlertBanner,
+  Badge,
   Button,
   Card,
   CardBody,
@@ -39,12 +40,16 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <h1 className="font-serif text-2xl font-semibold text-foreground">
+    <Card className="shadow-[var(--shadow-elevated)]">
+      <CardHeader className="pb-5">
+        <Badge tone="sage" className="mb-3">
+          <KeyRound className="h-3 w-3" />
+          Recuperação Segura
+        </Badge>
+        <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-foreground">
           Recuperar senha
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1.5 text-sm text-muted-foreground">
           Informe seu e-mail para receber o link seguro de redefinição.
         </p>
       </CardHeader>
@@ -56,13 +61,14 @@ export default function ForgotPasswordPage() {
               <div className="flex items-start gap-2 mt-1">
                 <MailCheck className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  Se existir uma conta para <strong>{email}</strong>, enviamos as
-                  instruções de redefinição de senha.
+                  Se existir uma conta para <strong>{email}</strong>, enviamos
+                  as instruções de redefinição de senha.
                 </span>
               </div>
             </AlertBanner>
             <Link href="/entrar" className="block">
-              <Button variant="outline" className="w-full">
+              <Button variant="outline" size="lg" className="w-full">
+                <ArrowLeft className="h-4 w-4" />
                 Voltar para o login
               </Button>
             </Link>
@@ -76,6 +82,7 @@ export default function ForgotPasswordPage() {
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 required
                 placeholder="psi@seuconsultorio.com.br"
                 value={email}
@@ -83,13 +90,17 @@ export default function ForgotPasswordPage() {
               />
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" size="lg" className="w-full" disabled={loading}>
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {loading ? "Enviando..." : "Enviar link de redefinição"}
             </Button>
 
-            <p className="text-center text-sm text-muted-foreground">
-              <Link href="/entrar" className="font-medium text-primary hover:underline">
+            <p className="pt-4 border-t border-border/80 text-center text-sm text-muted-foreground">
+              <Link
+                href="/entrar"
+                className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
                 Voltar para o login
               </Link>
             </p>

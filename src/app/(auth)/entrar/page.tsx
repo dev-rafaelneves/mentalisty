@@ -4,10 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { Loader2, LockKeyhole } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, LockKeyhole } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import {
   AlertBanner,
+  Badge,
   Button,
   Card,
   CardBody,
@@ -20,6 +21,7 @@ export default function SignInPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -50,19 +52,17 @@ export default function SignInPage() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-2 text-primary mb-2">
-          <LockKeyhole className="h-4 w-4" />
-          <span className="text-xs font-semibold uppercase tracking-wide">
-            Acesso Profissional
-          </span>
-        </div>
-        <h1 className="font-serif text-2xl font-semibold text-foreground">
+    <Card className="shadow-[var(--shadow-elevated)]">
+      <CardHeader className="pb-5">
+        <Badge tone="sage" className="mb-3">
+          <LockKeyhole className="h-3 w-3" />
+          Acesso Profissional
+        </Badge>
+        <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-foreground">
           Entrar no Mentalisty
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Acesse seu consultório com segurança.
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Acesse seu consultório com segurança e continuidade.
         </p>
       </CardHeader>
 
@@ -96,31 +96,47 @@ export default function SignInPage() {
                 Esqueci minha senha
               </Link>
             </div>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="relative">
+              <Input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                minLength={8}
+                className="pr-10"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
           </div>
 
-          <Button type="submit" className="w-full" disabled={loading}>
+          <Button type="submit" size="lg" className="w-full" disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {loading ? "Entrando..." : "Entrar"}
+            {loading ? "Entrando..." : "Entrar no consultório"}
+            {!loading ? <ArrowRight className="h-4 w-4" /> : null}
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+        <p className="mt-6 pt-5 border-t border-border/80 text-center text-sm text-muted-foreground">
           Ainda não tem conta?{" "}
           <Link
             href="/cadastro"
             className="font-semibold text-primary hover:underline"
           >
-            Criar conta no Beta
+            Criar conta gratuita
           </Link>
         </p>
       </CardBody>

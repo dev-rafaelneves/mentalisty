@@ -69,4 +69,35 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(privacy).toContain("ThemeToggle");
     expect(terms).toContain("ThemeToggle");
   });
+
+  it("delivers Etapa V2 editorial split-screen Auth and stepped Onboarding with zero Beta copy", () => {
+    const authLayout = readFileSync(
+      resolve(ROOT, "src/app/(auth)/layout.tsx"),
+      "utf-8",
+    );
+    const signIn = readFileSync(
+      resolve(ROOT, "src/app/(auth)/entrar/page.tsx"),
+      "utf-8",
+    );
+    const signUp = readFileSync(
+      resolve(ROOT, "src/app/(auth)/cadastro/page.tsx"),
+      "utf-8",
+    );
+    const onboarding = readFileSync(
+      resolve(ROOT, "src/app/onboarding/page.tsx"),
+      "utf-8",
+    );
+    const workspaceForm = readFileSync(
+      resolve(ROOT, "src/components/workspace-form.tsx"),
+      "utf-8",
+    );
+
+    expect(authLayout).toContain('tone="inverted"');
+    expect(authLayout).toContain("ThemeToggle");
+    expect(signIn).not.toMatch(/beta/i);
+    expect(signUp).not.toMatch(/beta/i);
+    expect(onboarding).not.toMatch(/beta/i);
+    expect(onboarding).toContain("ThemeToggle");
+    expect(workspaceForm).toContain("Progresso da configuração");
+  });
 });

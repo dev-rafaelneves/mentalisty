@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   CheckCircle2,
+  Circle,
   ExternalLink,
   Loader2,
   MessageSquare,
@@ -19,7 +20,7 @@ import {
   Input,
   Textarea,
 } from "@/components/ui/primitives";
-import { onboardingSchema, type OnboardingInput } from "@/lib/validators";
+import { CRP_REGEX, onboardingSchema, type OnboardingInput } from "@/lib/validators";
 import { buildWhatsAppUrl, renderWhatsAppTemplate } from "@/lib/whatsapp";
 
 export interface WorkspaceFormDefaults {
@@ -103,6 +104,42 @@ export function WorkspaceForm({
 
   const fieldError = (name: string) => fieldErrors[name]?.[0];
 
+  const step1Done =
+    organizationName.trim().length >= 2 &&
+    CRP_REGEX.test(crpNumber.trim()) &&
+    phoneWhatsapp.replace(/\D/g, "").length >= 10;
+  const step2Done =
+    Number(defaultSessionDurationMin) >= 15 &&
+    priceBrl.trim().length > 0;
+  const step3Done =
+    reminderTemplate.trim().length >= 10 &&
+    billingTemplate.trim().length >= 10;
+
+  const onboardingSteps = [
+    {
+      id: "sec-identidade",
+      num: "01",
+      title: "Identidade & CRP",
+      subtitle: "Consultório e registro CFP",
+      done: step1Done,
+    },
+    {
+      id: "sec-atendimento",
+      num: "02",
+      title: "Agenda & Pix",
+      subtitle: "Duração, valor e cobrança",
+      done: step2Done,
+    },
+    {
+      id: "sec-whatsapp",
+      num: "03",
+      title: "Templates WhatsApp",
+      subtitle: "Lembrete e envio Pix",
+      done: step3Done,
+    },
+  ];
+  const completedStepsCount = onboardingSteps.filter((s) => s.done).length;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
@@ -152,6 +189,54 @@ export function WorkspaceForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {mode === "onboarding" ? (
+        <div
+          aria-label="Progresso da configuração inicial"
+          className="rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-foreground">
+              Progresso da configuração
+            </span>
+            <span className="font-mono text-muted-foreground">
+              {completedStepsCount}/3 etapas prontas
+            </span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-surface-muted overflow-hidden">
+            <div
+              className="h-full rounded-full bg-primary transition-all duration-300"
+              style={{ width: `${Math.round((completedStepsCount / 3) * 100)}%` }}
+            />
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3 pt-1">
+            {onboardingSteps.map((step) => (
+              <a
+                key={step.id}
+                href={`#${step.id}`}
+                className="flex items-start gap-2.5 rounded-xl border border-border/80 bg-surface-muted/40 px-3 py-2.5 hover:border-primary/40 hover:bg-surface-muted/75 transition-colors"
+              >
+                {step.done ? (
+                  <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
+                ) : (
+                  <Circle className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-foreground truncate">
+                    <span className="font-serif text-terracotta mr-1">
+                      {step.num}
+                    </span>
+                    {step.title}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {step.subtitle}
+                  </p>
+                </div>
+              </a>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {errorMessage ? (
         <AlertBanner tone="danger" title="Revise os dados informados">
           {errorMessage}
@@ -167,12 +252,15 @@ export function WorkspaceForm({
         </AlertBanner>
       ) : null}
 
-      <Card>
+      <Card id="sec-identidade" className="scroll-mt-24">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-serif text-xl font-semibold text-foreground">
-                1. Identificação Profissional &amp; Consultório
+              <p className="font-serif text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
+                Etapa 01
+              </p>
+              <h2 className="mt-0.5 font-serif text-xl font-semibold text-foreground">
+                Identificação Profissional &amp; Consultório
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Usados nos cabeçalhos de prontuário, recibos e declarações (CFP).
@@ -278,10 +366,13 @@ export function WorkspaceForm({
         </CardBody>
       </Card>
 
-      <Card>
+      <Card id="sec-atendimento" className="scroll-mt-24">
         <CardHeader>
-          <h2 className="font-serif text-xl font-semibold text-foreground">
-            2. Padrões de Atendimento &amp; Pix
+          <p className="font-serif text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
+            Etapa 02
+          </p>
+          <h2 className="mt-0.5 font-serif text-xl font-semibold text-foreground">
+            Padrões de Atendimento &amp; Pix
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Pré-preenchem novos agendamentos e agilizam suas cobranças no WhatsApp.
@@ -378,16 +469,21 @@ export function WorkspaceForm({
         </CardBody>
       </Card>
 
-      <Card>
+      <Card id="sec-whatsapp" className="scroll-mt-24">
         <CardHeader>
-          <div className="flex items-center gap-2 text-primary mb-1">
-            <MessageSquare className="h-4 w-4" />
-            <span className="text-xs font-semibold uppercase tracking-wide">
-              WhatsApp em 1 clique (wa.me)
-            </span>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <p className="font-serif text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
+              Etapa 03
+            </p>
+            <div className="flex items-center gap-1.5 text-primary">
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span className="text-xs font-semibold uppercase tracking-wide">
+                WhatsApp em 1 clique
+              </span>
+            </div>
           </div>
           <h2 className="font-serif text-xl font-semibold text-foreground">
-            3. Templates de Mensagem
+            Templates de Mensagem
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Variáveis disponíveis:{" "}
@@ -419,7 +515,7 @@ export function WorkspaceForm({
                 </p>
               ) : null}
             </div>
-            <div className="rounded-xl border border-border bg-surface-muted/60 p-4 flex flex-col justify-between">
+            <div className="rounded-xl border border-emerald-200/70 dark:border-emerald-800/50 bg-emerald-50/40 dark:bg-emerald-950/25 p-4 flex flex-col justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
                   Pré-visualização do lembrete
@@ -459,7 +555,7 @@ export function WorkspaceForm({
                 </p>
               ) : null}
             </div>
-            <div className="rounded-xl border border-border bg-surface-muted/60 p-4 flex flex-col justify-between">
+            <div className="rounded-xl border border-emerald-200/70 dark:border-emerald-800/50 bg-emerald-50/40 dark:bg-emerald-950/25 p-4 flex flex-col justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
                   Pré-visualização da cobrança

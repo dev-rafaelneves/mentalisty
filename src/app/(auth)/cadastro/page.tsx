@@ -8,11 +8,19 @@ import {
   sendEmailVerification,
   updateProfile,
 } from "firebase/auth";
-import { Loader2, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import { ensurePersonalOrganizationForUser } from "@/modules/organizations/service";
 import {
   AlertBanner,
+  Badge,
   Button,
   Card,
   CardBody,
@@ -27,8 +35,13 @@ export default function SignUpPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const passwordLongEnough = password.length >= 8;
+  const passwordsMatch =
+    confirmPassword.length > 0 && password === confirmPassword;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -76,19 +89,18 @@ export default function SignUpPage() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-2 text-primary mb-2">
-          <Sparkles className="h-4 w-4" />
-          <span className="text-xs font-semibold uppercase tracking-wide">
-            Beta Fechado · Sem cartão
-          </span>
-        </div>
-        <h1 className="font-serif text-2xl font-semibold text-foreground">
-          Criar conta no Mentalisty
+    <Card className="shadow-[var(--shadow-elevated)]">
+      <CardHeader className="pb-5">
+        <Badge tone="terracotta" className="mb-3">
+          <Sparkles className="h-3 w-3" />
+          Mentalisty v1.0 · Gratuito para começar
+        </Badge>
+        <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-foreground">
+          Criar sua conta
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Seu consultório individual será provisionado automaticamente ao finalizar.
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Seu consultório individual nasce isolado e pronto para atendimento ao
+          finalizar.
         </p>
       </CardHeader>
 
@@ -126,17 +138,41 @@ export default function SignUpPage() {
           </div>
 
           <div>
-            <FieldLabel htmlFor="password">Senha (mínimo 8 caracteres)</FieldLabel>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <FieldLabel htmlFor="password">Senha</FieldLabel>
+            <div className="relative">
+              <Input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                className="pr-10"
+                placeholder="Mínimo de 8 caracteres"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+            <p
+              className={`mt-1.5 text-[11px] inline-flex items-center gap-1 ${
+                passwordLongEnough ? "text-success" : "text-muted-foreground"
+              }`}
+            >
+              <CheckCircle2 className="h-3 w-3" />
+              Mínimo de 8 caracteres
+            </p>
           </div>
 
           <div>
@@ -144,18 +180,31 @@ export default function SignUpPage() {
             <Input
               id="confirmPassword"
               name="confirmPassword"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               required
               minLength={8}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
+            {confirmPassword.length > 0 ? (
+              <p
+                className={`mt-1.5 text-[11px] inline-flex items-center gap-1 ${
+                  passwordsMatch ? "text-success" : "text-danger"
+                }`}
+              >
+                <CheckCircle2 className="h-3 w-3" />
+                {passwordsMatch
+                  ? "As senhas coincidem"
+                  : "As senhas ainda não coincidem"}
+              </p>
+            ) : null}
           </div>
 
-          <Button type="submit" className="w-full" disabled={loading}>
+          <Button type="submit" size="lg" className="w-full" disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {loading ? "Criando consultório..." : "Criar minha conta"}
+            {loading ? "Criando consultório..." : "Criar meu consultório"}
+            {!loading ? <ArrowRight className="h-4 w-4" /> : null}
           </Button>
 
           <p className="text-[11px] text-center text-muted-foreground leading-relaxed">
@@ -171,7 +220,7 @@ export default function SignUpPage() {
           </p>
         </form>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+        <p className="mt-6 pt-5 border-t border-border/80 text-center text-sm text-muted-foreground">
           Já possui conta?{" "}
           <Link
             href="/entrar"

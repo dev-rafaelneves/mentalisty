@@ -2,9 +2,10 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/primitives";
 import { WorkspaceForm } from "@/components/workspace-form";
 import { saveOnboardingAndSettings } from "@/modules/organizations/service";
@@ -36,24 +37,43 @@ export default function OnboardingPage() {
     .toFixed(2)
     .replace(".", ",");
 
-  return (
-    <div className="min-h-dvh bg-background py-8 px-4 sm:px-6">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
-          <BrandLogo href="/onboarding" />
-          <Badge tone="sage">Configuração inicial · ~2 minutos</Badge>
-        </header>
+  const firstName = workspace.user.name.split(" ")[0];
 
-        <div>
-          <h1 className="font-serif text-3xl font-semibold text-foreground">
-            Bem-vindo(a), {workspace.user.name.split(" ")[0]}!
+  return (
+    <div className="min-h-dvh bg-background text-foreground">
+      {/* Editorial Sticky Header */}
+      <header className="sticky top-0 z-20 border-b border-border/80 bg-surface/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-4 px-4 sm:px-6">
+          <BrandLogo href="/onboarding" />
+          <div className="flex items-center gap-2.5">
+            <Badge tone="terracotta" className="hidden sm:inline-flex">
+              <Sparkles className="h-3 w-3" />
+              Configuração inicial · ~2 min
+            </Badge>
+            <ThemeToggle variant="icon" />
+          </div>
+        </div>
+      </header>
+
+      {/* Editorial Welcome Band */}
+      <div className="border-b border-border/70 bg-editorial-atmosphere">
+        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+            Mentalisty v1.0 · Primeiro Acesso
+          </p>
+          <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
+            Boas-vindas, <span className="italic text-primary">{firstName}</span>.
           </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
-            Configure os dados essenciais do seu consultório para começar a usar o
-            Mentalisty com conformidade CFP e cobranças rápidas no WhatsApp.
+          <p className="mt-2 max-w-2xl text-sm sm:text-base text-muted-foreground leading-relaxed">
+            Em três passos rápidos, deixamos seu consultório configurado com
+            identificação CFP, padrões de agenda, chave Pix e mensagens prontas
+            para o WhatsApp.
           </p>
         </div>
+      </div>
 
+      {/* Onboarding Form Body */}
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
         <WorkspaceForm
           mode="onboarding"
           submitLabel="Concluir e acessar meu painel"
@@ -90,7 +110,7 @@ export default function OnboardingPage() {
             whatsappBillingTemplate: workspace.settings.whatsappBillingTemplate,
           }}
         />
-      </div>
+      </main>
     </div>
   );
 }

@@ -23,11 +23,11 @@ Direção criativa aprovada: **Editorial Sereno & Sofisticado** (papel *linen* q
 
 ---
 
-## Etapa V2 — Telas de Autenticação & Onboarding (`/entrar`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, `/onboarding`)
+## Etapa V2 — Telas de Autenticação & Onboarding (`/entrar`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, `/onboarding`) ✅
 **Escopo:** Experiência de entrada calma e de alto padrão desde o primeiro clique.
-- [ ] Layout dividido editorial (`split-screen` no desktop): painel lateral eucalipto profundo com manifesto de sigilo CFP/LGPD + cartão limpo de formulário com toggle de tema.
-- [ ] Remover textos de "Beta Fechado" no `/cadastro` e refinar microcopy e feedback visual dos formulários.
-- [ ] Elevar a tela `/onboarding` com barra de progresso visual por etapas (Identidade CRP → Consultório & Agenda → Pix & WhatsApp).
+- [x] Layout dividido editorial (`split-screen` no desktop): painel lateral eucalipto profundo com manifesto de sigilo CFP/LGPD + cartão limpo de formulário com toggle de tema.
+- [x] Remover textos de "Beta Fechado" no `/entrar` e `/cadastro`, adicionar alternador de visualização de senha e feedback visual em tempo real.
+- [x] Elevar a tela `/onboarding` com cabeçalho editorial, `ThemeToggle` e barra de progresso visual interativa por etapas (Identidade & CRP → Agenda & Pix → Templates WhatsApp).
 
 ---
 
