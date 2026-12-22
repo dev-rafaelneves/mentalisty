@@ -183,6 +183,9 @@ describe("Phase 1 PostgreSQL (PGlite) integration: Patients CRUD, encrypted CPFs
       PatientNotFoundError,
     );
     await expect(
+      getPatientById(tenantA, "not-a-valid-uuid", undefined, db),
+    ).rejects.toThrow(PatientNotFoundError);
+    await expect(
       updatePatientStatus(tenantB, patientId, "ARCHIVED", db),
     ).rejects.toThrow(PatientNotFoundError);
     await expect(

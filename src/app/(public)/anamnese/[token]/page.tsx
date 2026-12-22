@@ -5,6 +5,8 @@ import { Badge, Card, CardBody } from "@/components/ui/primitives";
 import { ensureDatabaseReady } from "@/lib/db/bootstrap";
 import { validatePublicIntakeToken } from "@/modules/patients/service";
 
+export const dynamic = "force-dynamic";
+
 export default async function PublicAnamnesisPage({
   params,
 }: {

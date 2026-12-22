@@ -39,6 +39,15 @@ export interface TenantActorContext {
   userAgent?: string | null;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function assertValidPatientUuid(patientId: string): void {
+  if (!UUID_REGEX.test(patientId)) {
+    throw new PatientNotFoundError();
+  }
+}
+
 export class PatientNotFoundError extends Error {
   constructor(message = "Paciente não encontrado neste consultório.") {
     super(message);
@@ -227,6 +236,7 @@ export async function getPatientById(
   options?: { auditAnamnesisRead?: boolean },
   db: MentalistyDb = getDb(),
 ): Promise<PatientDetail> {
+  assertValidPatientUuid(patientId);
   const [row] = await db
     .select()
     .from(patients)
@@ -452,6 +462,7 @@ export async function updatePatient(
   input: PatientFormInput,
   db: MentalistyDb = getDb(),
 ): Promise<void> {
+  assertValidPatientUuid(patientId);
   const [existing] = await db
     .select()
     .from(patients)
@@ -551,6 +562,7 @@ export async function updatePatientStatus(
   status: "ACTIVE" | "PAUSED" | "ARCHIVED",
   db: MentalistyDb = getDb(),
 ): Promise<void> {
+  assertValidPatientUuid(patientId);
   const [existing] = await db
     .select({ id: patients.id, status: patients.status })
     .from(patients)
@@ -602,6 +614,7 @@ export async function savePatientAnamnesisByPsychologist(
   answers: Record<string, string>,
   db: MentalistyDb = getDb(),
 ): Promise<void> {
+  assertValidPatientUuid(patientId);
   const [existing] = await db
     .select({ id: patients.id })
     .from(patients)
@@ -675,6 +688,7 @@ export async function createPatientIntakeToken(
   patientName: string;
   phoneWhatsapp: string | null;
 }> {
+  assertValidPatientUuid(patientId);
   const [patientRow] = await db
     .select({
       id: patients.id,

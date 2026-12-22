@@ -61,10 +61,15 @@ export async function POST(
       userAgent: request.headers.get("user-agent"),
     });
 
-    return NextResponse.json({
-      ok: true,
-      organizationName: result.organizationName,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        organizationName: result.organizationName,
+      },
+      {
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
   } catch (error) {
     if (error instanceof IntakeTokenError) {
       const status =
