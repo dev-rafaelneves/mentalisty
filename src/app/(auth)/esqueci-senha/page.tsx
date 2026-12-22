@@ -27,18 +27,12 @@ export default function ForgotPasswordPage() {
     setLoading(true);
 
     try {
-      const modeRes = await fetch("/api/auth/mode");
-      const { mode } = (await modeRes.json()) as { mode: "firebase" | "local" };
-
-      if (mode === "firebase") {
-        await sendPasswordResetEmail(getFirebaseClientAuth(), email.trim(), {
-          url: `${window.location.origin}/entrar`,
-        });
-      }
-
+      await sendPasswordResetEmail(getFirebaseClientAuth(), email.trim(), {
+        url: `${window.location.origin}/entrar`,
+      });
       setSent(true);
     } catch {
-      setError("Erro ao solicitar redefinição. Verifique o e-mail e tente novamente.");
+      setError("Não foi possível enviar o link. Verifique o e-mail informado.");
     } finally {
       setLoading(false);
     }
@@ -51,7 +45,7 @@ export default function ForgotPasswordPage() {
           Recuperar senha
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Informe seu e-mail para receber o link seguro do Firebase Auth.
+          Informe seu e-mail para receber o link seguro de redefinição.
         </p>
       </CardHeader>
 

@@ -6,16 +6,15 @@ import {
   CalendarDays,
   LayoutDashboard,
   LogOut,
+  MailCheck,
   Settings,
-  ShieldCheck,
   Users,
   Wallet,
 } from "lucide-react";
-import { signOut as firebaseSignOut } from "firebase/auth";
-import { getFirebaseClientAuth } from "@/lib/firebase/client";
-import { cn } from "@/lib/utils";
+import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
 import { Badge, Button } from "@/components/ui/primitives";
+import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/painel", label: "Visão Geral", mobileLabel: "Início", icon: LayoutDashboard },
@@ -30,26 +29,21 @@ export function DashboardShell({
   workspaceName,
   userName,
   crpNumber,
-  twoFactorEnabled,
+  emailVerified,
 }: {
   children: React.ReactNode;
   workspaceName: string;
   userName: string;
   crpNumber?: string | null;
-  twoFactorEnabled: boolean;
+  emailVerified: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { signOut } = useAuth();
 
   async function handleSignOut() {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-    try {
-      await firebaseSignOut(getFirebaseClientAuth());
-    } catch {
-      // Ignore client sign-out error in offline local mode
-    }
+    await signOut();
     router.push("/entrar");
-    router.refresh();
   }
 
   return (
@@ -66,10 +60,10 @@ export function DashboardShell({
               <span className="text-[11px] text-muted-foreground truncate">
                 {crpNumber ? `CRP ${crpNumber}` : userName}
               </span>
-              {twoFactorEnabled ? (
+              {emailVerified ? (
                 <Badge tone="success" className="px-1.5 py-0 text-[10px]">
-                  <ShieldCheck className="h-3 w-3" />
-                  2FA
+                  <MailCheck className="h-3 w-3" />
+                  OK
                 </Badge>
               ) : null}
             </div>

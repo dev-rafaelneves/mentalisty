@@ -1,11 +1,17 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { PatientForm } from "@/components/patient-form";
-import { requireSessionContext } from "@/lib/session";
-import { createPatientAction } from "@/modules/patients/actions";
+"use client";
 
-export default async function NewPatientPage() {
-  await requireSessionContext({ redirectOnUnauth: true });
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
+import { PatientForm } from "@/components/patient-form";
+import { createPatient } from "@/modules/patients/service";
+
+export default function NewPatientPage() {
+  const router = useRouter();
+  const { workspace } = useAuth();
+
+  if (!workspace) return null;
 
   return (
     <div className="space-y-6">
@@ -27,8 +33,18 @@ export default async function NewPatientPage() {
       </div>
 
       <PatientForm
-        action={createPatientAction}
         submitLabel="Cadastrar paciente"
+        showSuccessBanner={false}
+        onSave={async (input) => {
+          const { id } = await createPatient(
+            {
+              userId: workspace.user.id,
+              organizationId: workspace.organization.id,
+            },
+            input,
+          );
+          router.push(`/pacientes/detalhe?id=${id}`);
+        }}
         defaults={{
           fullName: "",
           socialName: "",

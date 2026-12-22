@@ -1,21 +1,58 @@
-import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/dashboard-shell";
-import { requireSessionContext } from "@/lib/session";
-import { getWorkspaceProfileData } from "@/modules/organizations/service";
+"use client";
 
-export default async function DashboardLayout({
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
+import { DashboardShell } from "@/components/dashboard-shell";
+import { AlertBanner } from "@/components/ui/primitives";
+
+export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const ctx = await requireSessionContext({ redirectOnUnauth: true });
-  const workspace = await getWorkspaceProfileData({
-    userId: ctx.userId,
-    organizationId: ctx.organizationId,
-  });
+  const router = useRouter();
+  const { firebaseUser, workspace, loading, error } = useAuth();
 
-  if (!workspace.settings.onboardingCompletedAt) {
-    redirect("/onboarding");
+  useEffect(() => {
+    if (!loading && !firebaseUser) {
+      router.replace("/entrar");
+    } else if (
+      !loading &&
+      firebaseUser &&
+      workspace &&
+      !workspace.settings.onboardingCompletedAt
+    ) {
+      router.replace("/onboarding");
+    }
+  }, [loading, firebaseUser, workspace, router]);
+
+  if (loading) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-background">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          Carregando consultório...
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center p-6 bg-background">
+        <div className="max-w-md w-full">
+          <AlertBanner tone="danger" title="Erro ao conectar ao consultório">
+            {error}
+          </AlertBanner>
+        </div>
+      </div>
+    );
+  }
+
+  if (!firebaseUser || !workspace || !workspace.settings.onboardingCompletedAt) {
+    return null;
   }
 
   return (
@@ -23,7 +60,7 @@ export default async function DashboardLayout({
       workspaceName={workspace.organization.name}
       userName={workspace.user.name}
       crpNumber={workspace.profile?.crpNumber}
-      twoFactorEnabled={workspace.user.twoFactorEnabled}
+      emailVerified={workspace.user.emailVerified}
     >
       {children}
     </DashboardShell>

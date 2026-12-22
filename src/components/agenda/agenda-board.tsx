@@ -48,6 +48,8 @@ function formatDayChip(dateKey: string): { dayNum: string; weekday: string } {
 }
 
 export function AgendaBoard({
+  userId,
+  organizationId,
   view,
   activeDateKey,
   todayDateKey,
@@ -62,7 +64,10 @@ export function AgendaBoard({
   defaultPriceCents,
   defaultTelehealthUrl,
   whatsappReminderTemplate,
+  onReload,
 }: {
+  userId: string;
+  organizationId: string;
   view: AgendaViewMode;
   activeDateKey: string;
   todayDateKey: string;
@@ -77,6 +82,7 @@ export function AgendaBoard({
   defaultPriceCents: number;
   defaultTelehealthUrl: string | null;
   whatsappReminderTemplate: string;
+  onReload: () => Promise<void>;
 }) {
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [newModalOpen, setNewModalOpen] = useState(false);
@@ -448,6 +454,9 @@ export function AgendaBoard({
         key={`${newModalDate}-${newModalOpen ? "open" : "closed"}`}
         open={newModalOpen}
         onClose={() => setNewModalOpen(false)}
+        onCreated={onReload}
+        userId={userId}
+        organizationId={organizationId}
         initialDate={newModalDate}
         patients={patients}
         defaultDurationMin={defaultDurationMin}
@@ -457,9 +466,12 @@ export function AgendaBoard({
 
       <SessionDrawer
         key={selectedSession?.id ?? "none"}
+        userId={userId}
+        organizationId={organizationId}
         session={selectedSession}
         whatsappReminderTemplate={whatsappReminderTemplate}
         onClose={() => setSelectedSessionId(null)}
+        onMutated={onReload}
       />
     </div>
   );

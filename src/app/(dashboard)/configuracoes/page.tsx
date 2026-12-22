@@ -1,19 +1,39 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/components/auth-provider";
+import {
+  type AuditLogItem,
+  SettingsTabs,
+} from "@/components/settings-tabs";
 import { listRecentAuditLogs } from "@/lib/audit";
-import { requireSessionContext } from "@/lib/session";
-import { SettingsTabs } from "@/components/settings-tabs";
-import { getWorkspaceProfileData } from "@/modules/organizations/service";
+import { saveOnboardingAndSettings } from "@/modules/organizations/service";
 
-export default async function SettingsPage() {
-  const ctx = await requireSessionContext({ redirectOnUnauth: true });
-  const [data, logs] = await Promise.all([
-    getWorkspaceProfileData({
-      userId: ctx.userId,
-      organizationId: ctx.organizationId,
-    }),
-    listRecentAuditLogs(ctx.organizationId, 30),
-  ]);
+export default function SettingsPage() {
+  const { workspace, refreshWorkspace } = useAuth();
+  const [auditEntries, setAuditEntries] = useState<AuditLogItem[]>([]);
 
-  const priceFormatted = (data.settings.defaultSessionPriceCents / 100)
+  const loadLogs = useCallback(async () => {
+    if (!workspace) return;
+    const logs = await listRecentAuditLogs(workspace.organization.id, 30);
+    setAuditEntries(
+      logs.map((entry) => ({
+        id: entry.id,
+        action: entry.action,
+        resourceType: entry.resourceType,
+        resourceId: entry.resourceId,
+        createdAt: entry.createdAt.toISOString(),
+      })),
+    );
+  }, [workspace]);
+
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
+
+  if (!workspace) return null;
+
+  const priceFormatted = (workspace.settings.defaultSessionPriceCents / 100)
     .toFixed(2)
     .replace(".", ",");
 
@@ -24,35 +44,41 @@ export default async function SettingsPage() {
           Configurações
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Gerencie os dados do seu consultório, templates de WhatsApp, 2FA e trilha de auditoria.
+          Gerencie os dados do seu consultório, templates de WhatsApp, segurança e trilha de auditoria.
         </p>
       </div>
 
       <SettingsTabs
-        twoFactorEnabled={data.user.twoFactorEnabled}
-        auditEntries={logs.map((entry) => ({
-          id: entry.id,
-          action: entry.action,
-          resourceType: entry.resourceType,
-          resourceId: entry.resourceId,
-          ipAddress: entry.ipAddress,
-          createdAt: entry.createdAt.toISOString(),
-        }))}
+        auditEntries={auditEntries}
+        onSaveSettings={async (input) => {
+          await saveOnboardingAndSettings(
+            {
+              userId: workspace.user.id,
+              organizationId: workspace.organization.id,
+            },
+            input,
+            { markOnboardingCompleted: true },
+          );
+          await refreshWorkspace();
+          await loadLogs();
+        }}
         defaults={{
-          organizationName: data.organization.name,
-          crpNumber: data.profile?.crpNumber ?? "",
-          cpfMasked: data.profile?.cpfMasked ?? null,
-          cnpj: data.profile?.cnpj ?? "",
-          phoneWhatsapp: data.profile?.phoneWhatsapp ?? "",
-          specialtyApproach: data.profile?.specialtyApproach ?? "",
-          defaultSessionDurationMin: data.settings.defaultSessionDurationMin,
+          organizationName: workspace.organization.name,
+          crpNumber: workspace.profile?.crpNumber ?? "",
+          cpfMasked: workspace.profile?.cpfMasked ?? null,
+          cnpj: workspace.profile?.cnpj ?? "",
+          phoneWhatsapp: workspace.profile?.phoneWhatsapp ?? "",
+          specialtyApproach: workspace.profile?.specialtyApproach ?? "",
+          defaultSessionDurationMin:
+            workspace.settings.defaultSessionDurationMin,
           defaultSessionPriceBrl: priceFormatted,
-          defaultTelehealthUrl: data.settings.defaultTelehealthUrl ?? "",
-          cancellationPolicyNote: data.settings.cancellationPolicyNote ?? "",
-          pixKey: data.settings.pixKey ?? "",
-          pixRecipientName: data.settings.pixRecipientName ?? "",
-          whatsappReminderTemplate: data.settings.whatsappReminderTemplate,
-          whatsappBillingTemplate: data.settings.whatsappBillingTemplate,
+          defaultTelehealthUrl: workspace.settings.defaultTelehealthUrl ?? "",
+          cancellationPolicyNote:
+            workspace.settings.cancellationPolicyNote ?? "",
+          pixKey: workspace.settings.pixKey ?? "",
+          pixRecipientName: workspace.settings.pixRecipientName ?? "",
+          whatsappReminderTemplate: workspace.settings.whatsappReminderTemplate,
+          whatsappBillingTemplate: workspace.settings.whatsappBillingTemplate,
         }}
       />
     </div>

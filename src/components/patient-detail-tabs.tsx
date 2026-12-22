@@ -1,7 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
   Archive,
@@ -34,14 +33,12 @@ import {
 import type { AnamnesisQuestionItem } from "@/lib/firebase/types";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import {
-  generateIntakeLinkAction,
-  type PatientActionState,
-  saveAnamnesisAction,
-  updatePatientAction,
-  updatePatientStatusAction,
-} from "@/modules/patients/actions";
-
-const initialActionState: PatientActionState = { status: "idle" };
+  createPatientIntakeToken,
+  savePatientAnamnesisByPsychologist,
+  updatePatient,
+  updatePatientStatus,
+} from "@/modules/patients/service";
+import { anamnesisAnswersSchema } from "@/modules/patients/validators";
 
 const STATUS_META = {
   ACTIVE: { label: "Ativo", tone: "success" as const },
@@ -50,6 +47,8 @@ const STATUS_META = {
 };
 
 export function PatientDetailTabs({
+  userId,
+  organizationId,
   patientId,
   status,
   fullName,
@@ -62,7 +61,10 @@ export function PatientDetailTabs({
   anamnesisQuestions,
   anamnesis,
   activeIntakeExpiresAt,
+  onReload,
 }: {
+  userId: string;
+  organizationId: string;
   patientId: string;
   status: "ACTIVE" | "PAUSED" | "ARCHIVED";
   fullName: string;
@@ -80,9 +82,9 @@ export function PatientDetailTabs({
     updatedAt: string;
   } | null;
   activeIntakeExpiresAt: string | null;
+  onReload: () => Promise<void>;
 }) {
-  const router = useRouter();
-  const [statusPending, startStatusTransition] = useTransition();
+  const [statusBusy, setStatusBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const [generatingLink, setGeneratingLink] = useState(false);
@@ -94,18 +96,31 @@ export function PatientDetailTabs({
   const [linkCopied, setLinkCopied] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
 
-  const boundUpdatePatient = updatePatientAction.bind(null, patientId);
-  const boundSaveAnamnesis = saveAnamnesisAction.bind(null, patientId);
-  const [anamnesisState, anamnesisFormAction, anamnesisPending] =
-    useActionState(boundSaveAnamnesis, initialActionState);
+  const [answers, setAnswers] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const q of anamnesisQuestions) {
+      init[q.id] = anamnesis?.answers[q.id] ?? "";
+    }
+    return init;
+  });
+  const [savingAnamnesis, setSavingAnamnesis] = useState(false);
+  const [anamnesisNotice, setAnamnesisNotice] = useState<string | null>(null);
+  const [anamnesisError, setAnamnesisError] = useState<string | null>(null);
 
-  function handleStatusChange(nextStatus: "ACTIVE" | "PAUSED" | "ARCHIVED") {
+  async function handleStatusChange(nextStatus: "ACTIVE" | "PAUSED" | "ARCHIVED") {
     setStatusNotice(null);
-    startStatusTransition(async () => {
-      const res = await updatePatientStatusAction(patientId, nextStatus);
-      setStatusNotice(res.message);
-      router.refresh();
-    });
+    setStatusBusy(true);
+    try {
+      await updatePatientStatus({ userId, organizationId }, patientId, nextStatus);
+      setStatusNotice(
+        nextStatus === "ARCHIVED"
+          ? "Paciente arquivado (prontuário preservado conforme Res. CFP 01/2009)."
+          : "Status do paciente atualizado.",
+      );
+      await onReload();
+    } finally {
+      setStatusBusy(false);
+    }
   }
 
   async function handleGenerateLink() {
@@ -113,22 +128,61 @@ export function PatientDetailTabs({
     setLinkCopied(false);
     setGeneratingLink(true);
     try {
-      const res = await generateIntakeLinkAction(patientId);
-      if (!res.ok || !res.url || !res.expiresAt) {
-        setLinkError(res.error || "Não foi possível gerar o link.");
-        return;
-      }
+      const result = await createPatientIntakeToken(
+        { userId, organizationId },
+        patientId,
+        { expiresInDays: 7 },
+      );
 
+      const baseUrl =
+        typeof window !== "undefined"
+          ? window.location.origin
+          : process.env.NEXT_PUBLIC_APP_URL || "https://mentalisty.web.app";
+      const url = `${baseUrl}/anamnese?token=${encodeURIComponent(result.rawToken)}`;
       const displayName = socialName || fullName.split(" ")[0];
-      const msg = `Olá ${displayName}! Para agilizar nosso início, peço que preencha seus dados e a anamnese inicial neste link seguro (válido por 7 dias): ${res.url}`;
+      const msg = `Olá ${displayName}! Para agilizar nosso início, peço que preencha seus dados e a anamnese inicial neste link seguro (válido por 7 dias): ${url}`;
+
       setGeneratedLink({
-        url: res.url,
-        expiresAt: res.expiresAt,
+        url,
+        expiresAt: result.expiresAt.toISOString(),
         whatsappUrl: buildWhatsAppUrl(phoneWhatsapp ?? "", msg),
       });
-      router.refresh();
+      await onReload();
+    } catch (err) {
+      setLinkError(
+        err instanceof Error ? err.message : "Não foi possível gerar o link.",
+      );
     } finally {
       setGeneratingLink(false);
+    }
+  }
+
+  async function handleSaveAnamnesis(e: React.FormEvent) {
+    e.preventDefault();
+    setAnamnesisError(null);
+    setAnamnesisNotice(null);
+
+    const parsed = anamnesisAnswersSchema.safeParse(answers);
+    if (!parsed.success) {
+      setAnamnesisError("Verifique o tamanho das respostas da anamnese.");
+      return;
+    }
+
+    setSavingAnamnesis(true);
+    try {
+      await savePatientAnamnesisByPsychologist(
+        { userId, organizationId },
+        patientId,
+        parsed.data,
+      );
+      setAnamnesisNotice("Anamnese salva com segurança no consultório.");
+      await onReload();
+    } catch (err) {
+      setAnamnesisError(
+        err instanceof Error ? err.message : "Erro ao salvar anamnese.",
+      );
+    } finally {
+      setSavingAnamnesis(false);
     }
   }
 
@@ -136,7 +190,6 @@ export function PatientDetailTabs({
 
   return (
     <div className="space-y-6">
-      {/* Header Summary Card */}
       <Card>
         <CardBody className="pt-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
@@ -169,7 +222,10 @@ export function PatientDetailTabs({
             <div className="flex flex-wrap items-center gap-2">
               {phoneWhatsapp ? (
                 <a
-                  href={buildWhatsAppUrl(phoneWhatsapp, `Olá ${socialName || fullName.split(" ")[0]}, tudo bem?`)}
+                  href={buildWhatsAppUrl(
+                    phoneWhatsapp,
+                    `Olá ${socialName || fullName.split(" ")[0]}, tudo bem?`,
+                  )}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -185,7 +241,7 @@ export function PatientDetailTabs({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  disabled={statusPending}
+                  disabled={statusBusy}
                   onClick={() => handleStatusChange("ACTIVE")}
                 >
                   <PlayCircle className="h-4 w-4" />
@@ -196,7 +252,7 @@ export function PatientDetailTabs({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={statusPending}
+                  disabled={statusBusy}
                   onClick={() => handleStatusChange("PAUSED")}
                 >
                   <PauseCircle className="h-4 w-4" />
@@ -209,7 +265,7 @@ export function PatientDetailTabs({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={statusPending}
+                  disabled={statusBusy}
                   onClick={() => handleStatusChange("ARCHIVED")}
                 >
                   <Archive className="h-4 w-4" />
@@ -237,8 +293,8 @@ export function PatientDetailTabs({
                   Link público de Cadastro + Anamnese Inicial (LGPD)
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  O paciente preenche no celular sem precisar criar conta. Uso único, validade de 7 dias e
-                  dados salvos já criptografados.
+                  O paciente preenche no celular sem precisar criar conta. Uso único, validade de 7 dias;
+                  assim que ele envia, as respostas são importadas para esta ficha privada.
                 </p>
                 {activeIntakeExpiresAt && !generatedLink ? (
                   <p className="text-xs text-primary mt-1">
@@ -313,7 +369,6 @@ export function PatientDetailTabs({
         </CardBody>
       </Card>
 
-      {/* Tabs: Cadastro vs. Anamnese */}
       <Tabs.Root defaultValue="anamnese" className="space-y-6">
         <Tabs.List className="inline-flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-1">
           <Tabs.Trigger
@@ -322,7 +377,11 @@ export function PatientDetailTabs({
           >
             <ClipboardList className="h-4 w-4" />
             Anamnese Inicial
-            {anamnesis ? <Badge tone="success" className="ml-1">Preenchida</Badge> : null}
+            {anamnesis ? (
+              <Badge tone="success" className="ml-1">
+                Preenchida
+              </Badge>
+            ) : null}
           </Tabs.Trigger>
           <Tabs.Trigger
             value="cadastro"
@@ -339,7 +398,7 @@ export function PatientDetailTabs({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-serif text-xl font-semibold text-foreground">
-                    Anamnese Inicial (Criptografada)
+                    Anamnese Inicial
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {anamnesis
@@ -354,20 +413,20 @@ export function PatientDetailTabs({
                       : "Ainda não preenchida. Envie o link público acima ou registre diretamente abaixo."}
                   </p>
                 </div>
-                <Badge tone="sage">AES-256-GCM</Badge>
+                <Badge tone="sage">Sigilo Clínico</Badge>
               </div>
             </CardHeader>
 
             <CardBody>
-              <form action={anamnesisFormAction} className="space-y-4">
-                {anamnesisState.status === "error" && anamnesisState.message ? (
-                  <AlertBanner tone="danger">{anamnesisState.message}</AlertBanner>
+              <form onSubmit={handleSaveAnamnesis} className="space-y-4">
+                {anamnesisError ? (
+                  <AlertBanner tone="danger">{anamnesisError}</AlertBanner>
                 ) : null}
-                {anamnesisState.status === "success" && anamnesisState.message ? (
+                {anamnesisNotice ? (
                   <AlertBanner tone="success">
                     <span className="inline-flex items-center gap-1.5">
                       <CheckCircle2 className="h-4 w-4" />
-                      {anamnesisState.message}
+                      {anamnesisNotice}
                     </span>
                   </AlertBanner>
                 ) : null}
@@ -380,19 +439,26 @@ export function PatientDetailTabs({
                     </FieldLabel>
                     <Textarea
                       id={`q_${question.id}`}
-                      name={`q_${question.id}`}
-                      defaultValue={anamnesis?.answers[question.id] ?? ""}
-                      placeholder={question.placeholder || "Registre as observações iniciais..."}
+                      value={answers[question.id] ?? ""}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [question.id]: e.target.value,
+                        }))
+                      }
+                      placeholder={
+                        question.placeholder || "Registre as observações iniciais..."
+                      }
                     />
                   </div>
                 ))}
 
                 <div className="flex justify-end pt-2">
-                  <Button type="submit" disabled={anamnesisPending}>
-                    {anamnesisPending ? (
+                  <Button type="submit" disabled={savingAnamnesis}>
+                    {savingAnamnesis ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : null}
-                    {anamnesisPending ? "Salvando..." : "Salvar anamnese"}
+                    {savingAnamnesis ? "Salvando..." : "Salvar anamnese"}
                   </Button>
                 </div>
               </form>
@@ -403,8 +469,11 @@ export function PatientDetailTabs({
         <Tabs.Content value="cadastro">
           <PatientForm
             defaults={formDefaults}
-            action={boundUpdatePatient}
             submitLabel="Salvar alterações da ficha"
+            onSave={async (input) => {
+              await updatePatient({ userId, organizationId }, patientId, input);
+              await onReload();
+            }}
           />
         </Tabs.Content>
       </Tabs.Root>

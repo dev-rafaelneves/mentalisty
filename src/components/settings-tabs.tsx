@@ -2,6 +2,7 @@
 
 import * as Tabs from "@radix-ui/react-tabs";
 import { History, Settings2, ShieldCheck } from "lucide-react";
+import { SecurityPanel } from "@/components/security-panel";
 import {
   Badge,
   Card,
@@ -12,15 +13,13 @@ import {
   WorkspaceForm,
   type WorkspaceFormDefaults,
 } from "@/components/workspace-form";
-import { TwoFactorPanel } from "@/components/two-factor-panel";
-import { updateWorkspaceSettingsAction } from "@/modules/organizations/actions";
+import type { OnboardingInput } from "@/lib/validators";
 
 export interface AuditLogItem {
   id: string;
   action: string;
   resourceType: string;
   resourceId: string;
-  ipAddress: string | null;
   createdAt: string;
 }
 
@@ -28,8 +27,8 @@ const ACTION_LABELS: Record<string, string> = {
   WORKSPACE_PROVISIONED: "Consultório provisionado",
   ONBOARDING_COMPLETED: "Onboarding profissional concluído",
   SETTINGS_UPDATED: "Configurações atualizadas",
-  TWO_FACTOR_ENABLED: "2FA ativado",
-  TWO_FACTOR_DISABLED: "2FA desativado",
+  PASSWORD_CHANGED: "Senha alterada",
+  EMAIL_VERIFICATION_SENT: "E-mail de confirmação reenviado",
   PATIENT_CREATED: "Paciente cadastrado",
   PATIENT_UPDATED: "Ficha do paciente atualizada",
   PATIENT_ARCHIVED: "Paciente arquivado (CFP)",
@@ -37,7 +36,7 @@ const ACTION_LABELS: Record<string, string> = {
   ANAMNESIS_VIEWED: "Anamnese visualizada",
   ANAMNESIS_UPDATED: "Anamnese atualizada pelo psicólogo",
   INTAKE_TOKEN_CREATED: "Link público de anamnese gerado",
-  INTAKE_SUBMITTED: "Anamnese pública enviada com aceite LGPD",
+  INTAKE_SUBMITTED: "Anamnese pública importada com aceite LGPD",
   SESSION_CREATED: "Sessão agendada",
   RECURRENCE_CREATED: "Série recorrente criada",
   SESSION_UPDATED: "Sessão atualizada",
@@ -48,11 +47,11 @@ const ACTION_LABELS: Record<string, string> = {
 
 export function SettingsTabs({
   defaults,
-  twoFactorEnabled,
+  onSaveSettings,
   auditEntries,
 }: {
   defaults: WorkspaceFormDefaults;
-  twoFactorEnabled: boolean;
+  onSaveSettings: (input: OnboardingInput) => Promise<void>;
   auditEntries: AuditLogItem[];
 }) {
   return (
@@ -70,7 +69,7 @@ export function SettingsTabs({
           className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
         >
           <ShieldCheck className="h-4 w-4" />
-          Segurança &amp; 2FA
+          Segurança
         </Tabs.Trigger>
         <Tabs.Trigger
           value="auditoria"
@@ -84,41 +83,14 @@ export function SettingsTabs({
       <Tabs.Content value="consultorio">
         <WorkspaceForm
           defaults={defaults}
-          action={updateWorkspaceSettingsAction}
+          onSave={onSaveSettings}
           submitLabel="Salvar alterações"
           mode="settings"
         />
       </Tabs.Content>
 
-      <Tabs.Content value="seguranca" className="space-y-6">
-        <TwoFactorPanel initialEnabled={twoFactorEnabled} />
-        <Card>
-          <CardHeader>
-            <h3 className="font-serif text-lg font-semibold text-foreground">
-              Proteção de Dados Clínicos (LGPD &amp; CFP)
-            </h3>
-          </CardHeader>
-          <CardBody className="grid gap-3 sm:grid-cols-3 text-sm">
-            <div className="rounded-xl bg-surface-muted/60 p-3.5">
-              <p className="font-semibold text-foreground">AES-256-GCM</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Criptografia autenticada no servidor com AAD vinculado ao seu consultório.
-              </p>
-            </div>
-            <div className="rounded-xl bg-surface-muted/60 p-3.5">
-              <p className="font-semibold text-foreground">Isolamento Multi-Tenant</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Todas as consultas exigem verificação de vínculo com sua organização ativa.
-              </p>
-            </div>
-            <div className="rounded-xl bg-surface-muted/60 p-3.5">
-              <p className="font-semibold text-foreground">Guarda Mínima CFP</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Arquitetura preparada para guarda de 5 anos e separação Prontuário vs. Registro Documental.
-              </p>
-            </div>
-          </CardBody>
-        </Card>
+      <Tabs.Content value="seguranca">
+        <SecurityPanel />
       </Tabs.Content>
 
       <Tabs.Content value="auditoria">
@@ -130,8 +102,8 @@ export function SettingsTabs({
                   Trilha de Auditoria do Consultório
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Registro append-only de eventos relevantes de segurança e configurações (sem
-                  expor texto clínico).
+                  Registro imutável (append-only protegido por Firestore Rules) sem expor
+                  conteúdo clínico.
                 </p>
               </div>
               <Badge tone="sage">{auditEntries.length} eventos recentes</Badge>
@@ -155,7 +127,6 @@ export function SettingsTabs({
                       </p>
                       <p className="text-xs text-muted-foreground">
                         Recurso: {item.resourceType}
-                        {item.ipAddress ? ` · IP ${item.ipAddress}` : ""}
                       </p>
                     </div>
                     <time className="text-xs text-muted-foreground tabular-nums">

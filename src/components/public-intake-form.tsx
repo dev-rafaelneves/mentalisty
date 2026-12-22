@@ -13,6 +13,8 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import type { AnamnesisQuestionItem } from "@/lib/firebase/types";
+import { submitPublicIntake } from "@/modules/patients/service";
+import { publicIntakeSubmissionSchema } from "@/modules/patients/validators";
 
 interface PublicIntakePrefill {
   fullName: string;
@@ -77,47 +79,39 @@ export function PublicIntakeForm({
     setError(null);
     setFieldErrors({});
 
-    if (!lgpdConsentAccepted) {
-      setError(
-        "Você precisa concordar com o Termo de Privacidade e Sigilo (LGPD) antes de enviar.",
-      );
+    const parsed = publicIntakeSubmissionSchema.safeParse({
+      fullName,
+      socialName,
+      birthDate,
+      cpf,
+      email,
+      phoneWhatsapp,
+      emergencyContactName,
+      emergencyContactRelation,
+      emergencyContactPhone,
+      payerIsPatient,
+      payerName,
+      payerCpf,
+      answers,
+      lgpdConsentAccepted,
+    });
+
+    if (!parsed.success) {
+      setError("Verifique os campos obrigatórios antes de enviar.");
+      setFieldErrors(parsed.error.flatten().fieldErrors);
       return;
     }
 
     setSubmitting(true);
     try {
-      const response = await fetch(`/api/public/intake/${encodeURIComponent(token)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName,
-          socialName,
-          birthDate,
-          cpf,
-          email,
-          phoneWhatsapp,
-          emergencyContactName,
-          emergencyContactRelation,
-          emergencyContactPhone,
-          payerIsPatient,
-          payerName,
-          payerCpf,
-          answers,
-          lgpdConsentAccepted,
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        setError(data.error || "Verifique os campos preenchidos e tente novamente.");
-        if (data.fieldErrors) setFieldErrors(data.fieldErrors);
-        setSubmitting(false);
-        return;
-      }
-
+      await submitPublicIntake(token, parsed.data);
       setSubmitted(true);
-    } catch {
-      setError("Erro de conexão ao enviar seus dados. Tente novamente.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar sua anamnese. Tente novamente.",
+      );
       setSubmitting(false);
     }
   }
@@ -133,9 +127,9 @@ export function PublicIntakeForm({
             Cadastro e anamnese enviados com segurança!
           </h2>
           <p className="mx-auto max-w-md text-sm text-muted-foreground leading-relaxed">
-            Suas informações foram criptografadas e encaminhadas exclusivamente para{" "}
+            Suas informações foram encaminhadas exclusivamente para{" "}
             <strong className="text-foreground">{psychologistName}</strong> ({organizationName}).
-            Por segurança, este link foi encerrado e não pode ser acessado novamente.
+            Por segurança, este link de uso único foi encerrado.
           </p>
         </CardBody>
       </Card>
@@ -319,7 +313,7 @@ export function PublicIntakeForm({
             3. Anamnese Inicial
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Responda com tranquilidade — suas respostas são criptografadas com AES-256-GCM.
+            Responda com tranquilidade — somente seu psicólogo terá acesso às respostas.
           </p>
         </CardHeader>
         <CardBody className="space-y-4">
@@ -368,9 +362,9 @@ export function PublicIntakeForm({
               de obrigações legais e fiscais (Receita Saúde).
             </p>
             <p>
-              Os registros clínicos são protegidos por sigilo profissional e criptografia
-              AES-256-GCM, observando a guarda mínima legal de 5 anos estabelecida pela Resolução
-              CFP nº 01/2009 e os direitos garantidos pela Lei Geral de Proteção de Dados (LGPD).
+              Os registros clínicos são protegidos por sigilo profissional, observando a guarda
+              mínima legal de 5 anos estabelecida pela Resolução CFP nº 01/2009 e os direitos
+              garantidos pela Lei Geral de Proteção de Dados (LGPD).
             </p>
           </div>
 
@@ -400,7 +394,7 @@ export function PublicIntakeForm({
               <LockKeyhole className="h-4 w-4" />
             )}
             {submitting
-              ? "Criptografando e enviando..."
+              ? "Enviando com segurança..."
               : "Enviar cadastro e anamnese com segurança"}
           </Button>
         </CardBody>

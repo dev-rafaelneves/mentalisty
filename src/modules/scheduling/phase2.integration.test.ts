@@ -1,9 +1,8 @@
-import crypto from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { listRecentAuditLogs } from "@/lib/audit";
-import { seedPlans } from "@/lib/firebase/seed";
-import { LocalDocumentStore } from "@/lib/firebase/store";
+import { MemoryDocumentStore } from "@/lib/firebase/store";
 import type { RecurrenceRuleDoc, SessionDoc } from "@/lib/firebase/types";
+import { createUuid } from "@/lib/id";
 import { ensurePersonalOrganizationForUser } from "@/modules/organizations/service";
 import { createPatient, updatePatientStatus } from "@/modules/patients/service";
 import { getUtcRangeForDateKeys } from "./date-utils";
@@ -21,30 +20,24 @@ import {
   updateSession,
 } from "./service";
 
-describe("Phase 2 Firebase/Firestore integration: Scheduling, recurrence, series edits, rescheduling, conflicts & tenant isolation", () => {
-  const testMasterKey = crypto.randomBytes(32).toString("hex");
-  let store: LocalDocumentStore;
+describe("Phase 2 Firebase Spark integration: Scheduling, recurrence, series edits, rescheduling, conflicts & tenant isolation", () => {
+  let store: MemoryDocumentStore;
   let tenantA: { userId: string; organizationId: string };
   let tenantB: { userId: string; organizationId: string };
   let patientAId: string;
   let archivedPatientAId: string;
 
   beforeAll(async () => {
-    process.env.MENTALISTY_BACKEND_MODE = "local";
-    process.env.ENCRYPTION_ACTIVE_KEY_VERSION = "1";
-    process.env.ENCRYPTION_MASTER_KEY_V1 = testMasterKey;
+    store = new MemoryDocumentStore();
 
-    store = new LocalDocumentStore(null);
-    await seedPlans(store);
-
-    const userAId = crypto.randomUUID();
+    const userAId = createUuid();
     const orgA = await ensurePersonalOrganizationForUser(
       { userId: userAId, userName: "Dra. Laura Psicóloga", userEmail: "laura@phase2.test" },
       store,
     );
     tenantA = { userId: userAId, organizationId: orgA.organizationId };
 
-    const userBId = crypto.randomUUID();
+    const userBId = createUuid();
     const orgB = await ensurePersonalOrganizationForUser(
       { userId: userBId, userName: "Dr. Bruno Outro", userEmail: "bruno@phase2.test" },
       store,
@@ -175,7 +168,6 @@ describe("Phase 2 Firebase/Firestore integration: Scheduling, recurrence, series
     expect(originalDoc?.status).toBe("RESCHEDULED");
     expect(originalDoc?.rescheduledToSessionId).toBe(newSessionId);
 
-    // Freed slot can now be booked
     const reused = await createSessionOrSeries(
       tenantA,
       {

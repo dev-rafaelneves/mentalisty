@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import {
   CheckCircle2,
   ExternalLink,
@@ -19,11 +19,8 @@ import {
   Input,
   Textarea,
 } from "@/components/ui/primitives";
-import {
-  buildWhatsAppUrl,
-  renderWhatsAppTemplate,
-} from "@/lib/whatsapp";
-import type { OnboardingActionState } from "@/modules/organizations/actions";
+import { onboardingSchema, type OnboardingInput } from "@/lib/validators";
+import { buildWhatsAppUrl, renderWhatsAppTemplate } from "@/lib/whatsapp";
 
 export interface WorkspaceFormDefaults {
   organizationName: string;
@@ -42,38 +39,52 @@ export interface WorkspaceFormDefaults {
   whatsappBillingTemplate: string;
 }
 
-const initialState: OnboardingActionState = { status: "idle" };
-
 export function WorkspaceForm({
   defaults,
-  action,
+  onSave,
   submitLabel,
   mode,
 }: {
   defaults: WorkspaceFormDefaults;
-  action: (
-    prevState: OnboardingActionState,
-    formData: FormData,
-  ) => Promise<OnboardingActionState>;
+  onSave: (input: OnboardingInput) => Promise<void>;
   submitLabel: string;
   mode: "onboarding" | "settings";
 }) {
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [organizationName, setOrganizationName] = useState(
+    defaults.organizationName,
+  );
+  const [crpNumber, setCrpNumber] = useState(defaults.crpNumber);
+  const [cpf, setCpf] = useState("");
+  const [cnpj, setCnpj] = useState(defaults.cnpj);
+  const [phoneWhatsapp, setPhoneWhatsapp] = useState(defaults.phoneWhatsapp);
+  const [specialtyApproach, setSpecialtyApproach] = useState(
+    defaults.specialtyApproach,
+  );
+  const [defaultSessionDurationMin, setDefaultSessionDurationMin] = useState(
+    String(defaults.defaultSessionDurationMin),
+  );
+  const [priceBrl, setPriceBrl] = useState(defaults.defaultSessionPriceBrl);
+  const [telehealthUrl, setTelehealthUrl] = useState(
+    defaults.defaultTelehealthUrl,
+  );
+  const [cancellationPolicyNote, setCancellationPolicyNote] = useState(
+    defaults.cancellationPolicyNote,
+  );
+  const [pixKey, setPixKey] = useState(defaults.pixKey);
+  const [pixRecipientName, setPixRecipientName] = useState(
+    defaults.pixRecipientName,
+  );
   const [reminderTemplate, setReminderTemplate] = useState(
     defaults.whatsappReminderTemplate,
   );
   const [billingTemplate, setBillingTemplate] = useState(
     defaults.whatsappBillingTemplate,
   );
-  const [pixKey, setPixKey] = useState(defaults.pixKey);
-  const [pixRecipientName, setPixRecipientName] = useState(
-    defaults.pixRecipientName,
-  );
-  const [priceBrl, setPriceBrl] = useState(defaults.defaultSessionPriceBrl);
-  const [telehealthUrl, setTelehealthUrl] = useState(
-    defaults.defaultTelehealthUrl,
-  );
-  const [phoneWhatsapp, setPhoneWhatsapp] = useState(defaults.phoneWhatsapp);
+
+  const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   const reminderPreview = renderWhatsAppTemplate(reminderTemplate, {
     paciente: "Ana Clara",
@@ -87,24 +98,71 @@ export function WorkspaceForm({
     referencia: "4 sessões de dezembro",
     valor: priceBrl.startsWith("R$") ? priceBrl : `R$ ${priceBrl}`,
     pix: pixKey || "sua-chave-pix@consultorio.com",
-    titular: pixRecipientName || defaults.organizationName,
+    titular: pixRecipientName || organizationName,
   });
 
-  const fieldError = (name: string) => state.fieldErrors?.[name]?.[0];
+  const fieldError = (name: string) => fieldErrors[name]?.[0];
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setFieldErrors({});
+
+    const parsed = onboardingSchema.safeParse({
+      organizationName,
+      crpNumber,
+      cpf,
+      cnpj,
+      phoneWhatsapp,
+      specialtyApproach,
+      defaultSessionDurationMin: Number(defaultSessionDurationMin),
+      defaultSessionPriceBrl: priceBrl,
+      defaultTelehealthUrl: telehealthUrl,
+      cancellationPolicyNote,
+      pixKey,
+      pixRecipientName,
+      whatsappReminderTemplate: reminderTemplate,
+      whatsappBillingTemplate: billingTemplate,
+    });
+
+    if (!parsed.success) {
+      setErrorMessage("Verifique os campos destacados antes de continuar.");
+      setFieldErrors(parsed.error.flatten().fieldErrors);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await onSave(parsed.data);
+      setCpf("");
+      if (mode === "settings") {
+        setSuccessMessage("Configurações do consultório salvas com segurança.");
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar as configurações.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <form action={formAction} className="space-y-6">
-      {state.status === "error" && state.message ? (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {errorMessage ? (
         <AlertBanner tone="danger" title="Revise os dados informados">
-          {state.message}
+          {errorMessage}
         </AlertBanner>
       ) : null}
 
-      {state.status === "success" && state.message ? (
+      {successMessage ? (
         <AlertBanner tone="success" title="Salvo com sucesso">
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4" />
-            {state.message}
+            {successMessage}
           </span>
         </AlertBanner>
       ) : null}
@@ -122,7 +180,7 @@ export function WorkspaceForm({
             </div>
             <Badge tone="sage">
               <Shield className="h-3 w-3" />
-              CPF cifrado (AES-256-GCM)
+              Acesso restrito ao consultório
             </Badge>
           </div>
         </CardHeader>
@@ -131,9 +189,9 @@ export function WorkspaceForm({
             <FieldLabel htmlFor="organizationName">Nome do consultório *</FieldLabel>
             <Input
               id="organizationName"
-              name="organizationName"
               required
-              defaultValue={defaults.organizationName}
+              value={organizationName}
+              onChange={(e) => setOrganizationName(e.target.value)}
               placeholder="Ex: Consultório Dra. Helena Vasconcelos"
             />
             {fieldError("organizationName") ? (
@@ -147,9 +205,9 @@ export function WorkspaceForm({
             <FieldLabel htmlFor="crpNumber">Número do CRP *</FieldLabel>
             <Input
               id="crpNumber"
-              name="crpNumber"
               required
-              defaultValue={defaults.crpNumber}
+              value={crpNumber}
+              onChange={(e) => setCrpNumber(e.target.value)}
               placeholder="06/123456"
             />
             <p className="mt-1 text-xs text-muted-foreground">
@@ -164,7 +222,6 @@ export function WorkspaceForm({
             <FieldLabel htmlFor="phoneWhatsapp">WhatsApp profissional *</FieldLabel>
             <Input
               id="phoneWhatsapp"
-              name="phoneWhatsapp"
               required
               value={phoneWhatsapp}
               onChange={(e) => setPhoneWhatsapp(e.target.value)}
@@ -179,11 +236,13 @@ export function WorkspaceForm({
 
           <div>
             <FieldLabel htmlFor="cpf">
-              CPF do profissional {defaults.cpfMasked ? `(salvo: ${defaults.cpfMasked})` : "(opcional)"}
+              CPF do profissional{" "}
+              {defaults.cpfMasked ? `(salvo: ${defaults.cpfMasked})` : "(opcional)"}
             </FieldLabel>
             <Input
               id="cpf"
-              name="cpf"
+              value={cpf}
+              onChange={(e) => setCpf(e.target.value)}
               placeholder={
                 defaults.cpfMasked
                   ? "Deixe em branco para manter o atual"
@@ -199,8 +258,8 @@ export function WorkspaceForm({
             <FieldLabel htmlFor="cnpj">CNPJ (opcional, se PJ)</FieldLabel>
             <Input
               id="cnpj"
-              name="cnpj"
-              defaultValue={defaults.cnpj}
+              value={cnpj}
+              onChange={(e) => setCnpj(e.target.value)}
               placeholder="00.000.000/0001-00"
             />
           </div>
@@ -211,8 +270,8 @@ export function WorkspaceForm({
             </FieldLabel>
             <Input
               id="specialtyApproach"
-              name="specialtyApproach"
-              defaultValue={defaults.specialtyApproach}
+              value={specialtyApproach}
+              onChange={(e) => setSpecialtyApproach(e.target.value)}
               placeholder="Ex: Terapia Cognitivo-Comportamental (TCC), Psicanálise, ACT..."
             />
           </div>
@@ -225,7 +284,7 @@ export function WorkspaceForm({
             2. Padrões de Atendimento &amp; Pix
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Pré-preenchem novos agendamentos e agilizarão suas cobranças no WhatsApp.
+            Pré-preenchem novos agendamentos e agilizam suas cobranças no WhatsApp.
           </p>
         </CardHeader>
         <CardBody className="grid gap-4 sm:grid-cols-2">
@@ -235,12 +294,12 @@ export function WorkspaceForm({
             </FieldLabel>
             <Input
               id="defaultSessionDurationMin"
-              name="defaultSessionDurationMin"
               type="number"
               min={15}
               max={240}
               required
-              defaultValue={defaults.defaultSessionDurationMin}
+              value={defaultSessionDurationMin}
+              onChange={(e) => setDefaultSessionDurationMin(e.target.value)}
             />
             {fieldError("defaultSessionDurationMin") ? (
               <p className="mt-1 text-xs text-danger">
@@ -255,7 +314,6 @@ export function WorkspaceForm({
             </FieldLabel>
             <Input
               id="defaultSessionPriceBrl"
-              name="defaultSessionPriceBrl"
               required
               value={priceBrl}
               onChange={(e) => setPriceBrl(e.target.value)}
@@ -274,7 +332,6 @@ export function WorkspaceForm({
             </FieldLabel>
             <Input
               id="defaultTelehealthUrl"
-              name="defaultTelehealthUrl"
               type="url"
               value={telehealthUrl}
               onChange={(e) => setTelehealthUrl(e.target.value)}
@@ -291,7 +348,6 @@ export function WorkspaceForm({
             <FieldLabel htmlFor="pixKey">Chave Pix padrão</FieldLabel>
             <Input
               id="pixKey"
-              name="pixKey"
               value={pixKey}
               onChange={(e) => setPixKey(e.target.value)}
               placeholder="E-mail, celular, CPF/CNPJ ou chave aleatória"
@@ -302,7 +358,6 @@ export function WorkspaceForm({
             <FieldLabel htmlFor="pixRecipientName">Titular da conta Pix</FieldLabel>
             <Input
               id="pixRecipientName"
-              name="pixRecipientName"
               value={pixRecipientName}
               onChange={(e) => setPixRecipientName(e.target.value)}
               placeholder="Nome que aparece ao pagar o Pix"
@@ -315,8 +370,8 @@ export function WorkspaceForm({
             </FieldLabel>
             <Textarea
               id="cancellationPolicyNote"
-              name="cancellationPolicyNote"
-              defaultValue={defaults.cancellationPolicyNote}
+              value={cancellationPolicyNote}
+              onChange={(e) => setCancellationPolicyNote(e.target.value)}
               placeholder="Ex: Cancelamentos com menos de 24h de antecedência são cobrados normalmente."
             />
           </div>
@@ -335,39 +390,15 @@ export function WorkspaceForm({
             3. Templates de Mensagem
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Personalize os textos enviados aos pacientes. Variáveis disponíveis:{" "}
-            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
-              {"{paciente}"}
-            </code>
-            ,{" "}
-            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
-              {"{data}"}
-            </code>
-            ,{" "}
-            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
-              {"{hora}"}
-            </code>
-            ,{" "}
-            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
-              {"{link}"}
-            </code>
-            ,{" "}
-            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
-              {"{valor}"}
-            </code>
-            ,{" "}
-            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
-              {"{referencia}"}
-            </code>
-            ,{" "}
-            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
-              {"{pix}"}
-            </code>
-            ,{" "}
-            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">
-              {"{titular}"}
-            </code>
-            .
+            Variáveis disponíveis:{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">{"{paciente}"}</code>,{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">{"{data}"}</code>,{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">{"{hora}"}</code>,{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">{"{link}"}</code>,{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">{"{valor}"}</code>,{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">{"{referencia}"}</code>,{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">{"{pix}"}</code>,{" "}
+            <code className="rounded bg-surface-muted px-1 py-0.5 text-xs">{"{titular}"}</code>.
           </p>
         </CardHeader>
         <CardBody className="space-y-5">
@@ -378,7 +409,6 @@ export function WorkspaceForm({
               </FieldLabel>
               <Textarea
                 id="whatsappReminderTemplate"
-                name="whatsappReminderTemplate"
                 required
                 value={reminderTemplate}
                 onChange={(e) => setReminderTemplate(e.target.value)}
@@ -419,7 +449,6 @@ export function WorkspaceForm({
               </FieldLabel>
               <Textarea
                 id="whatsappBillingTemplate"
-                name="whatsappBillingTemplate"
                 required
                 value={billingTemplate}
                 onChange={(e) => setBillingTemplate(e.target.value)}
@@ -456,9 +485,9 @@ export function WorkspaceForm({
       </Card>
 
       <div className="flex items-center justify-end gap-3">
-        <Button type="submit" size="lg" disabled={isPending}>
-          {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {isPending ? "Salvando..." : submitLabel}
+        <Button type="submit" size="lg" disabled={saving}>
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {saving ? "Salvando..." : submitLabel}
         </Button>
       </div>
     </form>

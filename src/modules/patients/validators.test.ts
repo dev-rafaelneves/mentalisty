@@ -1,15 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { checkRateLimit, resetRateLimiter } from "@/lib/rate-limit";
+import { describe, expect, it } from "vitest";
 import {
   patientFormSchema,
   publicIntakeSubmissionSchema,
 } from "./validators";
 
-describe("Phase 1 validators & rate limiter", () => {
-  beforeEach(() => {
-    resetRateLimiter();
-  });
-
+describe("Phase 1 patient & LGPD public intake validators", () => {
   it("requires payerName when payerIsPatient is false", () => {
     const missingPayer = patientFormSchema.safeParse({
       fullName: "João Pedro Silva",
@@ -50,23 +45,5 @@ describe("Phase 1 validators & rate limiter", () => {
       lgpdConsentAccepted: true,
     });
     expect(withConsent.success).toBe(true);
-  });
-
-  it("enforces sliding-window rate limits per IP and recovers after window elapses", () => {
-    const t0 = 1_700_000_000_000;
-    const opts = { maxRequests: 2, windowMs: 60_000 };
-
-    expect(checkRateLimit("ip:1.2.3.4", { ...opts, nowMs: t0 }).allowed).toBe(true);
-    expect(checkRateLimit("ip:1.2.3.4", { ...opts, nowMs: t0 + 1000 }).allowed).toBe(true);
-
-    const blocked = checkRateLimit("ip:1.2.3.4", { ...opts, nowMs: t0 + 2000 });
-    expect(blocked.allowed).toBe(false);
-    expect(blocked.retryAfterSec).toBeGreaterThan(0);
-
-    // Different IP is unaffected
-    expect(checkRateLimit("ip:5.6.7.8", { ...opts, nowMs: t0 + 2000 }).allowed).toBe(true);
-
-    // Original IP recovers after window expires
-    expect(checkRateLimit("ip:1.2.3.4", { ...opts, nowMs: t0 + 61_000 }).allowed).toBe(true);
   });
 });

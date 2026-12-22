@@ -6,6 +6,11 @@ import {
   getAuth,
   type Auth,
 } from "firebase/auth";
+import {
+  connectFirestoreEmulator,
+  getFirestore,
+  type Firestore,
+} from "firebase/firestore";
 
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? "",
@@ -16,7 +21,8 @@ export const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "",
 };
 
-let emulatorConnected = false;
+let authEmulatorConnected = false;
+let firestoreEmulatorConnected = false;
 
 export function getFirebaseClientApp(): FirebaseApp {
   if (getApps().length > 0) {
@@ -24,7 +30,7 @@ export function getFirebaseClientApp(): FirebaseApp {
   }
   if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
     throw new Error(
-      "Firebase client configuration is missing. Set NEXT_PUBLIC_FIREBASE_* in .env.local or Firebase App Hosting.",
+      "Configuração Firebase ausente. Defina NEXT_PUBLIC_FIREBASE_* no arquivo .env.local.",
     );
   }
   return initializeApp(firebaseConfig);
@@ -33,11 +39,22 @@ export function getFirebaseClientApp(): FirebaseApp {
 export function getFirebaseClientAuth(): Auth {
   const auth = getAuth(getFirebaseClientApp());
   const emulatorHost = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST;
-  if (emulatorHost && !emulatorConnected) {
+  if (emulatorHost && !authEmulatorConnected) {
     connectAuthEmulator(auth, `http://${emulatorHost}`, {
       disableWarnings: true,
     });
-    emulatorConnected = true;
+    authEmulatorConnected = true;
   }
   return auth;
+}
+
+export function getFirebaseClientDb(): Firestore {
+  const db = getFirestore(getFirebaseClientApp());
+  const emulatorHost = process.env.NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_HOST;
+  if (emulatorHost && !firestoreEmulatorConnected) {
+    const [host, portStr] = emulatorHost.split(":");
+    connectFirestoreEmulator(db, host || "127.0.0.1", Number(portStr) || 8080);
+    firestoreEmulatorConnected = true;
+  }
+  return db;
 }

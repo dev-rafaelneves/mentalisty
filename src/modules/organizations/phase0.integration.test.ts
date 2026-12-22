@@ -1,43 +1,19 @@
-import crypto from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { listRecentAuditLogs } from "@/lib/audit";
-import { DecryptionError, decryptString } from "@/lib/crypto";
-import { seedPlans } from "@/lib/firebase/seed";
-import { LocalDocumentStore } from "@/lib/firebase/store";
-import type {
-  OrganizationSubscriptionDoc,
-  PlanDoc,
-  PsychologistProfileDoc,
-} from "@/lib/firebase/types";
-import { ForbiddenTenantError, resolveTenantMembership } from "@/lib/session";
+import { MemoryDocumentStore } from "@/lib/firebase/store";
+import type { OrganizationSubscriptionDoc } from "@/lib/firebase/types";
+import { createUuid } from "@/lib/id";
 import {
   ensurePersonalOrganizationForUser,
   getWorkspaceProfileData,
   saveOnboardingAndSettings,
 } from "./service";
 
-describe("Phase 0 Firebase/Firestore integration: plans, auto-org, onboarding, AES-256-GCM CPF & tenant isolation", () => {
-  const testMasterKey = crypto.randomBytes(32).toString("hex");
-  let store: LocalDocumentStore;
+describe("Phase 0 Firebase Spark integration: auto-org, onboarding, masked CPF & multi-tenant isolation", () => {
+  it("auto-provisions personal organization + beta_free plan, completes onboarding, and blocks cross-tenant writes", async () => {
+    const store = new MemoryDocumentStore();
+    const userAId = createUuid();
 
-  beforeAll(async () => {
-    process.env.MENTALISTY_BACKEND_MODE = "local";
-    process.env.ENCRYPTION_ACTIVE_KEY_VERSION = "1";
-    process.env.ENCRYPTION_MASTER_KEY_V1 = testMasterKey;
-
-    store = new LocalDocumentStore(null);
-    await seedPlans(store);
-  });
-
-  it("seeds default SaaS plans idempotently (beta_free, solo_pro, clinic)", async () => {
-    await seedPlans(store);
-    const allPlans = await store.listCollection<PlanDoc>("plans");
-    const slugs = allPlans.map((p) => p.slug).sort();
-    expect(slugs).toEqual(["beta_free", "clinic", "solo_pro"]);
-  });
-
-  it("auto-provisions personal organization + beta_free subscription, completes onboarding with encrypted CPF, and enforces strict multi-tenant isolation", async () => {
-    const userAId = crypto.randomUUID();
     const provisionedA = await ensurePersonalOrganizationForUser(
       {
         userId: userAId,
@@ -48,7 +24,7 @@ describe("Phase 0 Firebase/Firestore integration: plans, auto-org, onboarding, A
     );
     expect(provisionedA.created).toBe(true);
 
-    // Idempotent second call returns same org
+    // Idempotent second call
     const ensuredAgain = await ensurePersonalOrganizationForUser(
       { userId: userAId, userName: "Dra. Helena Vasconcelos" },
       store,
@@ -62,12 +38,7 @@ describe("Phase 0 Firebase/Firestore integration: plans, auto-org, onboarding, A
     expect(subA?.status).toBe("BETA_FREE");
 
     await saveOnboardingAndSettings(
-      {
-        userId: userAId,
-        organizationId: provisionedA.organizationId,
-        ipAddress: "127.0.0.1",
-        userAgent: "vitest-agent",
-      },
+      { userId: userAId, organizationId: provisionedA.organizationId },
       {
         organizationName: "Consultório Helena Vasconcelos",
         crpNumber: "06/123456",
@@ -88,20 +59,6 @@ describe("Phase 0 Firebase/Firestore integration: plans, auto-org, onboarding, A
       store,
     );
 
-    // Stored CPF is ciphertext in Firestore and decrypts only with Tenant A AAD
-    const rawProfile = await store.getDoc<PsychologistProfileDoc>(
-      `psychologist_profiles/${userAId}`,
-    );
-    expect(rawProfile?.cpfEnc?.startsWith("v1:")).toBe(true);
-    expect(rawProfile?.cpfEnc).not.toContain("52998224725");
-
-    const decryptedByA = decryptString(rawProfile!.cpfEnc!, {
-      organizationId: provisionedA.organizationId,
-      entityType: "psychologist_profile_cpf",
-      entityId: rawProfile!.id,
-    });
-    expect(decryptedByA).toBe("52998224725");
-
     const overviewA = await getWorkspaceProfileData(
       { userId: userAId, organizationId: provisionedA.organizationId },
       store,
@@ -116,8 +73,8 @@ describe("Phase 0 Firebase/Firestore integration: plans, auto-org, onboarding, A
     expect(actionsA).toContain("WORKSPACE_PROVISIONED");
     expect(actionsA).toContain("ONBOARDING_COMPLETED");
 
-    // Tenant B isolation checks
-    const userBId = crypto.randomUUID();
+    // Tenant B cannot overwrite Tenant A's workspace settings
+    const userBId = createUuid();
     const provisionedB = await ensurePersonalOrganizationForUser(
       {
         userId: userBId,
@@ -128,34 +85,9 @@ describe("Phase 0 Firebase/Firestore integration: plans, auto-org, onboarding, A
     );
     expect(provisionedB.organizationId).not.toBe(provisionedA.organizationId);
 
-    // Tenant B cannot decrypt Tenant A's CPF
-    expect(() =>
-      decryptString(rawProfile!.cpfEnc!, {
-        organizationId: provisionedB.organizationId,
-        entityType: "psychologist_profile_cpf",
-        entityId: rawProfile!.id,
-      }),
-    ).toThrow(DecryptionError);
-
-    // Tenant B cannot resolve membership for Tenant A's organization
-    await expect(
-      resolveTenantMembership(
-        {
-          userId: userBId,
-          userName: "Dr. Carlos Mendes",
-          activeOrganizationId: provisionedA.organizationId,
-        },
-        store,
-      ),
-    ).rejects.toThrow(ForbiddenTenantError);
-
-    // Tenant B cannot overwrite Tenant A's settings
     await expect(
       saveOnboardingAndSettings(
-        {
-          userId: userBId,
-          organizationId: provisionedA.organizationId,
-        },
+        { userId: userBId, organizationId: provisionedA.organizationId },
         {
           organizationName: "Tentativa Invasão",
           crpNumber: "06/999999",

@@ -1,8 +1,8 @@
-# 03. Modelagem de Dados — Mentalisty (Cloud Firestore)
+# 03. Modelagem de Dados — Mentalisty (Cloud Firestore — Plano Spark)
 
 ## 1. Premissas do Modelo Documental (NoSQL Multi-Tenant)
 
-A modelagem no **Cloud Firestore** (região `southamerica-east1` — São Paulo) segue isolamento hierárquico por consultório (`organizations/{organizationId}`), acesso **100% Backend-Only** via Firebase Admin SDK (`firestore.rules` bloqueia acesso direto do cliente) e separação física de documentos clínicos sensíveis.
+A modelagem no **Cloud Firestore** (região `southamerica-east1` — São Paulo) segue isolamento hierárquico por consultório (`organizations/{organizationId}`), acesso autenticado direto via Firebase Web SDK protegido por **Firestore Security Rules multi-tenant estritas** (`firestore.rules`) e separação física de documentos clínicos sensíveis.
 
 ---
 
@@ -10,22 +10,18 @@ A modelagem no **Cloud Firestore** (região `southamerica-east1` — São Paulo)
 
 ```mermaid
 flowchart TD
-    Root["Cloud Firestore (Projeto: mentalisty)"]
+    Root["Cloud Firestore (Projeto: mentalisty — Plano Spark)"]
     Root --> Users["users/{uid}"]
     Root --> Profiles["psychologist_profiles/{uid}"]
-    Root --> TwoFA["users_two_factor/{uid}"]
-    Root --> TwoFASess["two_factor_sessions/{sessionHash}"]
-    Root --> Plans["plans/{slug}"]
-    Root --> IntakeIdx["intake_token_index/{tokenHash}"]
+    Root --> PublicIntakes["public_intakes/{token} (efêmero / uso único)"]
     Root --> Orgs["organizations/{orgId}"]
 
     Orgs --> Members["members/{uid}"]
     Orgs --> Settings["settings/default"]
     Orgs --> Sub["subscription/current"]
-    Orgs --> Audit["audit_logs/{logId}"]
+    Orgs --> Audit["audit_logs/{logId} (append-only)"]
     Orgs --> Patients["patients/{patientId}"]
     Orgs --> Anamneses["anamneses/{patientId}"]
-    Orgs --> IntakeOrg["intake_tokens/{tokenHash}"]
     Orgs --> RecRules["recurrence_rules/{ruleId}"]
     Orgs --> Sessions["sessions/{sessionId}"]
     Orgs --> Evolutions["clinical_evolutions/{evoId} (Fase 3)"]
@@ -34,37 +30,38 @@ flowchart TD
     Orgs --> Finance["financial_entries/{entryId} (Fase 4)"]
 ```
 
+> **Catálogo de planos:** os planos SaaS (`beta_free`, `solo_pro`, `clinic`) são definidos em constante tipada (`PLAN_CATALOG` em `src/lib/firebase/types.ts`), dispensando scripts de seed no servidor.
+
 ---
 
 ## 3. Detalhamento das Coleções
 
-### 3.1. Raiz Global (Identidade, Planos e Índice Público)
+### 3.1. Raiz Global (Identidade e Pré-Cadastro Público Efêmero)
 
 #### `users/{uid}`
-Espelho de domínio do usuário autenticado no Firebase Auth:
-- `id`, `name`, `email`, `emailVerified`, `twoFactorEnabled`, `activeOrganizationId`, `createdAt`, `updatedAt`.
+Espelho de domínio do usuário autenticado no Firebase Auth (acessível apenas por `request.auth.uid == uid`):
+- `id`, `name`, `email`, `emailVerified`, `activeOrganizationId`, `createdAt`, `updatedAt`.
 
 #### `psychologist_profiles/{uid}`
-- `id` (uuid), `userId`, `organizationId`, `crpNumber` (ex: `06/123456`), `cpfEnc` (**AES-256-GCM**), `cpfKeyVersion`, `cnpj`, `phoneWhatsapp`, `specialtyApproach`, `createdAt`, `updatedAt`.
+Perfil profissional do psicólogo (acessível apenas pelo próprio `uid`):
+- `id`, `userId`, `organizationId`, `crpNumber` (ex: `06/123456`), `cpf`, `cnpj`, `phoneWhatsapp`, `specialtyApproach`, `createdAt`, `updatedAt`.
 
-#### `users_two_factor/{uid}` & `two_factor_sessions/{sessionHash}`
-- `users_two_factor/{uid}`: `enabled`, `pendingSecretEnc` (**AES-256-GCM**), `secretEnc` (**AES-256-GCM**), `backupCodeHashes` (array de `SHA-256`), `keyVersion`, `updatedAt`.
-- `two_factor_sessions/{sessionHash}`: `sessionHash`, `userId`, `verifiedAt`, `expiresAtMs` — controla se o cookie `__session` atual já completou o desafio 2FA.
-
-#### `plans/{slug}`
-Planos SaaS (`beta_free`, `solo_pro`, `clinic`):
-- `slug`, `name`, `maxActivePatients`, `maxMembers`, `priceMonthlyCents`, `isActive`, `createdAt`.
-
-#### `intake_token_index/{tokenHash}`
-Índice de lookup O(1) para validação e consumo atômico (via Firestore Transaction) de links públicos `/anamnese/[token]`:
-- `tokenId`, `tokenHash` (`SHA-256` do token bruto — nunca armazena o token em claro), `organizationId`, `patientId`, `expiresAt`, `expiresAtMs`, `usedAt`, `createdByUserId`, `createdAt`.
+#### `public_intakes/{token}` *(Efêmero — uso único, 7 dias, sem listagem)*
+Documento temporário para o paciente preencher o link público `/anamnese?token={token}` sem precisar de login nem Cloud Functions:
+- `token` (32 bytes aleatórios hex), `organizationId`, `patientId`, `organizationName`, `psychologistName`, `patientFirstName`.
+- `expiresAt` (ISO), `expiresAtMs` (epoch ms validado contra `request.time.toMillis()` nas Security Rules), `usedAt` (`null` até o envio).
+- `lgpdConsentAccepted`, `lgpdConsentVersion`, `submittedPayload` (dados pessoais + respostas de anamnese submetidos pelo paciente).
+- `createdByUserId`, `createdAt`.
+- **Ciclo de vida:** assim que o psicólogo abre `/pacientes/detalhe?id={patientId}`, o app sincroniza `submittedPayload` para as subcoleções privadas da organização e **deleta** o documento `public_intakes/{token}`.
 
 ---
 
 ### 3.2. Subcoleções Isoladas sob `organizations/{orgId}/`
 
+Todas protegidas por `isOrgMember(orgId)` nas Security Rules:
+
 #### `organizations/{orgId}` (Documento raiz do consultório)
-- `id`, `name`, `slug`, `createdAt`, `updatedAt`.
+- `id`, `name`, `slug`, `ownerUserId`, `createdAt`, `updatedAt`.
 
 #### `organizations/{orgId}/members/{uid}`
 - `userId`, `organizationId`, `role` (`owner` | `psychologist` | `receptionist`), `createdAt`.
@@ -75,31 +72,31 @@ Planos SaaS (`beta_free`, `solo_pro`, `clinic`):
 #### `organizations/{orgId}/subscription/current`
 - `organizationId`, `planSlug` (`beta_free`), `status` (`BETA_FREE` | `TRIALING` | `ACTIVE` | `PAST_DUE` | `CANCELED`), `trialEndsAt`, `currentPeriodEnd`, `externalCustomerId`, `externalSubscriptionId`.
 
-#### `organizations/{orgId}/patients/{patientId}`
+#### `organizations/{orgId}/patients/{patientId}` *(Sem delete nas Rules — guarda CFP 5 anos)*
 - `id`, `organizationId`, `primaryPsychologistId`, `status` (`ACTIVE` | `PAUSED` | `ARCHIVED`).
-- `fullName`, `fullNameLower`, `socialName`, `socialNameLower`, `birthDate`, `cpfEnc` (**AES-256-GCM**), `email`, `phoneWhatsapp`.
+- `fullName`, `fullNameLower`, `socialName`, `socialNameLower`, `birthDate`, `cpf`, `email`, `phoneWhatsapp`.
 - `emergencyContactName`, `emergencyContactPhone`, `emergencyContactRelation`.
-- `payerIsPatient`, `payerName`, `payerCpfEnc` (**AES-256-GCM** — pagador para Receita Saúde).
+- `payerIsPatient`, `payerName`, `payerCpf` (pagador para Receita Saúde).
 - `billingMode` (`PER_SESSION` | `PACKAGE_MONTHLY`), `defaultSessionPriceCents`, `defaultModality` (`ONLINE` | `IN_PERSON`), `telehealthUrl`.
-- `lgpdConsentAt`, `lgpdConsentVersion`, `hasAnamnesis`, `archivedAt`, `createdAt`, `updatedAt`.
+- `lgpdConsentAt`, `lgpdConsentVersion`, `hasAnamnesis`, `activeIntakeToken` (referência ao token efêmero pendente para auto-sincronização e limpeza), `archivedAt`, `createdAt`, `updatedAt`.
 
-#### `organizations/{orgId}/anamneses/{patientId}`
-- `patientId`, `organizationId`, `answersEnc` (**AES-256-GCM** JSON), `keyVersion`, `filledBy` (`PATIENT_LINK` | `PSYCHOLOGIST`), `submittedAt`, `updatedAt`.
+#### `organizations/{orgId}/anamneses/{patientId}` *(Sem delete nas Rules)*
+- `patientId`, `organizationId`, `answers` (mapa de perguntas/respostas da anamnese), `filledBy` (`PATIENT_LINK` | `PSYCHOLOGIST`), `submittedAt`, `updatedAt`.
 
 #### `organizations/{orgId}/recurrence_rules/{ruleId}`
 - `id`, `organizationId`, `patientId`, `psychologistId`, `frequency` (`WEEKLY` | `BIWEEKLY`), `dayOfWeek` (0–6), `startTimeLocal`, `durationMin`, `startsOn`, `endsOn`, `occurrencesCount`, `isActive`, `createdAt`, `updatedAt`.
 
-#### `organizations/{orgId}/sessions/{sessionId}`
+#### `organizations/{orgId}/sessions/{sessionId}` *(Sem delete nas Rules — histórico clínico preservado)*
 - `id`, `organizationId`, `patientId`, `psychologistId`, `recurrenceRuleId`, `recurrenceFrequency`, `billingPackageId`.
 - `startsAt` (ISO), `startsAtMs` (epoch ms para filtros de intervalo), `endsAt`, `endsAtMs`.
 - `modality` (`ONLINE` | `IN_PERSON`), `telehealthUrl`, `status` (`SCHEDULED` | `CONFIRMED` | `COMPLETED` | `NO_SHOW_CHARGED` | `NO_SHOW_WAIVED` | `CANCELED` | `RESCHEDULED`).
 - `priceCents`, `rescheduledToSessionId`, `whatsappReminderSentAt`, `createdAt`, `updatedAt`.
 
-#### `organizations/{orgId}/audit_logs/{logId}` *(Append-only)*
-- `id`, `organizationId`, `actorUserId`, `action`, `resourceType`, `resourceId`, `metadata` (sanitizado — nunca contém texto clínico ou segredos), `ipAddress`, `userAgent`, `createdAt`, `createdAtMs`.
+#### `organizations/{orgId}/audit_logs/{logId}` *(Append-only imutável nas Rules)*
+- `id`, `organizationId`, `actorUserId`, `action`, `resourceType`, `resourceId`, `metadata` (sanitizado — nunca contém texto clínico, senhas, CPF ou tokens), `createdAt`, `createdAtMs`.
 
-#### Coleções planejadas para Fases 3 e 4 (índices já em `firestore.indexes.json`)
-- **Fase 3:** `organizations/{orgId}/clinical_evolutions/{evoId}` (+ subcoleção `addendums/{addendumId}`) e `organizations/{orgId}/private_notes/{noteId}` — fisicamente separadas e cifradas em `AES-256-GCM`.
+#### Coleções planejadas para Fases 3 e 4 (regras e índices já preparados)
+- **Fase 3:** `organizations/{orgId}/clinical_evolutions/{evoId}` (+ subcoleção `addendums/{addendumId}`) e `organizations/{orgId}/private_notes/{noteId}` — fisicamente separadas e bloqueadas contra exclusão física nas Rules.
 - **Fase 4:** `organizations/{orgId}/billing_packages/{pkgId}` e `organizations/{orgId}/financial_entries/{entryId}`.
 
 ---

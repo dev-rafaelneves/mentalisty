@@ -1,23 +1,38 @@
-import { redirect } from "next/navigation";
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
 import { Badge } from "@/components/ui/primitives";
 import { WorkspaceForm } from "@/components/workspace-form";
-import { requireSessionContext } from "@/lib/session";
-import { completeOnboardingAction } from "@/modules/organizations/actions";
-import { getWorkspaceProfileData } from "@/modules/organizations/service";
+import { saveOnboardingAndSettings } from "@/modules/organizations/service";
 
-export default async function OnboardingPage() {
-  const ctx = await requireSessionContext({ redirectOnUnauth: true });
-  const data = await getWorkspaceProfileData({
-    userId: ctx.userId,
-    organizationId: ctx.organizationId,
-  });
+export default function OnboardingPage() {
+  const router = useRouter();
+  const { firebaseUser, workspace, loading, refreshWorkspace } = useAuth();
 
-  if (data.settings.onboardingCompletedAt) {
-    redirect("/painel");
+  useEffect(() => {
+    if (!loading && !firebaseUser) {
+      router.replace("/entrar");
+    } else if (!loading && workspace?.settings.onboardingCompletedAt) {
+      router.replace("/painel");
+    }
+  }, [loading, firebaseUser, workspace, router]);
+
+  if (loading || !workspace) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-background">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          Preparando seu consultório...
+        </div>
+      </div>
+    );
   }
 
-  const priceFormatted = (data.settings.defaultSessionPriceCents / 100)
+  const priceFormatted = (workspace.settings.defaultSessionPriceCents / 100)
     .toFixed(2)
     .replace(".", ",");
 
@@ -31,7 +46,7 @@ export default async function OnboardingPage() {
 
         <div>
           <h1 className="font-serif text-3xl font-semibold text-foreground">
-            Bem-vindo(a), {data.user.name.split(" ")[0]}!
+            Bem-vindo(a), {workspace.user.name.split(" ")[0]}!
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
             Configure os dados essenciais do seu consultório para começar a usar o
@@ -41,23 +56,38 @@ export default async function OnboardingPage() {
 
         <WorkspaceForm
           mode="onboarding"
-          action={completeOnboardingAction}
           submitLabel="Concluir e acessar meu painel"
+          onSave={async (input) => {
+            await saveOnboardingAndSettings(
+              {
+                userId: workspace.user.id,
+                organizationId: workspace.organization.id,
+              },
+              input,
+              { markOnboardingCompleted: true },
+            );
+            await refreshWorkspace();
+            router.push("/painel");
+          }}
           defaults={{
-            organizationName: data.organization.name,
-            crpNumber: data.profile?.crpNumber ?? "",
-            cpfMasked: data.profile?.cpfMasked ?? null,
-            cnpj: data.profile?.cnpj ?? "",
-            phoneWhatsapp: data.profile?.phoneWhatsapp ?? "",
-            specialtyApproach: data.profile?.specialtyApproach ?? "",
-            defaultSessionDurationMin: data.settings.defaultSessionDurationMin,
+            organizationName: workspace.organization.name,
+            crpNumber: workspace.profile?.crpNumber ?? "",
+            cpfMasked: workspace.profile?.cpfMasked ?? null,
+            cnpj: workspace.profile?.cnpj ?? "",
+            phoneWhatsapp: workspace.profile?.phoneWhatsapp ?? "",
+            specialtyApproach: workspace.profile?.specialtyApproach ?? "",
+            defaultSessionDurationMin:
+              workspace.settings.defaultSessionDurationMin,
             defaultSessionPriceBrl: priceFormatted,
-            defaultTelehealthUrl: data.settings.defaultTelehealthUrl ?? "",
-            cancellationPolicyNote: data.settings.cancellationPolicyNote ?? "",
-            pixKey: data.settings.pixKey ?? "",
-            pixRecipientName: data.settings.pixRecipientName ?? data.user.name,
-            whatsappReminderTemplate: data.settings.whatsappReminderTemplate,
-            whatsappBillingTemplate: data.settings.whatsappBillingTemplate,
+            defaultTelehealthUrl: workspace.settings.defaultTelehealthUrl ?? "",
+            cancellationPolicyNote:
+              workspace.settings.cancellationPolicyNote ?? "",
+            pixKey: workspace.settings.pixKey ?? "",
+            pixRecipientName:
+              workspace.settings.pixRecipientName ?? workspace.user.name,
+            whatsappReminderTemplate:
+              workspace.settings.whatsappReminderTemplate,
+            whatsappBillingTemplate: workspace.settings.whatsappBillingTemplate,
           }}
         />
       </div>

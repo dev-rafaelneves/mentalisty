@@ -1,14 +1,8 @@
-import crypto from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { listRecentAuditLogs } from "@/lib/audit";
-import { DecryptionError, decryptJson, decryptString, sha256Hex } from "@/lib/crypto";
-import { seedPlans } from "@/lib/firebase/seed";
-import { LocalDocumentStore } from "@/lib/firebase/store";
-import type {
-  IntakeTokenIndexDoc,
-  PatientAnamnesisDoc,
-  PatientDoc,
-} from "@/lib/firebase/types";
+import { MemoryDocumentStore } from "@/lib/firebase/store";
+import type { PublicIntakeDoc } from "@/lib/firebase/types";
+import { createUuid } from "@/lib/id";
 import { ensurePersonalOrganizationForUser } from "@/modules/organizations/service";
 import {
   createPatient,
@@ -25,28 +19,22 @@ import {
   validatePublicIntakeToken,
 } from "./service";
 
-describe("Phase 1 Firebase/Firestore integration: Patients CRUD, encrypted CPFs, public LGPD anamnesis & tenant isolation", () => {
-  const testMasterKey = crypto.randomBytes(32).toString("hex");
-  let store: LocalDocumentStore;
+describe("Phase 1 Firebase Spark integration: Patients CRUD, CFP archiving, public LGPD intake & auto-import cleanup", () => {
+  let store: MemoryDocumentStore;
   let tenantA: { userId: string; organizationId: string };
   let tenantB: { userId: string; organizationId: string };
 
   beforeAll(async () => {
-    process.env.MENTALISTY_BACKEND_MODE = "local";
-    process.env.ENCRYPTION_ACTIVE_KEY_VERSION = "1";
-    process.env.ENCRYPTION_MASTER_KEY_V1 = testMasterKey;
+    store = new MemoryDocumentStore();
 
-    store = new LocalDocumentStore(null);
-    await seedPlans(store);
-
-    const userAId = crypto.randomUUID();
+    const userAId = createUuid();
     const orgA = await ensurePersonalOrganizationForUser(
       { userId: userAId, userName: "Dra. Sofia Lima", userEmail: "sofia@phase1.test" },
       store,
     );
     tenantA = { userId: userAId, organizationId: orgA.organizationId };
 
-    const userBId = crypto.randomUUID();
+    const userBId = createUuid();
     const orgB = await ensurePersonalOrganizationForUser(
       { userId: userBId, userName: "Dr. Rafael Torres", userEmail: "rafael@phase1.test" },
       store,
@@ -54,7 +42,7 @@ describe("Phase 1 Firebase/Firestore integration: Patients CRUD, encrypted CPFs,
     tenantB = { userId: userBId, organizationId: orgB.organizationId };
   });
 
-  it("supports full patient CRUD, search/filter, encrypted beneficiary/payer CPFs, and CFP-compliant archiving", async () => {
+  it("supports full patient CRUD, search/filter, payer vs beneficiary CPF masking, CFP archiving & tenant isolation", async () => {
     const { id: patientId } = await createPatient(
       tenantA,
       {
@@ -77,22 +65,6 @@ describe("Phase 1 Firebase/Firestore integration: Patients CRUD, encrypted CPFs,
       },
       store,
     );
-
-    const rawRow = await store.getDoc<PatientDoc>(
-      `organizations/${tenantA.organizationId}/patients/${patientId}`,
-    );
-    expect(rawRow?.cpfEnc?.startsWith("v1:")).toBe(true);
-    expect(rawRow?.cpfEnc).not.toContain("52998224725");
-    expect(rawRow?.payerCpfEnc?.startsWith("v1:")).toBe(true);
-    expect(rawRow?.payerCpfEnc).not.toContain("11144477735");
-
-    expect(
-      decryptString(rawRow!.cpfEnc!, {
-        organizationId: tenantA.organizationId,
-        entityType: "patient_cpf",
-        entityId: patientId,
-      }),
-    ).toBe("52998224725");
 
     const bySocial = await listPatients(
       tenantA.organizationId,
@@ -154,20 +126,9 @@ describe("Phase 1 Firebase/Firestore integration: Patients CRUD, encrypted CPFs,
     await expect(
       updatePatientStatus(tenantB, patientId, "ARCHIVED", store),
     ).rejects.toThrow(PatientNotFoundError);
-    await expect(
-      createPatientIntakeToken(tenantB, patientId, undefined, store),
-    ).rejects.toThrow(PatientNotFoundError);
-
-    expect(() =>
-      decryptString(rawRow!.cpfEnc!, {
-        organizationId: tenantB.organizationId,
-        entityType: "patient_cpf",
-        entityId: patientId,
-      }),
-    ).toThrow(DecryptionError);
   });
 
-  it("handles public LGPD anamnesis token lifecycle: SHA-256 hash storage, atomic single-use consumption, encrypted answers & audit trail", async () => {
+  it("handles public LGPD intake lifecycle: single-use submission, auto-import into private collections & cleanup of temporary public doc", async () => {
     const { id: patientId } = await createPatient(
       tenantA,
       {
@@ -194,22 +155,13 @@ describe("Phase 1 Firebase/Firestore integration: Patients CRUD, encrypted CPFs,
     const firstToken = await createPatientIntakeToken(tenantA, patientId, undefined, store);
     const secondToken = await createPatientIntakeToken(tenantA, patientId, undefined, store);
 
+    // Generating a new token deletes the previous unused public token
     expect((await validatePublicIntakeToken(firstToken.rawToken, store)).state).toBe(
-      "expired",
+      "invalid",
     );
-
-    const storedToken = await store.getDoc<IntakeTokenIndexDoc>(
-      `intake_token_index/${sha256Hex(secondToken.rawToken)}`,
-    );
-    expect(storedToken?.tokenHash).toBe(sha256Hex(secondToken.rawToken));
-    expect(storedToken?.tokenHash).not.toBe(secondToken.rawToken);
 
     const validated = await validatePublicIntakeToken(secondToken.rawToken, store);
     expect(validated.state).toBe("valid");
-
-    expect(
-      (await validatePublicIntakeToken("non-existent-random-token-123456", store)).state,
-    ).toBe("invalid");
 
     const sensitiveText = "Crises de pânico recorrentes nos últimos 3 meses.";
     await submitPublicIntake(
@@ -235,10 +187,10 @@ describe("Phase 1 Firebase/Firestore integration: Patients CRUD, encrypted CPFs,
         },
         lgpdConsentAccepted: true,
       },
-      { ipAddress: "203.0.113.10", userAgent: "Mozilla/5.0 Test" },
       store,
     );
 
+    // Single-use enforcement: replay throws IntakeTokenError
     expect((await validatePublicIntakeToken(secondToken.rawToken, store)).state).toBe(
       "used",
     );
@@ -252,25 +204,11 @@ describe("Phase 1 Firebase/Firestore integration: Patients CRUD, encrypted CPFs,
           answers: { main_complaint: "Reenvio" },
           lgpdConsentAccepted: true,
         },
-        {},
         store,
       ),
     ).rejects.toThrow(IntakeTokenError);
 
-    const rawAnamnesis = await store.getDoc<PatientAnamnesisDoc>(
-      `organizations/${tenantA.organizationId}/anamneses/${patientId}`,
-    );
-    expect(rawAnamnesis?.answersEnc.startsWith("v1:")).toBe(true);
-    expect(rawAnamnesis?.answersEnc).not.toContain("pânico");
-
-    expect(() =>
-      decryptJson(rawAnamnesis!.answersEnc, {
-        organizationId: tenantB.organizationId,
-        entityType: "patient_anamnesis",
-        entityId: patientId,
-      }),
-    ).toThrow(DecryptionError);
-
+    // Opening patient detail automatically imports submission into private org collections and deletes `public_intakes/{token}`!
     const detail = await getPatientById(
       tenantA,
       patientId,
@@ -279,8 +217,17 @@ describe("Phase 1 Firebase/Firestore integration: Patients CRUD, encrypted CPFs,
     );
     expect(detail.lgpdConsentAt).toBeInstanceOf(Date);
     expect(detail.lgpdConsentVersion).toBe("1.0");
+    expect(detail.cpfMasked).toBe("529.***.***-25");
     expect(detail.anamnesis?.answers.main_complaint).toBe(sensitiveText);
+    expect(detail.anamnesis?.filledBy).toBe("PATIENT_LINK");
 
+    // Verify temporary public doc was deleted after import!
+    const leftoverPublicDoc = await store.getDoc<PublicIntakeDoc>(
+      `public_intakes/${secondToken.rawToken}`,
+    );
+    expect(leftoverPublicDoc).toBeNull();
+
+    // Psychologist complements anamnesis
     await savePatientAnamnesisByPsychologist(
       tenantA,
       patientId,

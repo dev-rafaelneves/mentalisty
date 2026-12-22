@@ -29,59 +29,9 @@ export default function SignInPage() {
     setLoading(true);
 
     try {
-      const modeRes = await fetch("/api/auth/mode");
-      const { mode } = (await modeRes.json()) as { mode: "firebase" | "local" };
-
-      if (mode === "local") {
-        const res = await fetch("/api/auth/signin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email.trim(), password }),
-        });
-        const data = (await res.json()) as {
-          ok?: boolean;
-          twoFactorRequired?: boolean;
-          error?: string;
-        };
-        if (!res.ok) {
-          setError(data.error || "E-mail ou senha inválidos.");
-          setLoading(false);
-          return;
-        }
-        router.push(data.twoFactorRequired ? "/verificar-2fa" : "/painel");
-        router.refresh();
-        return;
-      }
-
       const auth = getFirebaseClientAuth();
-      const credential = await signInWithEmailAndPassword(
-        auth,
-        email.trim(),
-        password,
-      );
-      const idToken = await credential.user.getIdToken(true);
-
-      const sessionRes = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
-      });
-      const sessionData = (await sessionRes.json()) as {
-        ok?: boolean;
-        twoFactorRequired?: boolean;
-        error?: string;
-      };
-
-      if (!sessionRes.ok) {
-        setError(
-          sessionData.error || "Não foi possível estabelecer sua sessão segura.",
-        );
-        setLoading(false);
-        return;
-      }
-
-      router.push(sessionData.twoFactorRequired ? "/verificar-2fa" : "/painel");
-      router.refresh();
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+      router.push("/painel");
     } catch (err) {
       const code = (err as { code?: string })?.code ?? "";
       if (
@@ -90,6 +40,8 @@ export default function SignInPage() {
         code === "auth/user-not-found"
       ) {
         setError("E-mail ou senha inválidos. Verifique e tente novamente.");
+      } else if (code === "auth/too-many-requests") {
+        setError("Muitas tentativas consecutivas. Aguarde alguns minutos.");
       } else {
         setError("Não foi possível concluir o acesso. Tente novamente.");
       }
@@ -103,7 +55,7 @@ export default function SignInPage() {
         <div className="flex items-center gap-2 text-primary mb-2">
           <LockKeyhole className="h-4 w-4" />
           <span className="text-xs font-semibold uppercase tracking-wide">
-            Acesso Profissional · Firebase Auth
+            Acesso Profissional
           </span>
         </div>
         <h1 className="font-serif text-2xl font-semibold text-foreground">

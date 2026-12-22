@@ -10,6 +10,7 @@ import {
 } from "firebase/auth";
 import { Loader2, Sparkles } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
+import { ensurePersonalOrganizationForUser } from "@/modules/organizations/service";
 import {
   AlertBanner,
   Button,
@@ -44,30 +45,6 @@ export default function SignUpPage() {
 
     setLoading(true);
     try {
-      const modeRes = await fetch("/api/auth/mode");
-      const { mode } = (await modeRes.json()) as { mode: "firebase" | "local" };
-
-      if (mode === "local") {
-        const res = await fetch("/api/auth/signup", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: name.trim(),
-            email: email.trim(),
-            password,
-          }),
-        });
-        const data = (await res.json()) as { ok?: boolean; error?: string };
-        if (!res.ok) {
-          setError(data.error || "Não foi possível criar sua conta.");
-          setLoading(false);
-          return;
-        }
-        router.push("/onboarding");
-        router.refresh();
-        return;
-      }
-
       const auth = getFirebaseClientAuth();
       const credential = await createUserWithEmailAndPassword(
         auth,
@@ -77,22 +54,14 @@ export default function SignUpPage() {
       await updateProfile(credential.user, { displayName: name.trim() });
       sendEmailVerification(credential.user).catch(() => {});
 
-      const idToken = await credential.user.getIdToken(true);
-      const sessionRes = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken, displayName: name.trim() }),
+      await ensurePersonalOrganizationForUser({
+        userId: credential.user.uid,
+        userName: name.trim(),
+        userEmail: email.trim(),
+        emailVerified: credential.user.emailVerified,
       });
 
-      if (!sessionRes.ok) {
-        const data = (await sessionRes.json()) as { error?: string };
-        setError(data.error || "Não foi possível iniciar sua sessão.");
-        setLoading(false);
-        return;
-      }
-
       router.push("/onboarding");
-      router.refresh();
     } catch (err) {
       const code = (err as { code?: string })?.code ?? "";
       if (code === "auth/email-already-in-use") {
@@ -119,7 +88,7 @@ export default function SignUpPage() {
           Criar conta no Mentalisty
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Seu consultório individual no Firestore será provisionado automaticamente.
+          Seu consultório individual será provisionado automaticamente ao finalizar.
         </p>
       </CardHeader>
 

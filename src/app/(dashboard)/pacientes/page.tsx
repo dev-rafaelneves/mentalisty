@@ -1,23 +1,24 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ChevronRight,
   ClipboardCheck,
+  Loader2,
   Plus,
   Search,
   ShieldCheck,
   Users,
 } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Card,
-  CardBody,
-} from "@/components/ui/primitives";
-import { requireSessionContext } from "@/lib/session";
+import { useAuth } from "@/components/auth-provider";
+import { Badge, Button, Card, CardBody } from "@/components/ui/primitives";
 import { formatCentsToBrl } from "@/lib/validators";
 import {
   getPatientMetrics,
   listPatients,
+  type PatientListItem,
+  type PatientMetrics,
 } from "@/modules/patients/service";
 
 const STATUS_TABS = [
@@ -33,25 +34,47 @@ const STATUS_BADGE = {
   ARCHIVED: { label: "Arquivado", tone: "neutral" as const },
 };
 
-export default async function PatientsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string; status?: string }>;
-}) {
-  const ctx = await requireSessionContext({ redirectOnUnauth: true });
-  const params = await searchParams;
-  const search = params.q?.trim() ?? "";
-  const rawStatus = params.status ?? "ACTIVE";
-  const statusFilter = (
-    ["ALL", "ACTIVE", "PAUSED", "ARCHIVED"].includes(rawStatus)
-      ? rawStatus
-      : "ACTIVE"
-  ) as "ALL" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+export default function PatientsPage() {
+  const { workspace } = useAuth();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<
+    "ALL" | "ACTIVE" | "PAUSED" | "ARCHIVED"
+  >("ACTIVE");
+  const [patientsList, setPatientsList] = useState<PatientListItem[]>([]);
+  const [metrics, setMetrics] = useState<PatientMetrics>({
+    total: 0,
+    active: 0,
+    paused: 0,
+    archived: 0,
+    withLgpdConsent: 0,
+    withAnamnesis: 0,
+  });
+  const [loading, setLoading] = useState(true);
 
-  const [patientsList, metrics] = await Promise.all([
-    listPatients(ctx.organizationId, { search, status: statusFilter }),
-    getPatientMetrics(ctx.organizationId),
-  ]);
+  useEffect(() => {
+    if (!workspace) return;
+    let active = true;
+    setLoading(true);
+
+    Promise.all([
+      listPatients(workspace.organization.id, { search, status: statusFilter }),
+      getPatientMetrics(workspace.organization.id),
+    ])
+      .then(([list, m]) => {
+        if (!active) return;
+        setPatientsList(list);
+        setMetrics(m);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [workspace, search, statusFilter]);
+
+  if (!workspace) return null;
 
   return (
     <div className="space-y-6">
@@ -61,7 +84,7 @@ export default async function PatientsPage({
             Pacientes
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Fichas cadastrais, anamnese inicial criptografada e aceite do Termo LGPD.
+            Fichas cadastrais, anamnese inicial e aceite do Termo LGPD.
           </p>
         </div>
 
@@ -85,7 +108,9 @@ export default async function PatientsPage({
         </Card>
         <Card>
           <CardBody className="pt-5 pb-4">
-            <p className="text-xs font-medium text-muted-foreground">Anamnese preenchida</p>
+            <p className="text-xs font-medium text-muted-foreground">
+              Anamnese preenchida
+            </p>
             <p className="mt-1 font-serif text-2xl font-semibold text-foreground">
               {metrics.withAnamnesis}
             </p>
@@ -93,7 +118,9 @@ export default async function PatientsPage({
         </Card>
         <Card>
           <CardBody className="pt-5 pb-4">
-            <p className="text-xs font-medium text-muted-foreground">Termo LGPD aceito</p>
+            <p className="text-xs font-medium text-muted-foreground">
+              Termo LGPD aceito
+            </p>
             <p className="mt-1 font-serif text-2xl font-semibold text-foreground">
               {metrics.withLgpdConsent}
             </p>
@@ -101,7 +128,9 @@ export default async function PatientsPage({
         </Card>
         <Card>
           <CardBody className="pt-5 pb-4">
-            <p className="text-xs font-medium text-muted-foreground">Total (incl. arquivados)</p>
+            <p className="text-xs font-medium text-muted-foreground">
+              Total (incl. arquivados)
+            </p>
             <p className="mt-1 font-serif text-2xl font-semibold text-foreground">
               {metrics.total}
             </p>
@@ -113,40 +142,44 @@ export default async function PatientsPage({
       <Card>
         <CardBody className="pt-5 space-y-4">
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
-            <form method="GET" action="/pacientes" className="relative flex-1 max-w-md">
-              <input type="hidden" name="status" value={statusFilter} />
+            <div className="relative flex-1 max-w-md">
               <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
-                name="q"
-                defaultValue={search}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar por nome completo ou nome social..."
                 className="flex h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
               />
-            </form>
+            </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
               {STATUS_TABS.map((tab) => {
                 const active = statusFilter === tab.key;
-                const href = `/pacientes?status=${tab.key}${search ? `&q=${encodeURIComponent(search)}` : ""}`;
                 return (
-                  <Link
+                  <button
                     key={tab.key}
-                    href={href}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                    type="button"
+                    onClick={() => setStatusFilter(tab.key)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       active
                         ? "bg-primary text-primary-foreground"
                         : "bg-surface-muted text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {tab.label}
-                  </Link>
+                  </button>
                 );
               })}
             </div>
           </div>
 
-          {patientsList.length === 0 ? (
+          {loading ? (
+            <div className="py-12 flex items-center justify-center gap-2 text-sm text-muted-foreground border-t border-border/70">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              Carregando pacientes...
+            </div>
+          ) : patientsList.length === 0 ? (
             <div className="py-12 text-center space-y-3 border-t border-border/70">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
                 <Users className="h-6 w-6" />
@@ -179,7 +212,7 @@ export default async function PatientsPage({
                 return (
                   <Link
                     key={patient.id}
-                    href={`/pacientes/${patient.id}`}
+                    href={`/pacientes/detalhe?id=${patient.id}`}
                     className="py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-4 hover:bg-surface-muted/60 transition-colors"
                   >
                     <div className="min-w-0 space-y-1">

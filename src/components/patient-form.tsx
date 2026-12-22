@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { CheckCircle2, Loader2, Shield } from "lucide-react";
 import {
   AlertBanner,
@@ -12,7 +12,10 @@ import {
   FieldLabel,
   Input,
 } from "@/components/ui/primitives";
-import type { PatientActionState } from "@/modules/patients/actions";
+import {
+  patientFormSchema,
+  type PatientFormInput,
+} from "@/modules/patients/validators";
 
 export interface PatientFormDefaults {
   fullName: string;
@@ -33,37 +36,116 @@ export interface PatientFormDefaults {
   telehealthUrl: string;
 }
 
-const initialState: PatientActionState = { status: "idle" };
-
 export function PatientForm({
   defaults,
-  action,
+  onSave,
   submitLabel,
+  showSuccessBanner = true,
 }: {
   defaults: PatientFormDefaults;
-  action: (
-    prevState: PatientActionState,
-    formData: FormData,
-  ) => Promise<PatientActionState>;
+  onSave: (input: PatientFormInput) => Promise<void>;
   submitLabel: string;
+  showSuccessBanner?: boolean;
 }) {
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [fullName, setFullName] = useState(defaults.fullName);
+  const [socialName, setSocialName] = useState(defaults.socialName);
+  const [birthDate, setBirthDate] = useState(defaults.birthDate);
+  const [cpf, setCpf] = useState("");
+  const [email, setEmail] = useState(defaults.email);
+  const [phoneWhatsapp, setPhoneWhatsapp] = useState(defaults.phoneWhatsapp);
+  const [emergencyContactName, setEmergencyContactName] = useState(
+    defaults.emergencyContactName,
+  );
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState(
+    defaults.emergencyContactPhone,
+  );
+  const [emergencyContactRelation, setEmergencyContactRelation] = useState(
+    defaults.emergencyContactRelation,
+  );
   const [payerIsPatient, setPayerIsPatient] = useState(defaults.payerIsPatient);
-  const fieldError = (name: string) => state.fieldErrors?.[name]?.[0];
+  const [payerName, setPayerName] = useState(defaults.payerName);
+  const [payerCpf, setPayerCpf] = useState("");
+  const [billingMode, setBillingMode] = useState<"PER_SESSION" | "PACKAGE_MONTHLY">(
+    defaults.billingMode,
+  );
+  const [defaultSessionPriceBrl, setDefaultSessionPriceBrl] = useState(
+    defaults.defaultSessionPriceBrl,
+  );
+  const [defaultModality, setDefaultModality] = useState<"ONLINE" | "IN_PERSON">(
+    defaults.defaultModality,
+  );
+  const [telehealthUrl, setTelehealthUrl] = useState(defaults.telehealthUrl);
+
+  const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  const fieldError = (name: string) => fieldErrors[name]?.[0];
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setFieldErrors({});
+
+    const parsed = patientFormSchema.safeParse({
+      fullName,
+      socialName,
+      birthDate,
+      cpf,
+      email,
+      phoneWhatsapp,
+      emergencyContactName,
+      emergencyContactPhone,
+      emergencyContactRelation,
+      payerIsPatient,
+      payerName,
+      payerCpf,
+      billingMode,
+      defaultSessionPriceBrl,
+      defaultModality,
+      telehealthUrl,
+    });
+
+    if (!parsed.success) {
+      setErrorMessage("Verifique os campos destacados antes de salvar.");
+      setFieldErrors(parsed.error.flatten().fieldErrors);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await onSave(parsed.data);
+      setCpf("");
+      setPayerCpf("");
+      if (showSuccessBanner) {
+        setSuccessMessage("Ficha do paciente salva com segurança.");
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar os dados do paciente.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <form action={formAction} className="space-y-6">
-      {state.status === "error" && state.message ? (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {errorMessage ? (
         <AlertBanner tone="danger" title="Verifique os dados informados">
-          {state.message}
+          {errorMessage}
         </AlertBanner>
       ) : null}
 
-      {state.status === "success" && state.message ? (
+      {successMessage ? (
         <AlertBanner tone="success" title="Salvo com sucesso">
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4" />
-            {state.message}
+            {successMessage}
           </span>
         </AlertBanner>
       ) : null}
@@ -76,12 +158,12 @@ export function PatientForm({
                 Dados Pessoais &amp; Contato
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Informações cadastrais do paciente. O CPF é armazenado criptografado.
+                Informações cadastrais do paciente protegidas por Firestore Security Rules.
               </p>
             </div>
             <Badge tone="sage">
               <Shield className="h-3 w-3" />
-              CPF cifrado (AES-256-GCM)
+              Acesso restrito ao consultório
             </Badge>
           </div>
         </CardHeader>
@@ -91,9 +173,9 @@ export function PatientForm({
             <FieldLabel htmlFor="fullName">Nome completo *</FieldLabel>
             <Input
               id="fullName"
-              name="fullName"
               required
-              defaultValue={defaults.fullName}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
               placeholder="Nome civil completo"
             />
             {fieldError("fullName") ? (
@@ -102,11 +184,13 @@ export function PatientForm({
           </div>
 
           <div>
-            <FieldLabel htmlFor="socialName">Nome social / como prefere ser chamado</FieldLabel>
+            <FieldLabel htmlFor="socialName">
+              Nome social / como prefere ser chamado
+            </FieldLabel>
             <Input
               id="socialName"
-              name="socialName"
-              defaultValue={defaults.socialName}
+              value={socialName}
+              onChange={(e) => setSocialName(e.target.value)}
               placeholder="Opcional"
             />
           </div>
@@ -115,9 +199,9 @@ export function PatientForm({
             <FieldLabel htmlFor="birthDate">Data de nascimento</FieldLabel>
             <Input
               id="birthDate"
-              name="birthDate"
               type="date"
-              defaultValue={defaults.birthDate}
+              value={birthDate}
+              onChange={(e) => setBirthDate(e.target.value)}
             />
             {fieldError("birthDate") ? (
               <p className="mt-1 text-xs text-danger">{fieldError("birthDate")}</p>
@@ -131,7 +215,8 @@ export function PatientForm({
             </FieldLabel>
             <Input
               id="cpf"
-              name="cpf"
+              value={cpf}
+              onChange={(e) => setCpf(e.target.value)}
               placeholder={
                 defaults.cpfMasked
                   ? "Deixe em branco para manter o CPF salvo"
@@ -147,8 +232,8 @@ export function PatientForm({
             <FieldLabel htmlFor="phoneWhatsapp">WhatsApp</FieldLabel>
             <Input
               id="phoneWhatsapp"
-              name="phoneWhatsapp"
-              defaultValue={defaults.phoneWhatsapp}
+              value={phoneWhatsapp}
+              onChange={(e) => setPhoneWhatsapp(e.target.value)}
               placeholder="(11) 99999-9999"
             />
           </div>
@@ -157,9 +242,9 @@ export function PatientForm({
             <FieldLabel htmlFor="email">E-mail</FieldLabel>
             <Input
               id="email"
-              name="email"
               type="email"
-              defaultValue={defaults.email}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               placeholder="paciente@email.com"
             />
             {fieldError("email") ? (
@@ -183,8 +268,8 @@ export function PatientForm({
             <FieldLabel htmlFor="emergencyContactName">Nome</FieldLabel>
             <Input
               id="emergencyContactName"
-              name="emergencyContactName"
-              defaultValue={defaults.emergencyContactName}
+              value={emergencyContactName}
+              onChange={(e) => setEmergencyContactName(e.target.value)}
               placeholder="Ex: Maria Souza"
             />
           </div>
@@ -192,8 +277,8 @@ export function PatientForm({
             <FieldLabel htmlFor="emergencyContactRelation">Vínculo</FieldLabel>
             <Input
               id="emergencyContactRelation"
-              name="emergencyContactRelation"
-              defaultValue={defaults.emergencyContactRelation}
+              value={emergencyContactRelation}
+              onChange={(e) => setEmergencyContactRelation(e.target.value)}
               placeholder="Mãe, cônjuge, amigo(a)..."
             />
           </div>
@@ -201,8 +286,8 @@ export function PatientForm({
             <FieldLabel htmlFor="emergencyContactPhone">Telefone</FieldLabel>
             <Input
               id="emergencyContactPhone"
-              name="emergencyContactPhone"
-              defaultValue={defaults.emergencyContactPhone}
+              value={emergencyContactPhone}
+              onChange={(e) => setEmergencyContactPhone(e.target.value)}
               placeholder="(11) 98888-7777"
             />
           </div>
@@ -215,15 +300,13 @@ export function PatientForm({
             Atendimento &amp; Faturamento (Receita Saúde)
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Diferencie pagador e beneficiário quando outra pessoa (ex: pais/responsável) efetua os
-            pagamentos.
+            Diferencie pagador e beneficiário quando outra pessoa efetua os pagamentos.
           </p>
         </CardHeader>
         <CardBody className="space-y-4">
           <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-muted/40 p-3.5 cursor-pointer">
             <input
               type="checkbox"
-              name="payerIsPatient"
               checked={payerIsPatient}
               onChange={(e) => setPayerIsPatient(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
@@ -233,8 +316,7 @@ export function PatientForm({
                 O próprio paciente é o responsável financeiro
               </strong>
               <span className="block text-xs text-muted-foreground mt-0.5">
-                Desmarque para informar um pagador diferente (exigido na declaração do Receita
-                Saúde).
+                Desmarque para informar um pagador diferente (exigido no Receita Saúde).
               </span>
             </span>
           </label>
@@ -242,12 +324,14 @@ export function PatientForm({
           {!payerIsPatient ? (
             <div className="grid gap-4 sm:grid-cols-2 rounded-xl border border-border/80 bg-surface p-4">
               <div>
-                <FieldLabel htmlFor="payerName">Nome do responsável financeiro *</FieldLabel>
+                <FieldLabel htmlFor="payerName">
+                  Nome do responsável financeiro *
+                </FieldLabel>
                 <Input
                   id="payerName"
-                  name="payerName"
                   required={!payerIsPatient}
-                  defaultValue={defaults.payerName}
+                  value={payerName}
+                  onChange={(e) => setPayerName(e.target.value)}
                   placeholder="Nome completo do pagador"
                 />
                 {fieldError("payerName") ? (
@@ -261,7 +345,8 @@ export function PatientForm({
                 </FieldLabel>
                 <Input
                   id="payerCpf"
-                  name="payerCpf"
+                  value={payerCpf}
+                  onChange={(e) => setPayerCpf(e.target.value)}
                   placeholder={
                     defaults.payerCpfMasked
                       ? "Deixe em branco para manter o CPF salvo"
@@ -280,8 +365,12 @@ export function PatientForm({
               <FieldLabel htmlFor="billingMode">Modalidade de cobrança</FieldLabel>
               <select
                 id="billingMode"
-                name="billingMode"
-                defaultValue={defaults.billingMode}
+                value={billingMode}
+                onChange={(e) =>
+                  setBillingMode(
+                    e.target.value as "PER_SESSION" | "PACKAGE_MONTHLY",
+                  )
+                }
                 className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
               >
                 <option value="PER_SESSION">Por sessão</option>
@@ -295,8 +384,8 @@ export function PatientForm({
               </FieldLabel>
               <Input
                 id="defaultSessionPriceBrl"
-                name="defaultSessionPriceBrl"
-                defaultValue={defaults.defaultSessionPriceBrl}
+                value={defaultSessionPriceBrl}
+                onChange={(e) => setDefaultSessionPriceBrl(e.target.value)}
                 placeholder="Usa padrão do consultório"
               />
             </div>
@@ -305,8 +394,10 @@ export function PatientForm({
               <FieldLabel htmlFor="defaultModality">Modalidade padrão</FieldLabel>
               <select
                 id="defaultModality"
-                name="defaultModality"
-                defaultValue={defaults.defaultModality}
+                value={defaultModality}
+                onChange={(e) =>
+                  setDefaultModality(e.target.value as "ONLINE" | "IN_PERSON")
+                }
                 className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
               >
                 <option value="ONLINE">Online (Teleconsulta)</option>
@@ -321,9 +412,9 @@ export function PatientForm({
             </FieldLabel>
             <Input
               id="telehealthUrl"
-              name="telehealthUrl"
               type="url"
-              defaultValue={defaults.telehealthUrl}
+              value={telehealthUrl}
+              onChange={(e) => setTelehealthUrl(e.target.value)}
               placeholder="https://meet.google.com/sala-do-paciente"
             />
             {fieldError("telehealthUrl") ? (
@@ -334,9 +425,9 @@ export function PatientForm({
       </Card>
 
       <div className="flex justify-end">
-        <Button type="submit" size="lg" disabled={isPending}>
-          {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {isPending ? "Salvando..." : submitLabel}
+        <Button type="submit" size="lg" disabled={saving}>
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {saving ? "Salvando..." : submitLabel}
         </Button>
       </div>
     </form>

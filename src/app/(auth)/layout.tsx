@@ -1,3 +1,5 @@
+"use client";
+
 import { ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 
@@ -9,18 +11,21 @@ export default function AuthLayout({
   return (
     <div className="min-h-dvh grid lg:grid-cols-2">
       <aside className="hidden lg:flex flex-col justify-between bg-primary p-12 text-primary-foreground">
-        <BrandLogo href="/" className="text-primary-foreground [&_span]:text-primary-foreground" />
+        <BrandLogo
+          href="/"
+          className="text-primary-foreground [&_span]:text-primary-foreground"
+        />
         <div className="max-w-md space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Criptografia AES-256-GCM · LGPD &amp; CFP
+            Isolamento Multi-Tenant · LGPD &amp; CFP
           </div>
           <h2 className="font-serif text-3xl font-semibold leading-tight">
             Um espaço calmo e seguro para cuidar da sua prática clínica.
           </h2>
           <p className="text-sm text-primary-foreground/80 leading-relaxed">
-            Cada consultório nasce isolado, com proteção de dados sensíveis de saúde,
-            autenticação em duas etapas opcional e trilha de auditoria integrada desde o primeiro dia.
+            Cada consultório nasce isolado por Firestore Security Rules rigorosas,
+            com guarda mínima legal e trilha de auditoria imutável desde o primeiro dia.
           </p>
         </div>
         <p className="text-xs text-primary-foreground/65">

@@ -1,28 +1,24 @@
 {
   "name": "mentalisty",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "tsx scripts/verify-e2e.ts",
-    "db:seed": "tsx src/lib/firebase/seed.ts",
-    "firebase:deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes"
+    "deploy": "npm run build && firebase deploy --only hosting,firestore:rules,firestore:indexes --project mentalisty",
+    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes --project mentalisty"
   },
   "dependencies": {
     "@radix-ui/react-tabs": "^1.1.12",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "firebase": "^11.9.1",
-    "firebase-admin": "^13.4.0",
     "lucide-react": "^0.511.0",
     "next": "^15.3.2",
-    "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwind-merge": "^3.3.0",
@@ -31,14 +27,11 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.7",
     "@types/node": "^22.15.21",
-    "@types/qrcode": "^1.5.5",
     "@types/react": "^19.1.5",
     "@types/react-dom": "^19.1.5",
-    "dotenv": "^16.5.0",
     "eslint": "^9.27.0",
     "eslint-config-next": "^15.3.2",
     "tailwindcss": "^4.1.7",
-    "tsx": "^4.19.4",
     "typescript": "^5.8.3",
     "vitest": "^3.1.4"
   }

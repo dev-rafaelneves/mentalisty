@@ -1,20 +1,18 @@
-import crypto from "node:crypto";
 import { auditLog } from "@/lib/audit";
-import { decryptString, encryptString } from "@/lib/crypto";
-import { seedPlans } from "@/lib/firebase/seed";
 import { getStore, type MentalistyStore } from "@/lib/firebase/store";
 import {
   DEFAULT_ANAMNESIS_SCHEMA,
   DEFAULT_BILLING_TEMPLATE,
   DEFAULT_REMINDER_TEMPLATE,
+  PLAN_CATALOG,
   type OrganizationDoc,
   type OrganizationMemberDoc,
   type OrganizationSettingsDoc,
   type OrganizationSubscriptionDoc,
-  type PlanDoc,
   type PsychologistProfileDoc,
   type UserDoc,
 } from "@/lib/firebase/types";
+import { createUuid, generateRandomToken } from "@/lib/id";
 import {
   formatCpf,
   normalizeDigits,
@@ -31,8 +29,13 @@ function slugifyWorkspace(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 32);
 
-  const suffix = crypto.randomBytes(3).toString("hex");
-  return `${base || "consultorio"}-${suffix}`;
+  const suffix = generateRandomToken(4).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 6);
+  return `${base || "consultorio"}-${suffix || "01"}`;
+}
+
+function maskCpf(digits: string): string {
+  const formatted = formatCpf(digits);
+  return `${formatted.slice(0, 3)}.***.***-${formatted.slice(-2)}`;
 }
 
 export async function ensurePersonalOrganizationForUser(
@@ -52,12 +55,21 @@ export async function ensurePersonalOrganizationForUser(
       `organizations/${existingUser.activeOrganizationId}`,
     );
     if (existingOrg) {
+      if (
+        params.emailVerified !== undefined &&
+        existingUser.emailVerified !== params.emailVerified
+      ) {
+        await store.updateDoc<UserDoc>(`users/${params.userId}`, {
+          emailVerified: params.emailVerified,
+          updatedAt: now,
+        });
+      }
       await ensureOrganizationDefaults(existingOrg.id, store);
       return { organizationId: existingOrg.id, created: false };
     }
   }
 
-  const orgId = crypto.randomUUID();
+  const orgId = createUuid();
   const workspaceName = params.userName.trim()
     ? `Consultório ${params.userName.trim()}`
     : "Meu Consultório";
@@ -66,6 +78,7 @@ export async function ensurePersonalOrganizationForUser(
     id: orgId,
     name: workspaceName,
     slug: slugifyWorkspace(params.userName || "consultorio"),
+    ownerUserId: params.userId,
     createdAt: now,
     updatedAt: now,
   });
@@ -86,9 +99,7 @@ export async function ensurePersonalOrganizationForUser(
     email: params.userEmail || existingUser?.email || "",
     emailVerified:
       params.emailVerified ?? existingUser?.emailVerified ?? false,
-    twoFactorEnabled: existingUser?.twoFactorEnabled ?? false,
     activeOrganizationId: orgId,
-    localPasswordHash: existingUser?.localPasswordHash ?? null,
     createdAt: existingUser?.createdAt ?? now,
     updatedAt: now,
   });
@@ -141,8 +152,6 @@ async function ensureOrganizationDefaults(
     );
   }
 
-  await seedPlans(store);
-
   const existingSub = await store.getDoc<OrganizationSubscriptionDoc>(
     `organizations/${organizationId}/subscription/current`,
   );
@@ -155,8 +164,6 @@ async function ensureOrganizationDefaults(
         status: "BETA_FREE",
         trialEndsAt: null,
         currentPeriodEnd: null,
-        externalCustomerId: null,
-        externalSubscriptionId: null,
         createdAt: now,
         updatedAt: now,
       },
@@ -175,7 +182,6 @@ export interface WorkspaceProfileData {
     name: string;
     email: string;
     emailVerified: boolean;
-    twoFactorEnabled: boolean;
   };
   profile: {
     crpNumber: string;
@@ -229,18 +235,7 @@ export async function getWorkspaceProfileData(
   if (!settingsDoc) throw new Error("Configurações do consultório não encontradas.");
 
   const planSlug = subDoc?.planSlug ?? "beta_free";
-  const planDoc = await store.getDoc<PlanDoc>(`plans/${planSlug}`);
-
-  let cpfMasked: string | null = null;
-  if (profileDoc?.cpfEnc) {
-    const plainCpf = decryptString(profileDoc.cpfEnc, {
-      organizationId: params.organizationId,
-      entityType: "psychologist_profile_cpf",
-      entityId: profileDoc.id,
-    });
-    const formatted = formatCpf(plainCpf);
-    cpfMasked = `${formatted.slice(0, 3)}.***.***-${formatted.slice(-2)}`;
-  }
+  const planInfo = PLAN_CATALOG[planSlug] ?? PLAN_CATALOG.beta_free;
 
   return {
     organization: {
@@ -253,13 +248,12 @@ export async function getWorkspaceProfileData(
       name: userDoc.name,
       email: userDoc.email,
       emailVerified: Boolean(userDoc.emailVerified),
-      twoFactorEnabled: Boolean(userDoc.twoFactorEnabled),
     },
     profile: profileDoc
       ? {
           crpNumber: profileDoc.crpNumber,
-          cpfMasked,
-          hasCpf: Boolean(profileDoc.cpfEnc),
+          cpfMasked: profileDoc.cpfDigits ? maskCpf(profileDoc.cpfDigits) : null,
+          hasCpf: Boolean(profileDoc.cpfDigits),
           cnpj: profileDoc.cnpj,
           phoneWhatsapp: profileDoc.phoneWhatsapp,
           specialtyApproach: profileDoc.specialtyApproach,
@@ -280,8 +274,8 @@ export async function getWorkspaceProfileData(
         : null,
     },
     subscription: {
-      planName: planDoc?.name ?? "Beta Fechado",
-      planSlug,
+      planName: planInfo.name,
+      planSlug: planInfo.slug,
       status: subDoc?.status ?? "BETA_FREE",
     },
   };
@@ -291,8 +285,6 @@ export async function saveOnboardingAndSettings(
   ctx: {
     userId: string;
     organizationId: string;
-    ipAddress?: string | null;
-    userAgent?: string | null;
   },
   input: OnboardingInput,
   options?: { markOnboardingCompleted?: boolean },
@@ -316,21 +308,12 @@ export async function saveOnboardingAndSettings(
   const existingProfile = await store.getDoc<PsychologistProfileDoc>(
     `psychologist_profiles/${ctx.userId}`,
   );
-  const profileId = existingProfile?.id ?? crypto.randomUUID();
-  const cpfDigits = input.cpf ? normalizeDigits(input.cpf) : "";
-
-  let cpfEnc = existingProfile?.cpfEnc ?? null;
-  let cpfKeyVersion = existingProfile?.cpfKeyVersion ?? null;
-
-  if (cpfDigits.length === 11) {
-    const encrypted = encryptString(cpfDigits, {
-      organizationId: ctx.organizationId,
-      entityType: "psychologist_profile_cpf",
-      entityId: profileId,
-    });
-    cpfEnc = encrypted.ciphertext;
-    cpfKeyVersion = encrypted.keyVersion;
-  }
+  const profileId = existingProfile?.id ?? createUuid();
+  const cpfDigitsInput = input.cpf ? normalizeDigits(input.cpf) : "";
+  const cpfDigits =
+    cpfDigitsInput.length === 11
+      ? cpfDigitsInput
+      : (existingProfile?.cpfDigits ?? null);
 
   await store.setDoc<PsychologistProfileDoc>(
     `psychologist_profiles/${ctx.userId}`,
@@ -339,8 +322,7 @@ export async function saveOnboardingAndSettings(
       userId: ctx.userId,
       organizationId: ctx.organizationId,
       crpNumber: input.crpNumber,
-      cpfEnc,
-      cpfKeyVersion,
+      cpfDigits,
       cnpj: input.cnpj || null,
       phoneWhatsapp: input.phoneWhatsapp,
       specialtyApproach: input.specialtyApproach || null,
@@ -395,8 +377,6 @@ export async function saveOnboardingAndSettings(
         defaultSessionDurationMin: input.defaultSessionDurationMin,
         defaultSessionPriceCents: priceCents,
       },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
     },
     store,
   );

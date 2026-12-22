@@ -1,6 +1,13 @@
-import { AgendaBoard, type AgendaViewMode } from "@/components/agenda/agenda-board";
-import { requireSessionContext } from "@/lib/session";
-import { getWorkspaceProfileData } from "@/modules/organizations/service";
+"use client";
+
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import {
+  AgendaBoard,
+  type AgendaViewMode,
+} from "@/components/agenda/agenda-board";
+import { useAuth } from "@/components/auth-provider";
 import {
   addDaysToDateKey,
   DEFAULT_TIMEZONE,
@@ -10,8 +17,10 @@ import {
   getWeekStartMonday,
 } from "@/modules/scheduling/date-utils";
 import {
+  type AgendaSessionItem,
   listSelectablePatientsForAgenda,
   listSessionsInRange,
+  type SelectablePatientOption,
 } from "@/modules/scheduling/service";
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -60,21 +69,24 @@ function formatPeriodLabel(
   return `${fmtShort.format(toUtcDate(weekStart))} a ${fmtShort.format(toUtcDate(weekEnd))} de ${year}`;
 }
 
-export default async function AgendaPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string; date?: string }>;
-}) {
-  const ctx = await requireSessionContext({ redirectOnUnauth: true });
-  const params = await searchParams;
+function AgendaPageContent() {
+  const { workspace } = useAuth();
+  const searchParams = useSearchParams();
 
-  const todayDateKey = formatDateKeyInTz(new Date(), DEFAULT_TIMEZONE);
+  const todayDateKey = useMemo(
+    () => formatDateKeyInTz(new Date(), DEFAULT_TIMEZONE),
+    [],
+  );
+
+  const rawView = searchParams.get("view");
   const view: AgendaViewMode =
-    params.view === "day" || params.view === "week" || params.view === "month"
-      ? params.view
+    rawView === "day" || rawView === "week" || rawView === "month"
+      ? rawView
       : "week";
+
+  const rawDate = searchParams.get("date");
   const activeDateKey =
-    params.date && DATE_REGEX.test(params.date) ? params.date : todayDateKey;
+    rawDate && DATE_REGEX.test(rawDate) ? rawDate : todayDateKey;
 
   const weekStart = getWeekStartMonday(activeDateKey);
   const weekDays = Array.from({ length: 7 }, (_, i) =>
@@ -100,19 +112,45 @@ export default async function AgendaPage({
     nextDateKey = shiftMonth(activeDateKey, 1);
   }
 
-  const utcRange = getUtcRangeForDateKeys(rangeStart, rangeEnd);
+  const [sessions, setSessions] = useState<AgendaSessionItem[]>([]);
+  const [patients, setPatients] = useState<SelectablePatientOption[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const [sessions, patients, workspace] = await Promise.all([
-    listSessionsInRange(ctx.organizationId, utcRange),
-    listSelectablePatientsForAgenda(ctx.organizationId),
-    getWorkspaceProfileData({
-      userId: ctx.userId,
-      organizationId: ctx.organizationId,
-    }),
-  ]);
+  const loadAgenda = useCallback(async () => {
+    if (!workspace) return;
+    setLoading(true);
+    const utcRange = getUtcRangeForDateKeys(rangeStart, rangeEnd);
+    try {
+      const [sessList, patList] = await Promise.all([
+        listSessionsInRange(workspace.organization.id, utcRange),
+        listSelectablePatientsForAgenda(workspace.organization.id),
+      ]);
+      setSessions(sessList);
+      setPatients(patList);
+    } finally {
+      setLoading(false);
+    }
+  }, [workspace, rangeStart, rangeEnd]);
+
+  useEffect(() => {
+    loadAgenda();
+  }, [loadAgenda]);
+
+  if (!workspace) return null;
+
+  if (loading && sessions.length === 0) {
+    return (
+      <div className="py-16 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin text-primary" />
+        Carregando agenda...
+      </div>
+    );
+  }
 
   return (
     <AgendaBoard
+      userId={workspace.user.id}
+      organizationId={workspace.organization.id}
       view={view}
       activeDateKey={activeDateKey}
       todayDateKey={todayDateKey}
@@ -127,6 +165,21 @@ export default async function AgendaPage({
       defaultPriceCents={workspace.settings.defaultSessionPriceCents}
       defaultTelehealthUrl={workspace.settings.defaultTelehealthUrl}
       whatsappReminderTemplate={workspace.settings.whatsappReminderTemplate}
+      onReload={loadAgenda}
     />
+  );
+}
+
+export default function AgendaPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-12 text-center text-sm text-muted-foreground">
+          Carregando agenda...
+        </div>
+      }
+    >
+      <AgendaPageContent />
+    </Suspense>
   );
 }

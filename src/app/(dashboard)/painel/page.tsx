@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -5,12 +8,14 @@ import {
   CheckCircle2,
   ExternalLink,
   FileLock2,
+  Loader2,
+  MailCheck,
+  MailWarning,
   Plus,
-  ShieldAlert,
-  ShieldCheck,
   Video,
   Wallet,
 } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import {
   Badge,
   Button,
@@ -19,24 +24,63 @@ import {
   CardHeader,
 } from "@/components/ui/primitives";
 import { listRecentAuditLogs } from "@/lib/audit";
-import { requireSessionContext } from "@/lib/session";
-import { getWorkspaceProfileData } from "@/modules/organizations/service";
-import { getPatientMetrics } from "@/modules/patients/service";
-import { getAgendaDashboardSummary } from "@/modules/scheduling/service";
+import {
+  getPatientMetrics,
+  type PatientMetrics,
+} from "@/modules/patients/service";
+import {
+  getAgendaDashboardSummary,
+  type AgendaSessionItem,
+} from "@/modules/scheduling/service";
 import { SESSION_STATUS_META } from "@/modules/scheduling/validators";
 
-export default async function DashboardHomePage() {
-  const ctx = await requireSessionContext({ redirectOnUnauth: true });
-  const [workspace, recentLogs, patientMetrics, agendaSummary] =
-    await Promise.all([
-      getWorkspaceProfileData({
-        userId: ctx.userId,
-        organizationId: ctx.organizationId,
-      }),
-      listRecentAuditLogs(ctx.organizationId, 5),
-      getPatientMetrics(ctx.organizationId),
-      getAgendaDashboardSummary(ctx.organizationId),
-    ]);
+export default function DashboardHomePage() {
+  const { workspace } = useAuth();
+  const [loadingData, setLoadingData] = useState(true);
+  const [recentLogsCount, setRecentLogsCount] = useState(0);
+  const [patientMetrics, setPatientMetrics] = useState<PatientMetrics>({
+    total: 0,
+    active: 0,
+    paused: 0,
+    archived: 0,
+    withLgpdConsent: 0,
+    withAnamnesis: 0,
+  });
+  const [agendaSummary, setAgendaSummary] = useState<{
+    todayDateKey: string;
+    todaySessions: AgendaSessionItem[];
+    weekTotalCount: number;
+  }>({
+    todayDateKey: "",
+    todaySessions: [],
+    weekTotalCount: 0,
+  });
+
+  useEffect(() => {
+    if (!workspace) return;
+    let active = true;
+
+    Promise.all([
+      listRecentAuditLogs(workspace.organization.id, 10),
+      getPatientMetrics(workspace.organization.id),
+      getAgendaDashboardSummary(workspace.organization.id),
+    ])
+      .then(([logs, metrics, agenda]) => {
+        if (!active) return;
+        setRecentLogsCount(logs.length);
+        setPatientMetrics(metrics);
+        setAgendaSummary(agenda);
+      })
+      .finally(() => {
+        if (active) setLoadingData(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [workspace]);
+
+  if (!workspace) return null;
 
   const firstName = workspace.user.name.split(" ")[0];
 
@@ -83,7 +127,7 @@ export default async function DashboardHomePage() {
               <Badge tone="sage">{agendaSummary.todaySessions.length} hoje</Badge>
             </div>
             <p className="font-serif text-2xl font-semibold text-foreground">
-              {agendaSummary.weekTotalCount} sessões
+              {loadingData ? "..." : `${agendaSummary.weekTotalCount} sessões`}
             </p>
             <Link
               href="/agenda"
@@ -104,7 +148,7 @@ export default async function DashboardHomePage() {
               <Badge tone="sage">{patientMetrics.withAnamnesis} anamneses</Badge>
             </div>
             <p className="font-serif text-2xl font-semibold text-foreground">
-              {patientMetrics.active}
+              {loadingData ? "..." : patientMetrics.active}
             </p>
             <Link
               href="/pacientes"
@@ -122,13 +166,13 @@ export default async function DashboardHomePage() {
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Sigilo &amp; LGPD
               </span>
-              <Badge tone="success">AES-256-GCM</Badge>
+              <Badge tone="success">Firestore Rules</Badge>
             </div>
             <p className="font-serif text-2xl font-semibold text-foreground">
               {patientMetrics.withLgpdConsent}/{patientMetrics.total}
             </p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Termos LGPD aceitos · {recentLogs.length} eventos na auditoria.
+              Termos LGPD aceitos · {recentLogsCount} eventos na auditoria.
             </p>
           </CardBody>
         </Card>
@@ -137,24 +181,24 @@ export default async function DashboardHomePage() {
           <CardBody className="pt-6 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Proteção da Conta
+                Verificação da Conta
               </span>
-              {workspace.user.twoFactorEnabled ? (
+              {workspace.user.emailVerified ? (
                 <Badge tone="success">
-                  <ShieldCheck className="h-3 w-3" />
-                  2FA Ativo
+                  <MailCheck className="h-3 w-3" />
+                  Verificado
                 </Badge>
               ) : (
                 <Badge tone="warning">
-                  <ShieldAlert className="h-3 w-3" />
-                  2FA Inativo
+                  <MailWarning className="h-3 w-3" />
+                  Pendente
                 </Badge>
               )}
             </div>
             <p className="font-serif text-lg font-semibold text-foreground">
-              {workspace.user.twoFactorEnabled
-                ? "Acesso reforçado"
-                : "Ative o 2FA (TOTP)"}
+              {workspace.user.emailVerified
+                ? "E-mail confirmado"
+                : "Confirme seu e-mail"}
             </p>
             <Link
               href="/configuracoes"
@@ -179,7 +223,13 @@ export default async function DashboardHomePage() {
                 Acesso rápido às sessões de hoje, teleconsulta e fichas dos pacientes.
               </p>
             </div>
-            <Link href={`/agenda?view=day&date=${agendaSummary.todayDateKey}`}>
+            <Link
+              href={
+                agendaSummary.todayDateKey
+                  ? `/agenda?view=day&date=${agendaSummary.todayDateKey}`
+                  : "/agenda?view=day"
+              }
+            >
               <Button variant="outline" size="sm">
                 Ver agenda do dia
               </Button>
@@ -187,7 +237,12 @@ export default async function DashboardHomePage() {
           </div>
         </CardHeader>
         <CardBody>
-          {agendaSummary.todaySessions.length === 0 ? (
+          {loadingData ? (
+            <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Carregando atendimentos...
+            </div>
+          ) : agendaSummary.todaySessions.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4">
               Nenhum atendimento agendado para hoje.{" "}
               <Link href="/agenda" className="font-medium text-primary hover:underline">
@@ -209,7 +264,7 @@ export default async function DashboardHomePage() {
                         {session.startTime}
                       </span>
                       <Link
-                        href={`/pacientes/${session.patientId}`}
+                        href={`/pacientes/detalhe?id=${session.patientId}`}
                         className="font-medium text-foreground hover:text-primary truncate"
                       >
                         {name}
@@ -253,7 +308,7 @@ export default async function DashboardHomePage() {
                 Progresso do Consultório (MVP)
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Fases 0, 1 e 2 concluídas e validadas.
+                Fases 0, 1 e 2 ativas 100% no Firebase Spark.
               </p>
             </div>
             <Badge tone="success">Fase 2 · Concluída</Badge>
@@ -264,10 +319,10 @@ export default async function DashboardHomePage() {
             <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold text-foreground">
-                Fase 0 &amp; 1 · Fundação, Auth 2FA, Pacientes &amp; Anamnese LGPD
+                Fase 0 &amp; 1 · Fundação, Pacientes &amp; Anamnese LGPD
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Criptografia AES-256-GCM, onboarding, fichas, arquivamento CFP e link público.
+                Firestore Rules multi-tenant, onboarding, fichas, arquivamento CFP e link público.
               </p>
             </div>
           </div>

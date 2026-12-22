@@ -1,107 +1,98 @@
-# 02. Arquitetura Técnica, Segurança e Conformidade (CFP / LGPD) — Firebase
+# 02. Arquitetura Técnica, Segurança e Conformidade (CFP / LGPD) — 100% Firebase Spark
 
-## 1. Stack Tecnológica Definida
+## 1. Stack Tecnológica Definida (Zero Custo Fixo / Plano Spark)
 
 | Camada | Tecnologia | Justificativa |
 | :--- | :--- | :--- |
-| **Framework Full-Stack** | **Next.js 15 (App Router) + TypeScript** | Monólito modular em um único repositório; Server Components, Server Actions e Route Handlers mantêm toda lógica clínica e criptografia 100% no servidor |
-| **Hosting & Backend** | **Firebase App Hosting** (`apphosting.yaml`, Cloud Run gerenciado) | Deploy automático conectado ao GitHub (`dev-rafaelneves/mentalisty.git`), SSR nativo do Next.js, Secret Manager integrado e escalonamento automático |
-| **Banco de Dados** | **Cloud Firestore** (Native Mode, região `southamerica-east1` — São Paulo) | Banco NoSQL gerenciado do Firebase com transações ACID, baixa latência no Brasil e residência de dados aderente à LGPD |
-| **Autenticação** | **Firebase Authentication** + Session Cookie `__session` (`httpOnly` via Firebase Admin SDK) | E-mail/senha, verificação de e-mail e recuperação de senha nativos, com validação rigorosa no servidor |
-| **2FA (TOTP)** | **RFC 6238 TOTP Server-Side** (`src/lib/crypto/totp.ts`) | Segredo TOTP e códigos de recuperação cifrados com `AES-256-GCM` no Firestore — funciona no Firebase Auth padrão **sem exigir Google Cloud Identity Platform** |
+| **Framework Frontend** | **Next.js 15 (App Router, Static Export `output: "export"`) + TypeScript** | Gera HTML/JS/CSS estáticos em `out/` compatíveis 100% com o **Firebase Hosting (Plano Spark)**, mantendo navegação rápida, rotas limpas (`cleanUrls: true`) e arquitetura modular |
+| **Hospedagem** | **Firebase Hosting (Spark)** (`mentalisty.web.app`) | CDN global com HTTPS automático, headers de segurança configurados em `firebase.json` e zero necessidade de Cloud Run, Cloud Functions ou cartão de crédito |
+| **Banco de Dados** | **Cloud Firestore** (Native Mode, região `southamerica-east1` — São Paulo) | Acesso direto autenticado via Firebase Web SDK (`firebase/firestore`) protegido por **Firestore Security Rules** multi-tenant estritas, com residência de dados no Brasil e criptografia em repouso gerenciada pelo Google Cloud |
+| **Autenticação** | **Firebase Authentication (Web SDK)** | E-mail/senha, verificação de e-mail (`sendEmailVerification`), redefinição de senha (`sendPasswordResetEmail`) e reautenticação para troca de senha — 100% gratuito no Spark |
 | **UI & Estilo** | **Tailwind CSS v4 + Radix Tabs + Lucide Icons** | Interface calma, acessível, rápida e responsiva (Desktop-first + PWA mobile-friendly) |
-| **Validação** | **Zod** | Validação única compartilhada entre formulários, Server Actions e Route Handlers |
-| **Geração de PDF** | **`@react-pdf/renderer`** (server-side, Fase 4) | Geração declarativa de Declaração de Comparecimento, Recibo Simples e Exportação de Prontuário no servidor |
+| **Validação** | **Zod** | Validação tipada aplicada antes de qualquer gravação no Firestore (e reforçada nas Security Rules) |
+| **Geração de PDF (Fase 4)** | **PDF Client-Side no Navegador** (impressão estruturada / gerador JS client-side) | Gera Declaração de Comparecimento, Recibo Simples e Exportação de Prontuário diretamente no navegador do psicólogo, mantendo 100% compatibilidade com Spark |
 
 ---
 
-## 2. Arquitetura de Software (Monólito Modular + Zero-Trust Firestore)
+## 2. Arquitetura de Software (Monólito Modular Client-First)
 
 ```text
 src/
 ├── app/
-│   ├── (auth)/                  # Login, cadastro, esqueci-senha, redefinir-senha, verificar-2fa
+│   ├── (auth)/                   # Login, cadastro, esqueci-senha, redefinir-senha
 │   ├── (public)/
-│   │   └── anamnese/[token]/    # Formulário público de cadastro/anamnese + termo LGPD
-│   ├── (dashboard)/             # Layout autenticado (sidebar desktop + bottom nav mobile)
-│   │   ├── painel/              # Visão geral, atendimentos de hoje e métricas LGPD
-│   │   ├── agenda/              # Calendário Dia/Semana/Mês + recorrência + drawer rápido
-│   │   ├── pacientes/           # Lista, ficha cadastral, anamnese cifrada, (Fase 3: prontuário)
-│   │   ├── financeiro/          # (Fase 4: cobranças, pacotes, Receita Saúde)
-│   │   └── configuracoes/       # Perfil CRP, Pix, templates WhatsApp, 2FA TOTP, Auditoria
-│   └── api/
-│       ├── auth/                # session (Firebase ID Token -> __session), signup/signin (dev), logout, 2fa, mode
-│       ├── public/intake/[token]/ # Submissão pública com rate-limit por IP e transação atômica
-│       └── health/              # Health check da aplicação e conectividade com Firestore
-├── modules/                     # Regras de negócio isoladas por domínio
-│   ├── organizations/           # Provisionamento do consultório, onboarding, configurações, planos
-│   ├── patients/                # CRUD pacientes, arquivamento CFP, anamnese cifrada, tokens públicos
-│   ├── scheduling/              # Sessões, expansão semanal/quinzenal, conflitos, remarcação
-│   ├── clinical/                # (Fase 3) Prontuário CFP, travamento, adendos, anotações privadas
-│   └── finance/                 # (Fase 4) Cobrança por sessão/pacote, Receita Saúde, PDFs
+│   │   └── anamnese/             # Formulário público ?token=... + aceite LGPD
+│   ├── (dashboard)/              # Layout autenticado (sidebar desktop + bottom nav mobile)
+│   │   ├── painel/               # Visão geral, atendimentos de hoje e indicadores LGPD
+│   │   ├── agenda/               # Calendário Dia/Semana/Mês + recorrência + drawer rápido
+│   │   ├── pacientes/            # Lista, /novo e /detalhe?id=... (ficha + anamnese)
+│   │   ├── financeiro/           # (Fase 4: cobranças, pacotes, Receita Saúde)
+│   │   └── configuracoes/        # Perfil CRP, Pix, templates WhatsApp, Segurança, Auditoria
+│   └── onboarding/               # Configuração inicial obrigatória do consultório
+├── components/
+│   ├── auth-provider.tsx         # Contexto global Firebase Auth + membership da organização
+│   ├── security-panel.tsx        # Verificação de e-mail, alteração de senha e status de segurança
+│   ├── agenda/                   # AgendaBoard, NewSessionModal, SessionDrawer
+│   └── ...                       # Formulários de paciente, anamnese pública, workspace, shell
+├── modules/                      # Regras de negócio puras (100% compatíveis com browser e Vitest)
+│   ├── organizations/            # Provisionamento do consultório, onboarding, configurações, planos
+│   ├── patients/                 # CRUD pacientes, arquivamento CFP, anamnese, links públicos e auto-sync
+│   ├── scheduling/               # Sessões, expansão semanal/quinzenal, conflitos, remarcação
+│   ├── clinical/                 # (Fase 3) Prontuário CFP, travamento, adendos, anotações privadas
+│   └── finance/                  # (Fase 4) Cobrança por sessão/pacote, Receita Saúde, PDFs
 └── lib/
-    ├── firebase/                # client.ts, admin.ts, store.ts (Firestore + LocalStore), types.ts, seed.ts
-    ├── auth/                    # session-cookie.ts (__session), two-factor.ts (TOTP cifrado)
-    ├── crypto/                  # index.ts (AES-256-GCM + AAD), totp.ts (RFC 6238)
-    ├── audit/                   # Trilha de auditoria append-only com sanitização
-    ├── session.ts               # requireSessionContext() + verificação 2FA + membership
-    ├── rate-limit.ts            # Sliding-window rate limiter por IP
-    ├── validators.ts            # CRP, CPF, BRL, Onboarding
-    └── whatsapp.ts              # Templates e links wa.me
+    ├── firebase/                 # client.ts, store.ts (ClientFirestoreStore + MemoryDocumentStore), types.ts
+    ├── audit/                    # Trilha de auditoria append-only com sanitização de campos sensíveis
+    ├── id.ts                     # createUuid() e generateRandomToken() usando Web Crypto API
+    ├── validators.ts             # CRP, CPF, BRL, Onboarding
+    └── whatsapp.ts               # Templates e links wa.me
 ```
 
----
-
-## 3. Zero-Trust Firestore e Isolamento Multi-Tenant
-
-### 3.1. Firestore Security Rules (`firestore.rules`)
-O navegador **nunca** lê ou grava diretamente no Cloud Firestore:
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-}
-```
-Toda operação passa obrigatoriamente pelo **Firebase Admin SDK** no servidor (Next.js Server Actions / Server Components / Route Handlers), garantindo:
-1. Criptografia `AES-256-GCM` antes de persistir qualquer dado sensível.
-2. Trilha de auditoria append-only impossível de ser forjada ou apagada pelo cliente.
-3. Isolamento hierárquico estrito sob `organizations/{organizationId}/...` verificado contra `organizations/{orgId}/members/{userId}` em toda requisição autenticada via `requireSessionContext()`.
-
-### 3.2. Sessão `__session` e Fluxo de Autenticação
-1. No login/cadastro em produção, o cliente autentica no **Firebase Authentication** (`signInWithEmailAndPassword` / `createUserWithEmailAndPassword`) e obtém um `idToken`.
-2. O cliente envia o `idToken` para `POST /api/auth/session`.
-3. O servidor valida o `idToken` via `adminAuth.verifyIdToken(idToken, true)`, gera um **Firebase Session Cookie** (`adminAuth.createSessionCookie`) válido por 5 dias, provisiona automaticamente a `organization` individual (se for primeiro acesso) e grava o cookie `httpOnly`, `Secure`, `SameSite=Lax` com o nome **`__session`** (único nome encaminhado nativamente pela CDN do Firebase App Hosting).
-4. Se o usuário tiver 2FA ativado, o servidor exige validação em `/verificar-2fa` antes de liberar o dashboard, registrando a confirmação da sessão em `two_factor_sessions/{sha256(sessionCookie)}`.
+> **Rotas estáticas com query string:** Como o Next.js Static Export (`output: "export"`) não usa servidor dinâmico em runtime, rotas com identificador dinâmico utilizam query parameters limpos: `/pacientes/detalhe?id=<patientId>` e `/anamnese?token=<token>`.
 
 ---
 
-## 4. Criptografia de Dados Clínicos e Sensíveis (`AES-256-GCM`)
+## 3. Segurança Multi-Tenant no Firestore (`firestore.rules`)
 
-Além do TLS em trânsito e da criptografia em repouso do Google Cloud, o Mentalisty aplica **criptografia autenticada em nível de aplicação (`AES-256-GCM`)**:
+Sem servidor intermediário no plano Spark, a barreira de autorização real reside nas **Firestore Security Rules** executadas nos servidores do Google antes de qualquer leitura ou escrita:
 
-- **Campos cifrados:**
-  - `psychologist_profiles/{uid}.cpfEnc`
-  - `users_two_factor/{uid}.secretEnc` / `pendingSecretEnc`
-  - `organizations/{orgId}/patients/{patientId}.cpfEnc` e `payerCpfEnc`
-  - `organizations/{orgId}/anamneses/{patientId}.answersEnc`
-  - (Fase 3) `organizations/{orgId}/clinical_evolutions/{id}.contentEnc`, `addendums`, `private_notes/{id}.contentEnc`
-- **IV / Nonce:** 12 bytes criptograficamente aleatórios por gravação.
-- **AAD (Additional Authenticated Data):** `${organizationId}:${entityType}:${entityId}` — impede *ciphertext swapping* entre tenants ou entidades.
-- **Versionamento de chave (`v1:<iv>:<tag>:<ct>`):** Chave mestra `ENCRYPTION_MASTER_KEY_V1` armazenada no **Google Cloud Secret Manager** (injetada via `apphosting.yaml`), com suporte a rotação zero-downtime (`V2`, `reEncryptString`).
+1. **Identidade verificada:** `request.auth != null` obrigatório em todos os recursos privados (`users/{uid}`, `psychologist_profiles/{uid}` e `organizations/{orgId}/...`).
+2. **Isolamento por Consultório (`isOrgMember(orgId)`):**
+   - Um usuário só acessa documentos dentro de `organizations/{orgId}/...` se existir `organizations/{orgId}/members/{request.auth.uid}` ou se for `ownerUserId` da organização.
+   - Um psicólogo **nunca** consegue ler ou gravar dados de outro tenant, mesmo manipulando o JavaScript do navegador.
+3. **Guarda Mínima CFP (Sem exclusão física):**
+   - As coleções `patients`, `anamneses`, `sessions`, `clinical_evolutions` e `private_notes` têm `allow delete: if false;` nas Security Rules.
+   - Pacientes são arquivados (`status = "ARCHIVED"`, `archivedAt`) — nunca apagados.
+4. **Trilha de Auditoria Imutável (`audit_logs`):**
+   - `allow create: if isOrgMember(orgId) && request.resource.data.actorUserId == request.auth.uid;`
+   - `allow update, delete: if false;` — impossível alterar ou apagar registros de auditoria pelo cliente.
+   - Além disso, `src/lib/audit/index.ts` sanitiza metadados antes da gravação, redigindo qualquer chave sensível (`content`, `plaintext`, `answers`, `cpf`, `password`, `secret`, `token`).
+5. **Cabeçalhos HTTP de Segurança (`firebase.json`):**
+   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` restritivo e `Cache-Control: no-store` na rota `/anamnese`.
 
 ---
 
-## 5. Conformidade CFP (Res. nº 01/2009 e nº 06/2019) e LGPD
+## 4. Fluxo Seguro da Anamnese Pública LGPD no Plano Spark (`public_intakes/{token}`)
 
-- **Separação física de coleções:** `organizations/{orgId}/clinical_evolutions` (Prontuário Psicológico) separada de `organizations/{orgId}/private_notes` (Registro Documental).
-- **Guarda mínima de 5 anos:** Pacientes são arquivados (`status = "ARCHIVED"`, `archivedAt`), nunca excluídos fisicamente pela interface.
-- **Link público `/anamnese/[token]`:**
-  - Token de 32 bytes armazenado apenas como hash `SHA-256` em `intake_token_index/{tokenHash}`.
-  - Consumo atômico via **Firestore Transaction** (`runConditionalUpdate`) impedindo duplo envio/reuso.
-  - Exige aceite explícito do Termo LGPD (`lgpdConsentAt`, `lgpdConsentVersion: "1.0"`).
-  - Protegido por **rate limiting sliding-window por IP** e `Cache-Control: no-store`.
-- **Trilha de Auditoria (`organizations/{orgId}/audit_logs`):** Append-only com sanitização automática que redige qualquer chave proibida (`content`, `plaintext`, `answers`, `cpf`, `password`, `secret`, `token`).
+Para permitir que o paciente preencha sua ficha e aceite o Termo LGPD **sem criar conta** e **sem precisar de Cloud Functions (Blaze)**:
+
+1. O psicólogo autenticado gera um link em `/pacientes/detalhe?id=...` usando um token criptográfico aleatório de 32 bytes (`generateRandomToken()` via Web Crypto API).
+2. O app cria o documento efêmero `public_intakes/{token}` contendo apenas o mínimo necessário (`organizationId`, `patientId`, `organizationName`, `psychologistName`, `patientFirstName`, `expiresAtMs`, `usedAt: null`).
+3. **Proteção nas Firestore Rules para `public_intakes/{token}`:**
+   - `allow list: if false;` — impede qualquer listagem ou varredura de tokens.
+   - `allow get:` liberado somente para o membro da organização ou enquanto `usedAt == null && expiresAtMs > request.time.toMillis()`.
+   - `allow update:` uso único estrito — só aceita transição de `usedAt == null` para `usedAt != null` antes do vencimento, exigindo `lgpdConsentAccepted == true` e imutabilidade de `token`, `organizationId`, `patientId`, `expiresAtMs` e `createdByUserId`.
+4. **Importação e Limpeza Automática:** assim que o psicólogo abre `/pacientes/detalhe?id=...`, `syncSubmittedIntakeForPatient()` lê a submissão pendente em `public_intakes/{token}`, grava os dados pessoais + anamnese + consentimento LGPD nas subcoleções privadas da organização, registra `INTAKE_SUBMITTED` em `audit_logs` e **deleta o documento temporário `public_intakes/{token}`**.
+
+---
+
+## 5. Segurança de Conta no Plano Spark vs. Evolução Futura (Blaze)
+
+- **Ativo 100% no Plano Spark:**
+  - Autenticação via **Firebase Authentication** (E-mail e Senha) com verificação de e-mail (`sendEmailVerification`) e redefinição de senha nativa.
+  - Alteração de senha com **reautenticação obrigatória** (`EmailAuthProvider.credential` + `reauthenticateWithCredential`) na aba *Segurança*.
+  - Criptografia em trânsito (HTTPS/TLS) e em repouso gerenciada pelo Google Cloud Firestore.
+  - Multi-tenancy, imutabilidade da auditoria e bloqueio de exclusão física garantidos no servidor pelas Firestore Security Rules.
+- **Evolução opcional futura (Plano Blaze / Identity Platform):**
+  - **MFA / 2FA nativo (TOTP/SMS)** exige ativar o *Google Cloud Identity Platform* (disponível mediante upgrade para o plano Blaze). O Mentalisty não simula 2FA apenas no front-end e informa essa fronteira de forma transparente na tela de *Configurações → Segurança*.
+  - Criptografia adicional em nível de aplicação gerenciada no servidor (`AES-256-GCM` com Secret Manager) também pode ser reintroduzida se o projeto optar por backend server-side no futuro.

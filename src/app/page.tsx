@@ -1,15 +1,13 @@
+"use client";
+
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { ArrowRight, CalendarCheck2, FileLock2, ShieldCheck, Wallet } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
 import { Badge, Button, Card, CardBody } from "@/components/ui/primitives";
-import { getOptionalSessionContext } from "@/lib/session";
 
-export default async function HomePage() {
-  const session = await getOptionalSessionContext();
-  if (session) {
-    redirect("/painel");
-  }
+export default function HomePage() {
+  const { firebaseUser, loading } = useAuth();
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -17,14 +15,25 @@ export default async function HomePage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <BrandLogo href="/" />
           <div className="flex items-center gap-2.5">
-            <Link href="/entrar">
-              <Button variant="ghost" size="sm">
-                Entrar
-              </Button>
-            </Link>
-            <Link href="/cadastro">
-              <Button size="sm">Começar no Beta</Button>
-            </Link>
+            {!loading && firebaseUser ? (
+              <Link href="/painel">
+                <Button size="sm">
+                  Ir para o Painel
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link href="/entrar">
+                  <Button variant="ghost" size="sm">
+                    Entrar
+                  </Button>
+                </Link>
+                <Link href="/cadastro">
+                  <Button size="sm">Começar no Beta</Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -44,17 +53,19 @@ export default async function HomePage() {
               complexidade desnecessária.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href="/cadastro">
+              <Link href={firebaseUser ? "/painel" : "/cadastro"}>
                 <Button size="lg">
-                  Criar minha conta gratuita
+                  {firebaseUser ? "Abrir meu consultório" : "Criar minha conta gratuita"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/entrar">
-                <Button variant="outline" size="lg">
-                  Já tenho conta
-                </Button>
-              </Link>
+              {!firebaseUser ? (
+                <Link href="/entrar">
+                  <Button variant="outline" size="lg">
+                    Já tenho conta
+                  </Button>
+                </Link>
+              ) : null}
             </div>
           </div>
 
@@ -66,8 +77,8 @@ export default async function HomePage() {
                 </div>
                 <h2 className="font-semibold text-foreground">CFP &amp; Sigilo</h2>
                 <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
-                  Separação clara entre Prontuário Psicológico e Anotações Privadas, com evoluções
-                  traváveis e criptografia AES-256-GCM.
+                  Separação física entre Prontuário Psicológico e Anotações Privadas, com guarda
+                  mínima de 5 anos e regras rigorosas de acesso.
                 </p>
               </CardBody>
             </Card>
@@ -103,10 +114,10 @@ export default async function HomePage() {
                 <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
-                <h2 className="font-semibold text-foreground">LGPD &amp; 2FA</h2>
+                <h2 className="font-semibold text-foreground">LGPD &amp; Auditoria</h2>
                 <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
-                  Isolamento rigoroso por consultório, autenticação em duas etapas opcional e
-                  trilha completa de auditoria.
+                  Isolamento multi-tenant via Firestore Security Rules, termo de consentimento LGPD
+                  e trilha de auditoria imutável.
                 </p>
               </CardBody>
             </Card>
@@ -115,7 +126,7 @@ export default async function HomePage() {
       </main>
 
       <footer className="border-t border-border/80 py-6 text-center text-xs text-muted-foreground">
-        Mentalisty · Fundação Clínica Segura (Fase 0) · Dados protegidos sob LGPD e Res. CFP 01/2009
+        Mentalisty · Dados protegidos sob LGPD e Resoluções CFP nº 01/2009 e nº 06/2019
       </footer>
     </div>
   );

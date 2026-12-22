@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { auditLog } from "@/lib/audit";
 import { getStore, type MentalistyStore } from "@/lib/firebase/store";
 import type {
@@ -7,6 +6,7 @@ import type {
   RecurrenceRuleDoc,
   SessionDoc,
 } from "@/lib/firebase/types";
+import { createUuid } from "@/lib/id";
 import { parseBrlToCents } from "@/lib/validators";
 import {
   addDaysToDateKey,
@@ -35,8 +35,6 @@ const UUID_REGEX =
 export interface SchedulingActorContext {
   userId: string;
   organizationId: string;
-  ipAddress?: string | null;
-  userAgent?: string | null;
 }
 
 export class SessionNotFoundError extends Error {
@@ -326,7 +324,7 @@ export async function createSessionOrSeries(
   let recurrenceFrequency: "WEEKLY" | "BIWEEKLY" | null = null;
 
   if (input.recurrence !== "NONE" && slots.length > 1) {
-    recurrenceRuleId = crypto.randomUUID();
+    recurrenceRuleId = createUuid();
     recurrenceFrequency = input.recurrence;
     await store.setDoc<RecurrenceRuleDoc>(
       `organizations/${ctx.organizationId}/recurrence_rules/${recurrenceRuleId}`,
@@ -351,7 +349,7 @@ export async function createSessionOrSeries(
 
   const sessionIds: string[] = [];
   for (const slot of slots) {
-    const id = crypto.randomUUID();
+    const id = createUuid();
     sessionIds.push(id);
     await store.setDoc<SessionDoc>(
       `organizations/${ctx.organizationId}/sessions/${id}`,
@@ -393,8 +391,6 @@ export async function createSessionOrSeries(
         modality: input.modality,
         durationMin: input.durationMin,
       },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
     },
     store,
   );
@@ -461,8 +457,6 @@ export async function updateSession(
         resourceType: "session",
         resourceId: target.id,
         metadata: { scope: "SINGLE", modality: input.modality },
-        ipAddress: ctx.ipAddress,
-        userAgent: ctx.userAgent,
       },
       store,
     );
@@ -539,8 +533,6 @@ export async function updateSession(
         updatedCount: planned.length,
         modality: input.modality,
       },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
     },
     store,
   );
@@ -582,8 +574,6 @@ export async function changeSessionStatus(
         previousStatus: existing.status,
         newStatus: nextStatus,
       },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
     },
     store,
   );
@@ -637,7 +627,7 @@ export async function rescheduleSession(
   );
 
   const nowIso = new Date().toISOString();
-  const newSessionId = crypto.randomUUID();
+  const newSessionId = createUuid();
 
   await store.setDoc<SessionDoc>(
     `organizations/${ctx.organizationId}/sessions/${newSessionId}`,
@@ -685,8 +675,6 @@ export async function rescheduleSession(
         newDate: input.newDate,
         newStartTime: input.newStartTime,
       },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
     },
     store,
   );
@@ -725,8 +713,6 @@ export async function cancelSession(
         resourceType: "session",
         resourceId: target.id,
         metadata: { scope: "SINGLE" },
-        ipAddress: ctx.ipAddress,
-        userAgent: ctx.userAgent,
       },
       store,
     );
@@ -767,8 +753,6 @@ export async function cancelSession(
         scope: "THIS_AND_FOLLOWING",
         canceledCount: toCancel.length,
       },
-      ipAddress: ctx.ipAddress,
-      userAgent: ctx.userAgent,
     },
     store,
   );

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { CalendarPlus, Loader2, Repeat, X } from "lucide-react";
 import {
   AlertBanner,
@@ -10,12 +9,18 @@ import {
   FieldLabel,
   Input,
 } from "@/components/ui/primitives";
-import { createSessionAction } from "@/modules/scheduling/actions";
-import type { SelectablePatientOption } from "@/modules/scheduling/service";
+import {
+  createSessionOrSeries,
+  type SelectablePatientOption,
+} from "@/modules/scheduling/service";
+import { createSessionSchema } from "@/modules/scheduling/validators";
 
 export function NewSessionModal({
   open,
   onClose,
+  onCreated,
+  userId,
+  organizationId,
   initialDate,
   patients,
   defaultDurationMin,
@@ -24,13 +29,15 @@ export function NewSessionModal({
 }: {
   open: boolean;
   onClose: () => void;
+  onCreated: () => Promise<void>;
+  userId: string;
+  organizationId: string;
   initialDate: string;
   patients: SelectablePatientOption[];
   defaultDurationMin: number;
   defaultPriceCents: number;
   defaultTelehealthUrl: string | null;
 }) {
-  const router = useRouter();
   const formatCents = (cents: number) =>
     (cents / 100).toFixed(2).replace(".", ",");
 
@@ -74,36 +81,40 @@ export function NewSessionModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    const parsed = createSessionSchema.safeParse({
+      patientId,
+      date,
+      startTime,
+      durationMin: Number(durationMin),
+      modality,
+      telehealthUrl,
+      priceBrl,
+      recurrence,
+      occurrencesCount:
+        recurrence !== "NONE" && endMode === "COUNT"
+          ? Number(occurrencesCount)
+          : undefined,
+      endsOn: recurrence !== "NONE" && endMode === "DATE" ? endsOn : undefined,
+    });
+
+    if (!parsed.success) {
+      const firstErr = Object.values(parsed.error.flatten().fieldErrors)[0]?.[0];
+      setError(firstErr || "Verifique os campos do agendamento.");
+      return;
+    }
+
     setSubmitting(true);
-
     try {
-      const res = await createSessionAction({
-        patientId,
-        date,
-        startTime,
-        durationMin: Number(durationMin),
-        modality,
-        telehealthUrl,
-        priceBrl,
-        recurrence,
-        occurrencesCount:
-          recurrence !== "NONE" && endMode === "COUNT"
-            ? Number(occurrencesCount)
-            : undefined,
-        endsOn:
-          recurrence !== "NONE" && endMode === "DATE" ? endsOn : undefined,
-      });
-
-      if (!res.ok) {
-        setError(res.error || "Não foi possível criar o agendamento.");
-        setSubmitting(false);
-        return;
-      }
-
-      router.refresh();
+      await createSessionOrSeries({ userId, organizationId }, parsed.data);
+      await onCreated();
       onClose();
-    } catch {
-      setError("Erro inesperado ao agendar sessão.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível criar o agendamento.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -246,7 +257,6 @@ export function NewSessionModal({
                 </div>
               ) : null}
 
-              {/* Recurrence block */}
               <div className="rounded-xl border border-border bg-surface-muted/40 p-4 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <Repeat className="h-4 w-4 text-primary" />

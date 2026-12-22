@@ -1,6 +1,6 @@
-import crypto from "node:crypto";
 import { getStore, type MentalistyStore } from "@/lib/firebase/store";
 import type { AuditLogDoc } from "@/lib/firebase/types";
+import { createUuid } from "@/lib/id";
 
 export type AuditAction =
   | "USER_SIGNED_UP"
@@ -8,9 +8,7 @@ export type AuditAction =
   | "ONBOARDING_COMPLETED"
   | "SETTINGS_UPDATED"
   | "PROFILE_UPDATED"
-  | "TWO_FACTOR_ENABLED"
-  | "TWO_FACTOR_DISABLED"
-  | "PASSWORD_RESET_REQUESTED"
+  | "PASSWORD_CHANGED"
   | "EMAIL_VERIFICATION_SENT"
   | "PATIENT_CREATED"
   | "PATIENT_UPDATED"
@@ -94,15 +92,13 @@ export interface AuditLogInput {
   resourceType: string;
   resourceId: string;
   metadata?: Record<string, unknown>;
-  ipAddress?: string | null;
-  userAgent?: string | null;
 }
 
 export async function auditLog(
   input: AuditLogInput,
   store: MentalistyStore = getStore(),
 ): Promise<void> {
-  const id = crypto.randomUUID();
+  const id = createUuid();
   const now = new Date();
 
   const doc: AuditLogDoc = {
@@ -113,8 +109,6 @@ export async function auditLog(
     resourceType: input.resourceType,
     resourceId: input.resourceId,
     metadata: sanitizeAuditMetadata(input.metadata),
-    ipAddress: input.ipAddress ? input.ipAddress.slice(0, 45) : null,
-    userAgent: input.userAgent ? input.userAgent.slice(0, 512) : null,
     createdAt: now.toISOString(),
     createdAtMs: now.getTime(),
   };
@@ -144,7 +138,6 @@ export async function listRecentAuditLogs(
       resourceId: entry.resourceId,
       actorUserId: entry.actorUserId,
       metadata: entry.metadata,
-      ipAddress: entry.ipAddress,
       createdAt: new Date(entry.createdAt),
     }));
 }

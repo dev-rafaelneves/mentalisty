@@ -1,28 +1,48 @@
-import { CheckCircle2, Clock, ShieldAlert } from "lucide-react";
+"use client";
+
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { CheckCircle2, Clock, Loader2, ShieldAlert } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { PublicIntakeForm } from "@/components/public-intake-form";
 import { Badge, Card, CardBody } from "@/components/ui/primitives";
-import { validatePublicIntakeToken } from "@/modules/patients/service";
+import {
+  type PublicIntakeValidationResult,
+  validatePublicIntakeToken,
+} from "@/modules/patients/service";
 
-export const dynamic = "force-dynamic";
+function PublicAnamnesisContent() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token") ?? "";
+  const [validation, setValidation] =
+    useState<PublicIntakeValidationResult | null>(null);
 
-export default async function PublicAnamnesisPage({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
-  const { token } = await params;
-  const validation = await validatePublicIntakeToken(token);
+  useEffect(() => {
+    let active = true;
+    validatePublicIntakeToken(token).then((res) => {
+      if (active) setValidation(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   return (
     <div className="min-h-dvh bg-background py-8 px-4 sm:px-6">
       <div className="mx-auto max-w-2xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <BrandLogo href="" />
-          <Badge tone="sage">Formulário Seguro · Criptografado</Badge>
+          <Badge tone="sage">Formulário Seguro · LGPD</Badge>
         </header>
 
-        {validation.state === "valid" ? (
+        {!validation ? (
+          <Card>
+            <CardBody className="py-12 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              Validando link seguro...
+            </CardBody>
+          </Card>
+        ) : validation.state === "valid" ? (
           <>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">
@@ -73,11 +93,11 @@ export default async function PublicAnamnesisPage({
                 <Clock className="h-6 w-6" />
               </div>
               <h1 className="font-serif text-2xl font-semibold text-foreground">
-                Este link expirou
+                Este link expirou ou já foi utilizado
               </h1>
               <p className="mx-auto max-w-md text-sm text-muted-foreground">
-                Por segurança dos seus dados (LGPD), links de anamnese têm prazo limitado. Solicite
-                um novo link ao seu psicólogo pelo WhatsApp.
+                Por segurança dos seus dados (LGPD), links de anamnese são de uso único e têm prazo
+                limitado. Solicite um novo link ao seu psicólogo pelo WhatsApp.
               </p>
             </CardBody>
           </Card>
@@ -99,5 +119,19 @@ export default async function PublicAnamnesisPage({
         )}
       </div>
     </div>
+  );
+}
+
+export default function PublicAnamnesisPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-dvh flex items-center justify-center text-sm text-muted-foreground">
+          Carregando formulário...
+        </div>
+      }
+    >
+      <PublicAnamnesisContent />
+    </Suspense>
   );
 }

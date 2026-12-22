@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   CalendarClock,
   CheckCircle2,
@@ -28,16 +27,18 @@ import {
 import { formatCentsToBrl } from "@/lib/validators";
 import { buildWhatsAppUrl, renderWhatsAppTemplate } from "@/lib/whatsapp";
 import {
-  cancelSessionAction,
-  changeSessionStatusAction,
-  markWhatsAppReminderSentAction,
-  rescheduleSessionAction,
-  updateSessionAction,
-} from "@/modules/scheduling/actions";
-import type { AgendaSessionItem } from "@/modules/scheduling/service";
+  type AgendaSessionItem,
+  cancelSession,
+  changeSessionStatus,
+  markWhatsAppReminderSent,
+  rescheduleSession,
+  updateSession,
+} from "@/modules/scheduling/service";
 import {
+  rescheduleSessionSchema,
   SESSION_STATUS_META,
   type SessionStatus,
+  updateSessionSchema,
 } from "@/modules/scheduling/validators";
 
 const QUICK_STATUS_OPTIONS: SessionStatus[] = [
@@ -49,15 +50,20 @@ const QUICK_STATUS_OPTIONS: SessionStatus[] = [
 ];
 
 export function SessionDrawer({
+  userId,
+  organizationId,
   session,
   whatsappReminderTemplate,
   onClose,
+  onMutated,
 }: {
+  userId: string;
+  organizationId: string;
   session: AgendaSessionItem | null;
   whatsappReminderTemplate: string;
   onClose: () => void;
+  onMutated: () => Promise<void>;
 }) {
-  const router = useRouter();
   const [panelMode, setPanelMode] = useState<
     "overview" | "reschedule" | "edit" | "cancel"
   >("overview");
@@ -65,7 +71,6 @@ export function SessionDrawer({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Edit / Reschedule state initialized on demand
   const [editDate, setEditDate] = useState("");
   const [editTime, setEditTime] = useState("");
   const [editDuration, setEditDuration] = useState("50");
@@ -126,13 +131,13 @@ export function SessionDrawer({
     setNotice(null);
     setBusy(true);
     try {
-      const res = await changeSessionStatusAction(session.id, nextStatus);
-      if (!res.ok) {
-        setError(res.error || "Não foi possível alterar o status.");
-        return;
-      }
+      await changeSessionStatus({ userId, organizationId }, session.id, nextStatus);
       setNotice(`Status atualizado para "${SESSION_STATUS_META[nextStatus].label}".`);
-      router.refresh();
+      await onMutated();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível alterar o status.",
+      );
     } finally {
       setBusy(false);
     }
@@ -140,32 +145,49 @@ export function SessionDrawer({
 
   async function handleWhatsAppClick() {
     if (!session) return;
-    await markWhatsAppReminderSentAction(session.id);
-    router.refresh();
+    await markWhatsAppReminderSent({ userId, organizationId }, session.id).catch(
+      () => {},
+    );
+    await onMutated();
   }
 
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!session) return;
     setError(null);
+
+    const parsed = updateSessionSchema.safeParse({
+      date: editDate,
+      startTime: editTime,
+      durationMin: Number(editDuration),
+      modality: editModality,
+      telehealthUrl: editTelehealthUrl,
+      priceBrl: editPriceBrl,
+      scope,
+    });
+    if (!parsed.success) {
+      setError("Verifique os dados informados.");
+      return;
+    }
+
     setBusy(true);
     try {
-      const res = await updateSessionAction(session.id, {
-        date: editDate,
-        startTime: editTime,
-        durationMin: Number(editDuration),
-        modality: editModality,
-        telehealthUrl: editTelehealthUrl,
-        priceBrl: editPriceBrl,
-        scope,
-      });
-      if (!res.ok) {
-        setError(res.error || "Não foi possível atualizar.");
-        return;
-      }
-      setNotice(res.message || "Sessão atualizada.");
+      const res = await updateSession(
+        { userId, organizationId },
+        session.id,
+        parsed.data,
+      );
+      setNotice(
+        res.updatedCount > 1
+          ? `${res.updatedCount} sessões da série atualizadas.`
+          : "Sessão atualizada.",
+      );
       setPanelMode("overview");
-      router.refresh();
+      await onMutated();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível atualizar.",
+      );
     } finally {
       setBusy(false);
     }
@@ -175,21 +197,28 @@ export function SessionDrawer({
     e.preventDefault();
     if (!session) return;
     setError(null);
+
+    const parsed = rescheduleSessionSchema.safeParse({
+      newDate: editDate,
+      newStartTime: editTime,
+      durationMin: Number(editDuration),
+      modality: editModality,
+      telehealthUrl: editTelehealthUrl,
+    });
+    if (!parsed.success) {
+      setError("Informe uma nova data e horário válidos.");
+      return;
+    }
+
     setBusy(true);
     try {
-      const res = await rescheduleSessionAction(session.id, {
-        newDate: editDate,
-        newStartTime: editTime,
-        durationMin: Number(editDuration),
-        modality: editModality,
-        telehealthUrl: editTelehealthUrl,
-      });
-      if (!res.ok) {
-        setError(res.error || "Não foi possível remarcar.");
-        return;
-      }
-      router.refresh();
+      await rescheduleSession({ userId, organizationId }, session.id, parsed.data);
+      await onMutated();
       onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível remarcar.",
+      );
     } finally {
       setBusy(false);
     }
@@ -200,13 +229,13 @@ export function SessionDrawer({
     setError(null);
     setBusy(true);
     try {
-      const res = await cancelSessionAction(session.id, scope);
-      if (!res.ok) {
-        setError(res.error || "Não foi possível cancelar.");
-        return;
-      }
-      router.refresh();
+      await cancelSession({ userId, organizationId }, session.id, scope);
+      await onMutated();
       onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível cancelar.",
+      );
     } finally {
       setBusy(false);
     }
@@ -220,7 +249,6 @@ export function SessionDrawer({
       aria-labelledby="session-drawer-title"
     >
       <div className="flex h-dvh w-full max-w-md flex-col border-l border-border bg-surface shadow-2xl">
-        {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
@@ -255,7 +283,6 @@ export function SessionDrawer({
           </button>
         </div>
 
-        {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {error ? <AlertBanner tone="danger">{error}</AlertBanner> : null}
           {notice ? (
@@ -267,7 +294,6 @@ export function SessionDrawer({
             </AlertBanner>
           ) : null}
 
-          {/* Quick Actions */}
           <div className="grid grid-cols-2 gap-2.5">
             {session.modality === "ONLINE" && session.telehealthUrl ? (
               <a
@@ -310,15 +336,25 @@ export function SessionDrawer({
               </Button>
             </a>
 
-            <Link href={`/pacientes/${session.patientId}?sessionId=${session.id}`}>
+            <Link
+              href={`/pacientes/detalhe?id=${session.patientId}&sessionId=${session.id}`}
+            >
               <Button type="button" variant="outline" size="sm" className="w-full">
                 <FilePenLine className="h-4 w-4" />
                 Escrever evolução
               </Button>
             </Link>
 
-            <Link href={`/pacientes/${session.patientId}`} className="col-span-2">
-              <Button type="button" variant="ghost" size="sm" className="w-full justify-start">
+            <Link
+              href={`/pacientes/detalhe?id=${session.patientId}`}
+              className="col-span-2"
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start"
+              >
                 <UserRound className="h-4 w-4" />
                 Abrir ficha completa de {displayName.split(" ")[0]}
               </Button>
@@ -338,7 +374,6 @@ export function SessionDrawer({
 
           {panelMode === "overview" ? (
             <>
-              {/* Clinical status selector */}
               <div className="space-y-2.5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Status clínico da sessão
@@ -371,7 +406,6 @@ export function SessionDrawer({
                 </div>
               </div>
 
-              {/* Management actions */}
               <div className="space-y-2 border-t border-border pt-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Gerenciar agendamento
@@ -421,7 +455,6 @@ export function SessionDrawer({
             </>
           ) : null}
 
-          {/* Reschedule form */}
           {panelMode === "reschedule" ? (
             <form
               onSubmit={handleRescheduleSubmit}
@@ -473,7 +506,6 @@ export function SessionDrawer({
             </form>
           ) : null}
 
-          {/* Edit form */}
           {panelMode === "edit" ? (
             <form
               onSubmit={handleSaveEdit}
@@ -485,7 +517,9 @@ export function SessionDrawer({
 
               {session.recurrenceRuleId ? (
                 <div className="space-y-1.5 rounded-lg border border-border bg-surface p-3 text-xs">
-                  <p className="font-medium text-foreground">Aplicar alteração em:</p>
+                  <p className="font-medium text-foreground">
+                    Aplicar alteração em:
+                  </p>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="radio"
@@ -596,7 +630,6 @@ export function SessionDrawer({
             </form>
           ) : null}
 
-          {/* Cancel confirmation */}
           {panelMode === "cancel" ? (
             <div className="space-y-3 rounded-xl border border-red-200 bg-red-50/50 p-4">
               <p className="text-sm font-semibold text-red-950">

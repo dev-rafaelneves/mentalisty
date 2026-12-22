@@ -34,8 +34,34 @@ export const DEFAULT_ANAMNESIS_SCHEMA: AnamnesisQuestionItem[] = [
   },
 ];
 
+export const PLAN_CATALOG = {
+  beta_free: {
+    slug: "beta_free",
+    name: "Beta Fechado",
+    maxActivePatients: null,
+    maxMembers: 1,
+    priceMonthlyCents: 0,
+  },
+  solo_pro: {
+    slug: "solo_pro",
+    name: "Autônomo Pro",
+    maxActivePatients: null,
+    maxMembers: 1,
+    priceMonthlyCents: 6900,
+  },
+  clinic: {
+    slug: "clinic",
+    name: "Clínica Multi-Profissional",
+    maxActivePatients: null,
+    maxMembers: 10,
+    priceMonthlyCents: 19900,
+  },
+} as const;
+
+export type PlanSlug = keyof typeof PLAN_CATALOG;
+
 // =============================================================================
-// Firestore Document Shapes
+// Firestore Document Shapes (100% Firebase Spark)
 // =============================================================================
 
 export interface UserDoc extends Record<string, unknown> {
@@ -43,46 +69,16 @@ export interface UserDoc extends Record<string, unknown> {
   name: string;
   email: string;
   emailVerified: boolean;
-  twoFactorEnabled: boolean;
   activeOrganizationId: string | null;
-  // Used only in offline local-dev/test auth mode (never stored in cloud Firebase Auth)
-  localPasswordHash?: string | null;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface UserTwoFactorDoc extends Record<string, unknown> {
-  userId: string;
-  organizationId: string;
-  enabled: boolean;
-  pendingSecretEnc: string | null;
-  secretEnc: string | null;
-  backupCodeHashes: string[];
-  keyVersion: number;
-  updatedAt: string;
-}
-
-export interface TwoFactorSessionStateDoc extends Record<string, unknown> {
-  sessionHash: string;
-  userId: string;
-  verifiedAt: string;
-  expiresAtMs: number;
-}
-
-export interface PlanDoc extends Record<string, unknown> {
-  slug: string;
-  name: string;
-  maxActivePatients: number | null;
-  maxMembers: number;
-  priceMonthlyCents: number;
-  isActive: boolean;
-  createdAt: string;
 }
 
 export interface OrganizationDoc extends Record<string, unknown> {
   id: string;
   name: string;
   slug: string;
+  ownerUserId: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -99,8 +95,7 @@ export interface PsychologistProfileDoc extends Record<string, unknown> {
   userId: string;
   organizationId: string;
   crpNumber: string;
-  cpfEnc: string | null;
-  cpfKeyVersion: number | null;
+  cpfDigits: string | null;
   cnpj: string | null;
   phoneWhatsapp: string | null;
   specialtyApproach: string | null;
@@ -127,12 +122,10 @@ export interface OrganizationSettingsDoc extends Record<string, unknown> {
 
 export interface OrganizationSubscriptionDoc extends Record<string, unknown> {
   organizationId: string;
-  planSlug: string;
+  planSlug: PlanSlug;
   status: "TRIALING" | "ACTIVE" | "BETA_FREE" | "PAST_DUE" | "CANCELED";
   trialEndsAt: string | null;
   currentPeriodEnd: string | null;
-  externalCustomerId: string | null;
-  externalSubscriptionId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -145,8 +138,6 @@ export interface AuditLogDoc extends Record<string, unknown> {
   resourceType: string;
   resourceId: string;
   metadata: Record<string, unknown> | null;
-  ipAddress: string | null;
-  userAgent: string | null;
   createdAt: string;
   createdAtMs: number;
 }
@@ -161,7 +152,7 @@ export interface PatientDoc extends Record<string, unknown> {
   socialName: string | null;
   socialNameLower: string | null;
   birthDate: string | null;
-  cpfEnc: string | null;
+  cpfDigits: string | null;
   email: string | null;
   phoneWhatsapp: string | null;
   emergencyContactName: string | null;
@@ -169,7 +160,7 @@ export interface PatientDoc extends Record<string, unknown> {
   emergencyContactRelation: string | null;
   payerIsPatient: boolean;
   payerName: string | null;
-  payerCpfEnc: string | null;
+  payerCpfDigits: string | null;
   billingMode: "PER_SESSION" | "PACKAGE_MONTHLY";
   defaultSessionPriceCents: number | null;
   defaultModality: "ONLINE" | "IN_PERSON";
@@ -177,31 +168,65 @@ export interface PatientDoc extends Record<string, unknown> {
   lgpdConsentAt: string | null;
   lgpdConsentVersion: string | null;
   hasAnamnesis: boolean;
+  activeIntakeToken: string | null;
+  activeIntakeExpiresAt: string | null;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface IntakeTokenIndexDoc extends Record<string, unknown> {
-  tokenId: string;
-  tokenHash: string;
-  organizationId: string;
-  patientId: string;
-  expiresAt: string;
-  expiresAtMs: number;
-  usedAt: string | null;
-  createdByUserId: string;
-  createdAt: string;
-}
-
 export interface PatientAnamnesisDoc extends Record<string, unknown> {
   patientId: string;
   organizationId: string;
-  answersEnc: string;
-  keyVersion: number;
+  answers: Record<string, string>;
   filledBy: "PATIENT_LINK" | "PSYCHOLOGIST";
   submittedAt: string | null;
   updatedAt: string;
+}
+
+export interface PublicIntakeSubmittedPayload {
+  fullName: string;
+  socialName: string | null;
+  birthDate: string | null;
+  cpfDigits: string | null;
+  email: string | null;
+  phoneWhatsapp: string;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  emergencyContactRelation: string | null;
+  payerIsPatient: boolean;
+  payerName: string | null;
+  payerCpfDigits: string | null;
+  answers: Record<string, string>;
+}
+
+export interface PublicIntakeDoc extends Record<string, unknown> {
+  token: string;
+  organizationId: string;
+  organizationName: string;
+  psychologistName: string;
+  psychologistCrp: string | null;
+  patientId: string;
+  patientPrefill: {
+    fullName: string;
+    socialName: string;
+    birthDate: string;
+    email: string;
+    phoneWhatsapp: string;
+    emergencyContactName: string;
+    emergencyContactPhone: string;
+    emergencyContactRelation: string;
+    payerIsPatient: boolean;
+    payerName: string;
+  };
+  anamnesisQuestions: AnamnesisQuestionItem[];
+  expiresAt: string;
+  expiresAtMs: number;
+  usedAt: string | null;
+  lgpdConsentAccepted: boolean;
+  lgpdConsentVersion: string | null;
+  submittedData: PublicIntakeSubmittedPayload | null;
+  createdAt: string;
 }
 
 export interface RecurrenceRuleDoc extends Record<string, unknown> {

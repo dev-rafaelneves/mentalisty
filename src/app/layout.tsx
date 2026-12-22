@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AuthProvider } from "@/components/auth-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s | Mentalisty",
   },
   description:
-    "Sistema SaaS para psicólogos autônomos: agenda clínica, prontuário aderente ao CFP e LGPD, anotações privadas criptografadas e financeiro integrado.",
+    "Sistema SaaS para psicólogos autônomos: agenda clínica, prontuário aderente ao CFP e LGPD, anotações privadas e controle financeiro.",
   applicationName: "Mentalisty",
   manifest: "/manifest.webmanifest",
   icons: {
@@ -30,7 +31,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className="min-h-dvh bg-background text-foreground antialiased">
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );
