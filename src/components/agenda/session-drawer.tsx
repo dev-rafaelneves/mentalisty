@@ -360,15 +360,15 @@ export function SessionDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/35 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="session-drawer-title"
     >
-      <div className="flex h-dvh w-full max-w-md flex-col border-l border-border bg-surface shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex h-dvh w-full max-w-md flex-col border-l border-border bg-surface shadow-[var(--shadow-elevated)]">
+        <div className="flex items-start justify-between gap-3 border-b border-border bg-editorial-atmosphere px-5 py-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 mb-1">
+            <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
               <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
               {session.recurrenceFrequency ? (
                 <Badge tone="sage">
@@ -385,7 +385,7 @@ export function SessionDrawer({
             >
               {displayName}
             </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="font-mono text-xs text-muted-foreground mt-0.5 tabular-nums">
               {formattedDateBr} · {session.startTime}–{session.endTime} (
               {session.durationMin} min) · {formatCentsToBrl(session.priceCents)}
             </p>
@@ -394,7 +394,7 @@ export function SessionDrawer({
             type="button"
             onClick={onClose}
             aria-label="Fechar detalhes da sessão"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
+            className="rounded-xl p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -479,7 +479,7 @@ export function SessionDrawer({
           </div>
 
           {session.whatsappReminderSentAt ? (
-            <p className="text-xs text-emerald-800 bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-3 py-2">
+            <p className="text-xs text-emerald-900 dark:text-emerald-100 bg-emerald-50/80 dark:bg-emerald-950/45 border border-emerald-200/80 dark:border-emerald-800/60 rounded-xl px-3.5 py-2.5">
               Lembrete WhatsApp aberto em{" "}
               {new Date(session.whatsappReminderSentAt).toLocaleString("pt-BR", {
                 dateStyle: "short",
@@ -530,9 +530,9 @@ export function SessionDrawer({
                 </p>
 
                 {coveredPkg ? (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 px-3.5 py-2.5 text-xs text-emerald-950 flex items-center justify-between gap-2">
+                  <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/40 px-3.5 py-2.5 text-xs text-emerald-950 dark:text-emerald-100 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-medium">
-                      <Package className="h-4 w-4 text-primary" />
+                      <Package className="h-4 w-4 text-primary shrink-0" />
                       Coberta por pacote: {coveredPkg.title}
                     </span>
                     <Link
@@ -543,9 +543,9 @@ export function SessionDrawer({
                     </Link>
                   </div>
                 ) : sessionEntry ? (
-                  <div className="rounded-xl border border-border bg-surface-muted/40 p-3 space-y-2.5">
+                  <div className="rounded-xl border border-border bg-surface-muted/45 p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                      <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-foreground tabular-nums">
                         <Wallet className="h-4 w-4 text-primary" />
                         {formatCentsToBrl(sessionEntry.amountCents)}
                       </span>
@@ -800,7 +800,7 @@ export function SessionDrawer({
                   onChange={(e) =>
                     setEditModality(e.target.value as "ONLINE" | "IN_PERSON")
                   }
-                  className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
+                  className="flex h-10 w-full rounded-xl border border-border bg-surface px-3.5 py-2 text-sm text-foreground"
                 >
                   <option value="ONLINE">Online</option>
                   <option value="IN_PERSON">Presencial</option>
@@ -838,12 +838,12 @@ export function SessionDrawer({
           ) : null}
 
           {panelMode === "cancel" ? (
-            <div className="space-y-3 rounded-xl border border-red-200 bg-red-50/50 p-4">
-              <p className="text-sm font-semibold text-red-950">
+            <div className="space-y-3 rounded-2xl border border-red-200 dark:border-red-800/60 bg-red-50/60 dark:bg-red-950/35 p-4">
+              <p className="text-sm font-semibold text-red-950 dark:text-red-100">
                 Confirmar cancelamento
               </p>
               {session.recurrenceRuleId ? (
-                <div className="space-y-1.5 rounded-lg border border-red-200/70 bg-white p-3 text-xs text-foreground">
+                <div className="space-y-1.5 rounded-xl border border-red-200/70 dark:border-red-800/50 bg-surface p-3 text-xs text-foreground">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="radio"
@@ -864,7 +864,7 @@ export function SessionDrawer({
                   </label>
                 </div>
               ) : (
-                <p className="text-xs text-red-900">
+                <p className="text-xs text-red-900 dark:text-red-200">
                   A sessão ficará registrada como cancelada e não gerará cobrança.
                 </p>
               )}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarPlus, Loader2, Repeat, X } from "lucide-react";
+import { CalendarPlus, Loader2, MapPin, Repeat, Video, X } from "lucide-react";
 import {
   AlertBanner,
   Button,
@@ -122,27 +122,34 @@ export function NewSessionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-session-title"
     >
-      <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-border bg-surface shadow-xl">
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <div className="flex items-center gap-2">
-            <CalendarPlus className="h-5 w-5 text-primary" />
-            <h2
-              id="new-session-title"
-              className="font-serif text-xl font-semibold text-foreground"
-            >
-              Nova sessão
-            </h2>
+      <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-border bg-surface shadow-[var(--shadow-elevated)]">
+        <div className="flex items-center justify-between border-b border-border bg-editorial-atmosphere px-6 py-4">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+              <CalendarPlus className="h-4.5 w-4.5" />
+            </span>
+            <div>
+              <h2
+                id="new-session-title"
+                className="font-serif text-xl font-semibold text-foreground"
+              >
+                Nova sessão
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Agendamento avulso ou série recorrente com checagem de conflitos.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
+            className="rounded-xl p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -170,7 +177,7 @@ export function NewSessionModal({
                   required
                   value={patientId}
                   onChange={(e) => handlePatientSelect(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+                  className="flex h-10 w-full rounded-xl border border-border bg-surface px-3.5 py-2 text-sm text-foreground transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 >
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -217,24 +224,40 @@ export function NewSessionModal({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <FieldLabel htmlFor="ns_modality">Modalidade *</FieldLabel>
-                  <select
-                    id="ns_modality"
-                    value={modality}
-                    onChange={(e) =>
-                      setModality(e.target.value as "ONLINE" | "IN_PERSON")
-                    }
-                    className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-                  >
-                    <option value="ONLINE">Online (Teleconsulta)</option>
-                    <option value="IN_PERSON">Presencial</option>
-                  </select>
+                  <FieldLabel>Modalidade *</FieldLabel>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setModality("ONLINE")}
+                      className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors cursor-pointer ${
+                        modality === "ONLINE"
+                          ? "border-primary bg-accent text-accent-foreground"
+                          : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Video className="h-3.5 w-3.5" />
+                      Online
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModality("IN_PERSON")}
+                      className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors cursor-pointer ${
+                        modality === "IN_PERSON"
+                          ? "border-primary bg-accent text-accent-foreground"
+                          : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      Presencial
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <FieldLabel htmlFor="ns_priceBrl">Valor da sessão (R$) *</FieldLabel>
                   <Input
                     id="ns_priceBrl"
                     required
+                    className="font-mono"
                     value={priceBrl}
                     onChange={(e) => setPriceBrl(e.target.value)}
                     placeholder="180,00"
@@ -257,7 +280,7 @@ export function NewSessionModal({
                 </div>
               ) : null}
 
-              <div className="rounded-xl border border-border bg-surface-muted/40 p-4 space-y-3">
+              <div className="rounded-2xl border border-border bg-surface-muted/45 p-4 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <Repeat className="h-4 w-4 text-primary" />
                   Recorrência
@@ -275,7 +298,7 @@ export function NewSessionModal({
                       key={opt.key}
                       type="button"
                       onClick={() => setRecurrence(opt.key)}
-                      className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                      className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
                         recurrence === opt.key
                           ? "border-primary bg-accent text-accent-foreground"
                           : "border-border bg-surface text-muted-foreground hover:text-foreground"
@@ -296,7 +319,7 @@ export function NewSessionModal({
                         onChange={(e) =>
                           setEndMode(e.target.value as "COUNT" | "DATE")
                         }
-                        className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
+                        className="flex h-10 w-full rounded-xl border border-border bg-surface px-3.5 py-2 text-sm text-foreground"
                       >
                         <option value="COUNT">Quantidade de sessões</option>
                         <option value="DATE">Data final</option>
@@ -334,7 +357,7 @@ export function NewSessionModal({
                 ) : null}
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/70">
                 <Button type="button" variant="ghost" onClick={onClose}>
                   Cancelar
                 </Button>

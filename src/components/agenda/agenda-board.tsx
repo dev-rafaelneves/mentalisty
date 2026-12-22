@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Clock,
   MapPin,
   Plus,
   Repeat,
@@ -30,14 +31,25 @@ export type AgendaViewMode = "day" | "week" | "month";
 const WEEKDAY_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
 const STATUS_CARD_STYLES: Record<SessionStatus, string> = {
-  SCHEDULED: "border-l-4 border-l-slate-400 bg-surface hover:bg-surface-muted/60",
-  CONFIRMED: "border-l-4 border-l-primary bg-accent/40 hover:bg-accent/70",
-  COMPLETED: "border-l-4 border-l-emerald-600 bg-emerald-50/70 hover:bg-emerald-50",
-  NO_SHOW_CHARGED: "border-l-4 border-l-amber-600 bg-amber-50/70 hover:bg-amber-50",
-  NO_SHOW_WAIVED: "border-l-4 border-l-stone-400 bg-stone-50 hover:bg-stone-100/70",
-  CANCELED: "border-l-4 border-l-red-400 bg-red-50/40 opacity-65 line-through",
-  RESCHEDULED: "border-l-4 border-l-slate-300 bg-surface-muted/50 opacity-65",
+  SCHEDULED:
+    "border-l-[3px] border-l-slate-400 dark:border-l-slate-500 bg-surface hover:bg-surface-muted/70",
+  CONFIRMED:
+    "border-l-[3px] border-l-primary bg-accent/45 hover:bg-accent/75 dark:bg-accent/55 dark:hover:bg-accent/80",
+  COMPLETED:
+    "border-l-[3px] border-l-emerald-600 dark:border-l-emerald-400 bg-emerald-50/75 hover:bg-emerald-50 dark:bg-emerald-950/45 dark:hover:bg-emerald-950/65",
+  NO_SHOW_CHARGED:
+    "border-l-[3px] border-l-terracotta bg-terracotta-soft/75 hover:bg-terracotta-soft dark:bg-terracotta-soft/85",
+  NO_SHOW_WAIVED:
+    "border-l-[3px] border-l-stone-400 dark:border-l-stone-500 bg-surface-muted/65 hover:bg-surface-muted",
+  CANCELED:
+    "border-l-[3px] border-l-danger/80 bg-red-50/45 dark:bg-red-950/30 opacity-65 line-through",
+  RESCHEDULED:
+    "border-l-[3px] border-l-border-strong bg-surface-muted/50 opacity-70",
 };
+
+function pluralize(count: number, singular: string, plural: string): string {
+  return count === 1 ? singular : plural;
+}
 
 function formatDayChip(dateKey: string): { dayNum: string; weekday: string } {
   const [y, m, d] = dateKey.split("-").map(Number);
@@ -104,31 +116,40 @@ export function AgendaBoard({
   }
 
   const daySessions = sessionsByDay.get(activeDateKey) ?? [];
+  const activePeriodCount = sessions.filter(
+    (s) => s.status !== "CANCELED" && s.status !== "RESCHEDULED",
+  ).length;
 
   return (
     <div className="space-y-5">
-      {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-3xl font-semibold text-foreground">
-            Agenda
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground capitalize">
-            {periodLabel}
-          </p>
+      {/* Editorial Agenda Header */}
+      <section className="rounded-3xl border border-border bg-surface bg-editorial-atmosphere p-5 sm:p-6 shadow-[var(--shadow-card)]">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+                Agenda Clínica
+              </span>
+              <Badge tone="sage">
+                {activePeriodCount}{" "}
+                {pluralize(activePeriodCount, "sessão ativa", "sessões ativas")}
+              </Badge>
+            </div>
+            <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-foreground capitalize">
+              {periodLabel}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button type="button" onClick={() => openNewForDate(activeDateKey)}>
+              <Plus className="h-4 w-4" />
+              Nova sessão
+            </Button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" onClick={() => openNewForDate(activeDateKey)}>
-            <Plus className="h-4 w-4" />
-            Nova sessão
-          </Button>
-        </div>
-      </div>
-
-      {/* Navigation + View Switcher */}
-      <Card>
-        <CardBody className="py-3.5 px-4 flex flex-wrap items-center justify-between gap-3">
+        {/* Navigation + View Switcher Bar */}
+        <div className="mt-5 pt-4 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
             <Link href={`/agenda?view=${view}&date=${prevDateKey}`}>
               <Button variant="outline" size="icon" aria-label="Período anterior">
@@ -136,7 +157,10 @@ export function AgendaBoard({
               </Button>
             </Link>
             <Link href={`/agenda?view=${view}&date=${todayDateKey}`}>
-              <Button variant="outline" size="sm">
+              <Button
+                variant={activeDateKey === todayDateKey ? "secondary" : "outline"}
+                size="sm"
+              >
                 Hoje
               </Button>
             </Link>
@@ -147,7 +171,11 @@ export function AgendaBoard({
             </Link>
           </div>
 
-          <div className="inline-flex rounded-xl border border-border bg-surface-muted/60 p-1">
+          <div
+            role="tablist"
+            aria-label="Modo de visualização da agenda"
+            className="inline-flex rounded-xl border border-border bg-surface-muted/75 p-1"
+          >
             {(
               [
                 { key: "day", label: "Dia" },
@@ -158,10 +186,12 @@ export function AgendaBoard({
               <Link
                 key={item.key}
                 href={`/agenda?view=${item.key}&date=${activeDateKey}`}
+                role="tab"
+                aria-selected={view === item.key}
                 className={cn(
-                  "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors",
+                  "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
                   view === item.key
-                    ? "bg-surface text-foreground shadow-xs"
+                    ? "bg-surface text-foreground shadow-xs ring-1 ring-border/70"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -169,21 +199,26 @@ export function AgendaBoard({
               </Link>
             ))}
           </div>
-        </CardBody>
-      </Card>
+        </div>
+      </section>
 
       {/* DAY VIEW */}
       {view === "day" ? (
         <Card>
           <CardBody className="pt-5 space-y-3">
             {daySessions.length === 0 ? (
-              <div className="py-12 text-center space-y-3">
+              <div className="rounded-2xl border border-dashed border-border bg-surface-muted/35 py-12 px-4 text-center space-y-3">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
                   <CalendarDays className="h-6 w-6" />
                 </div>
-                <p className="font-serif text-lg font-semibold text-foreground">
-                  Nenhuma sessão agendada para este dia
-                </p>
+                <div>
+                  <p className="font-serif text-lg font-semibold text-foreground">
+                    Dia livre na agenda
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Nenhuma sessão agendada para esta data.
+                  </p>
+                </div>
                 <Button
                   type="button"
                   size="sm"
@@ -203,44 +238,59 @@ export function AgendaBoard({
                     type="button"
                     onClick={() => setSelectedSessionId(session.id)}
                     className={cn(
-                      "w-full rounded-xl border border-border p-4 text-left transition-colors cursor-pointer",
+                      "w-full rounded-2xl border border-border p-4 text-left transition-all hover:shadow-xs cursor-pointer",
                       STATUS_CARD_STYLES[session.status],
                     )}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="font-mono text-sm font-semibold text-foreground shrink-0">
-                          {session.startTime}–{session.endTime}
-                        </span>
-                        <span className="font-medium text-foreground truncate">
-                          {name}
-                        </span>
-                        {session.recurrenceFrequency ? (
-                          <Repeat
-                            className="h-3.5 w-3.5 text-primary shrink-0"
-                            aria-label="Sessão recorrente"
-                          />
-                        ) : null}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="rounded-xl border border-border/80 bg-surface/90 px-3 py-1.5 text-center shrink-0">
+                          <span className="block font-mono text-sm font-semibold text-foreground tabular-nums">
+                            {session.startTime}
+                          </span>
+                          <span className="block font-mono text-[10px] text-muted-foreground tabular-nums">
+                            {session.endTime}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-foreground truncate">
+                              {name}
+                            </span>
+                            {session.recurrenceFrequency ? (
+                              <Repeat
+                                className="h-3.5 w-3.5 text-primary shrink-0"
+                                aria-label="Sessão recorrente"
+                              />
+                            ) : null}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                            <span className="inline-flex items-center gap-1">
+                              {session.modality === "ONLINE" ? (
+                                <Video className="h-3.5 w-3.5 text-primary" />
+                              ) : (
+                                <MapPin className="h-3.5 w-3.5 text-terracotta" />
+                              )}
+                              {session.modality === "ONLINE"
+                                ? "Online"
+                                : "Presencial"}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                              <Clock className="h-3 w-3" />
+                              {session.durationMin} min
+                            </span>
+                            <span className="font-mono font-medium text-foreground/85 tabular-nums">
+                              {formatCentsToBrl(session.priceCents)}
+                            </span>
+                            {session.whatsappReminderSentAt ? (
+                              <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+                                · Lembrete enviado
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge tone={meta.tone}>{meta.shortLabel}</Badge>
-                      </div>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1">
-                        {session.modality === "ONLINE" ? (
-                          <Video className="h-3.5 w-3.5" />
-                        ) : (
-                          <MapPin className="h-3.5 w-3.5" />
-                        )}
-                        {session.modality === "ONLINE" ? "Online" : "Presencial"}
-                      </span>
-                      <span>{formatCentsToBrl(session.priceCents)}</span>
-                      {session.whatsappReminderSentAt ? (
-                        <span className="text-emerald-700 font-medium">
-                          · Lembrete enviado
-                        </span>
-                      ) : null}
+                      <Badge tone={meta.tone}>{meta.shortLabel}</Badge>
                     </div>
                   </button>
                 );
@@ -262,21 +312,30 @@ export function AgendaBoard({
               <div
                 key={dateKey}
                 className={cn(
-                  "rounded-2xl border bg-surface flex flex-col min-h-[220px]",
-                  isToday ? "border-primary ring-1 ring-primary/20" : "border-border",
+                  "rounded-2xl border bg-surface flex flex-col min-h-[250px] shadow-[var(--shadow-card)] overflow-hidden transition-colors",
+                  isToday
+                    ? "border-primary/60 ring-1 ring-primary/25"
+                    : "border-border",
                 )}
               >
-                <div className="flex items-center justify-between border-b border-border/80 px-3 py-2.5">
+                <div
+                  className={cn(
+                    "flex items-center justify-between border-b px-3 py-2.5",
+                    isToday
+                      ? "border-primary/25 bg-accent/55"
+                      : "border-border/80 bg-surface-muted/35",
+                  )}
+                >
                   <Link
                     href={`/agenda?view=day&date=${dateKey}`}
-                    className="flex items-baseline gap-1.5 hover:text-primary"
+                    className="flex items-center gap-1.5 hover:text-primary transition-colors"
                   >
-                    <span className="text-[11px] font-semibold uppercase text-muted-foreground">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       {chip.weekday}
                     </span>
                     <span
                       className={cn(
-                        "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold",
+                        "inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums",
                         isToday
                           ? "bg-primary text-primary-foreground"
                           : "text-foreground",
@@ -289,17 +348,22 @@ export function AgendaBoard({
                     type="button"
                     onClick={() => openNewForDate(dateKey)}
                     aria-label={`Nova sessão em ${dateKey}`}
-                    className="rounded-md p-1 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
+                    title="Agendar neste dia"
+                    className="rounded-lg p-1 text-muted-foreground hover:bg-surface hover:text-foreground cursor-pointer transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
-                <div className="p-2 space-y-1.5 flex-1">
+                <div className="p-2 space-y-2 flex-1">
                   {list.length === 0 ? (
-                    <p className="py-6 text-center text-[11px] text-muted-foreground/70">
-                      Livre
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => openNewForDate(dateKey)}
+                      className="w-full h-full min-h-[150px] rounded-xl border border-dashed border-transparent hover:border-border hover:bg-surface-muted/35 flex flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground/65 hover:text-muted-foreground transition-colors cursor-pointer"
+                    >
+                      <span>Livre</span>
+                    </button>
                   ) : (
                     list.map((session) => {
                       const name =
@@ -311,19 +375,19 @@ export function AgendaBoard({
                           type="button"
                           onClick={() => setSelectedSessionId(session.id)}
                           className={cn(
-                            "w-full rounded-lg border border-border/80 p-2 text-left transition-colors cursor-pointer",
+                            "w-full rounded-xl border border-border/80 p-2.5 text-left transition-all hover:shadow-xs cursor-pointer",
                             STATUS_CARD_STYLES[session.status],
                           )}
                         >
                           <div className="flex items-center justify-between gap-1">
-                            <span className="font-mono text-[11px] font-semibold text-foreground">
+                            <span className="font-mono text-[11px] font-semibold text-foreground tabular-nums">
                               {session.startTime}
                             </span>
                             {session.recurrenceFrequency ? (
                               <Repeat className="h-3 w-3 text-primary shrink-0" />
                             ) : null}
                           </div>
-                          <p className="mt-0.5 text-xs font-medium text-foreground truncate">
+                          <p className="mt-1 text-xs font-semibold text-foreground truncate">
                             {name}
                           </p>
                           <p className="mt-0.5 text-[10px] text-muted-foreground truncate">
@@ -344,12 +408,12 @@ export function AgendaBoard({
       {/* MONTH VIEW */}
       {view === "month" ? (
         <Card>
-          <CardBody className="p-3 sm:p-4">
-            <div className="grid grid-cols-7 gap-1 mb-2">
+          <CardBody className="p-3 sm:p-5">
+            <div className="grid grid-cols-7 gap-1.5 mb-2">
               {WEEKDAY_SHORT.map((label) => (
                 <div
                   key={label}
-                  className="py-1 text-center text-[11px] font-semibold uppercase text-muted-foreground"
+                  className="py-1 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
                 >
                   {label}
                 </div>
@@ -365,18 +429,19 @@ export function AgendaBoard({
                   <div
                     key={dateKey}
                     className={cn(
-                      "min-h-[92px] rounded-xl border p-1.5 flex flex-col gap-1",
+                      "group min-h-[100px] rounded-xl border p-1.5 flex flex-col gap-1 transition-colors",
                       inCurrentMonth
                         ? "bg-surface border-border"
-                        : "bg-surface-muted/40 border-border/50 opacity-60",
-                      isToday && "border-primary ring-1 ring-primary/20",
+                        : "bg-surface-muted/35 border-border/50 opacity-55",
+                      isToday &&
+                        "border-primary/70 bg-accent/20 ring-1 ring-primary/20",
                     )}
                   >
                     <div className="flex items-center justify-between">
                       <Link
                         href={`/agenda?view=day&date=${dateKey}`}
                         className={cn(
-                          "inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold",
+                          "inline-flex h-5.5 w-5.5 items-center justify-center rounded-full font-mono text-[11px] font-semibold tabular-nums",
                           isToday
                             ? "bg-primary text-primary-foreground"
                             : "text-foreground hover:bg-surface-muted",
@@ -384,11 +449,21 @@ export function AgendaBoard({
                       >
                         {dayNum}
                       </Link>
-                      {list.length > 0 ? (
-                        <span className="text-[10px] text-muted-foreground">
-                          {list.length}
-                        </span>
-                      ) : null}
+                      <div className="flex items-center gap-1">
+                        {list.length > 0 ? (
+                          <span className="font-mono text-[10px] text-muted-foreground">
+                            {list.length}
+                          </span>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => openNewForDate(dateKey)}
+                          aria-label={`Nova sessão em ${dateKey}`}
+                          className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground transition-opacity cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
                     </div>
                     <div className="space-y-1">
                       {list.slice(0, 3).map((session) => (
@@ -397,20 +472,24 @@ export function AgendaBoard({
                           type="button"
                           onClick={() => setSelectedSessionId(session.id)}
                           className={cn(
-                            "w-full truncate rounded px-1.5 py-0.5 text-left text-[10px] font-medium cursor-pointer",
+                            "w-full truncate rounded-md px-1.5 py-0.5 text-left text-[10px] font-medium text-foreground cursor-pointer transition-colors",
                             STATUS_CARD_STYLES[session.status],
                           )}
                         >
-                          {session.startTime}{" "}
-                          {(session.patientSocialName || session.patientName).split(
-                            " ",
-                          )[0]}
+                          <span className="font-mono tabular-nums">
+                            {session.startTime}
+                          </span>{" "}
+                          {
+                            (
+                              session.patientSocialName || session.patientName
+                            ).split(" ")[0]
+                          }
                         </button>
                       ))}
                       {list.length > 3 ? (
                         <Link
                           href={`/agenda?view=day&date=${dateKey}`}
-                          className="block text-[10px] font-medium text-primary hover:underline px-1"
+                          className="block text-[10px] font-semibold text-primary hover:underline px-1"
                         >
                           +{list.length - 3} mais
                         </Link>
@@ -425,8 +504,8 @@ export function AgendaBoard({
       ) : null}
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-        <span className="font-medium text-foreground">Legenda:</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border/70 bg-surface/65 px-4 py-2.5 text-[11px] text-muted-foreground">
+        <span className="font-semibold text-foreground">Status:</span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
           Agendada
@@ -436,16 +515,16 @@ export function AgendaBoard({
           Confirmada
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+          <span className="h-2.5 w-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
           Realizada
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
+          <span className="h-2.5 w-2.5 rounded-full bg-terracotta" />
           Falta cobrada
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-stone-400" />
-          Falta não cobrada
+          Falta isenta
         </span>
       </div>
 

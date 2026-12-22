@@ -120,4 +120,26 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(painel).toContain("getEditorialGreeting");
     expect(painel).toContain("Atalhos do Consultório");
   });
+
+  it("delivers Etapa V4 dark-mode compatible AgendaBoard, NewSessionModal, and SessionDrawer", () => {
+    const board = readFileSync(
+      resolve(ROOT, "src/components/agenda/agenda-board.tsx"),
+      "utf-8",
+    );
+    const modal = readFileSync(
+      resolve(ROOT, "src/components/agenda/new-session-modal.tsx"),
+      "utf-8",
+    );
+    const drawer = readFileSync(
+      resolve(ROOT, "src/components/agenda/session-drawer.tsx"),
+      "utf-8",
+    );
+
+    expect(board).toContain("bg-editorial-atmosphere");
+    expect(board).toContain("dark:bg-emerald-950");
+    expect(board).toContain("border-l-terracotta");
+    expect(modal).toContain("bg-editorial-atmosphere");
+    expect(drawer).toContain("dark:bg-emerald-950");
+    expect(drawer).toContain("dark:bg-red-950");
+  });
 });

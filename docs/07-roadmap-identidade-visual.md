@@ -38,10 +38,10 @@ Direção criativa aprovada: **Editorial Sereno & Sofisticado** (papel *linen* q
 
 ---
 
-## Etapa V4 — Agenda Clínica (`/agenda`, `AgendaBoard`, `NewSessionModal`, `SessionDrawer`)
+## Etapa V4 — Agenda Clínica (`/agenda`, `AgendaBoard`, `NewSessionModal`, `SessionDrawer`) ✅
 **Escopo:** Fluidez e calma visual para o uso intenso entre uma sessão e outra.
-- [ ] Refinar grade semanal, calendário mensal e visão diária mobile com contraste perfeito no Modo Claro e no Modo Escuro *Floresta Profunda*.
-- [ ] Polir chips de status clínico (cores harmonizadas com a paleta eucalipto/terracota/âmbar), modal de nova sessão e o `SessionDrawer` lateral (blocos visuais claros para Teleconsulta, WhatsApp, Evolução e Financeiro/Declaração CFP).
+- [x] Refinar grade semanal, calendário mensal e visão diária mobile com cabeçalho editorial, números tabulares e contraste impecável no Modo Claro *Linen* e Modo Escuro *Floresta Profunda*.
+- [x] Polir chips e cartões de status clínico (paleta eucalipto/terracota/esmeralda com suporte completo a `dark:`), modal de nova sessão com seletor visual de modalidade e `SessionDrawer` lateral compatível com tema escuro.
 
 ---
 
