@@ -42,4 +42,31 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(PLAN_CATALOG.beta_free.name).toBe("Gratuito");
     expect(PLAN_CATALOG.solo_pro.name).toBe("Profissional");
   });
+
+  it("delivers Etapa V1 launch Landing Page and Legal pages with zero Beta copy and interactive ProductShowcase", () => {
+    const landing = readFileSync(resolve(ROOT, "src/app/page.tsx"), "utf-8");
+    const showcase = readFileSync(
+      resolve(ROOT, "src/components/landing/product-showcase.tsx"),
+      "utf-8",
+    );
+    const privacy = readFileSync(
+      resolve(ROOT, "src/app/(public)/privacidade/page.tsx"),
+      "utf-8",
+    );
+    const terms = readFileSync(
+      resolve(ROOT, "src/app/(public)/termos/page.tsx"),
+      "utf-8",
+    );
+
+    expect(landing).not.toMatch(/beta/i);
+    expect(privacy).not.toMatch(/beta/i);
+    expect(terms).not.toMatch(/beta/i);
+
+    expect(landing).toContain("ProductShowcase");
+    expect(showcase).toContain("Agenda Clínica");
+    expect(showcase).toContain("Prontuário CFP");
+    expect(showcase).toContain("Financeiro & Receita Saúde");
+    expect(privacy).toContain("ThemeToggle");
+    expect(terms).toContain("ThemeToggle");
+  });
 });

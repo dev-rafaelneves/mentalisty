@@ -14,12 +14,12 @@ Direção criativa aprovada: **Editorial Sereno & Sofisticado** (papel *linen* q
 
 ---
 
-## Etapa V1 — Landing Page de Lançamento (`/`) & Páginas Legais (`/privacidade`, `/termos`)
+## Etapa V1 — Landing Page de Lançamento (`/`) & Páginas Legais (`/privacidade`, `/termos`) ✅
 **Escopo:** Primeira impressão memorável para psicólogos conhecerem o Mentalisty v1.0.
-- [ ] Novo **Hero Editorial** com textura sutil de papel, tipografia Fraunces marcante, seletor de tema no header e CTAs de lançamento (zero texto de Beta).
-- [ ] **Showcase Interativo em Abas** na própria Landing mostrando prévias realistas do produto: **Agenda Clínica**, **Prontuário CFP (selo SHA-256 + Adendo + Anotações Privadas separadas)** e **Financeiro + Receita Saúde**.
-- [ ] Seção **"Do cadastro ao Receita Saúde em 3 passos"**, arquitetura de sigilo CFP/LGPD e CTA final + rodapé editorial.
-- [ ] Elevar tipografia, cabeçalho e leitura das páginas `/privacidade` e `/termos` (removendo texto de Beta nos Termos de Uso).
+- [x] Novo **Hero Editorial** com textura sutil de papel, tipografia Fraunces marcante, seletor de tema no header e CTAs de lançamento (zero texto de Beta).
+- [x] **Showcase Interativo em Abas** na própria Landing mostrando prévias realistas do produto: **Agenda Clínica**, **Prontuário CFP (selo SHA-256 + Adendo + Anotações Privadas separadas)** e **Financeiro + Receita Saúde**.
+- [x] Seção **"Do cadastro ao Receita Saúde em 3 passos"**, arquitetura de sigilo CFP/LGPD e CTA final + rodapé editorial.
+- [x] Elevar tipografia, cabeçalho e leitura das páginas `/privacidade` e `/termos` (removendo texto de Beta nos Termos de Uso).
 
 ---
 

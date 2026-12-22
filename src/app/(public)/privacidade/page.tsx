@@ -1,41 +1,68 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge, Card, CardBody } from "@/components/ui/primitives";
+
+const SECTIONS = [
+  { id: "papeis", label: "1. Controlador e Operador" },
+  { id: "dados", label: "2. Dados e Finalidades" },
+  { id: "cfp", label: "3. Separação CFP & 5 Anos" },
+  { id: "anamnese", label: "4. Link Público LGPD" },
+  { id: "seguranca", label: "5. Segurança & Auditoria" },
+  { id: "direitos", label: "6. Direitos & Portabilidade" },
+];
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-dvh flex flex-col bg-background">
-      <header className="border-b border-border/80 bg-surface/90 backdrop-blur-sm sticky top-0 z-20">
+    <div className="min-h-dvh flex flex-col bg-background text-foreground">
+      <header className="border-b border-border/80 bg-surface/90 backdrop-blur-md sticky top-0 z-20">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
           <BrandLogo href="/" />
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Voltar ao início
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle variant="icon" />
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Voltar ao início
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 space-y-6">
-        <div className="space-y-2">
+      <div className="border-b border-border/70 bg-editorial-atmosphere">
+        <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-3">
           <Badge tone="sage">
             <ShieldCheck className="h-3.5 w-3.5" />
             LGPD (Lei nº 13.709/2018) &amp; CFP Res. nº 01/2009
           </Badge>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-foreground">
+          <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
             Política de Privacidade
           </h1>
           <p className="text-sm text-muted-foreground">
-            Versão 1.0 · Última atualização: Dezembro de 2026
+            Mentalisty v1.0 · Última atualização: Dezembro de 2026
           </p>
-        </div>
 
+          <div className="pt-2 flex flex-wrap gap-1.5">
+            {SECTIONS.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                className="rounded-full border border-border bg-surface/80 px-3 py-1 text-xs font-medium text-muted-foreground hover:border-primary/40 hover:text-foreground transition-colors"
+              >
+                {s.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 space-y-6">
         <Card>
-          <CardBody className="pt-6 space-y-6 text-sm text-foreground/90 leading-relaxed">
-            <section className="space-y-2">
+          <CardBody className="pt-7 space-y-8 text-sm text-foreground/90 leading-relaxed">
+            <section id="papeis" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
                 1. Papéis no Tratamento de Dados (Controlador e Operador)
               </h2>
@@ -55,7 +82,7 @@ export default function PrivacyPolicyPage() {
               </p>
             </section>
 
-            <section className="space-y-2">
+            <section id="dados" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
                 2. Dados Coletados e Finalidades
               </h2>
@@ -83,7 +110,7 @@ export default function PrivacyPolicyPage() {
               </ul>
             </section>
 
-            <section className="space-y-2">
+            <section id="cfp" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
                 3. Separação CFP, Sigilo e Guarda Mínima de 5 Anos
               </h2>
@@ -94,9 +121,10 @@ export default function PrivacyPolicyPage() {
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
                   <strong>Prontuário Psicológico</strong> (
-                  <code>clinical_evolutions</code>) e{" "}
-                  <strong>Anotações Privadas</strong> (<code>private_notes</code>
-                  ) são armazenados em coleções fisicamente separadas. Anotações
+                  <code className="font-mono text-xs">clinical_evolutions</code>) e{" "}
+                  <strong>Anotações Privadas</strong> (
+                  <code className="font-mono text-xs">private_notes</code>) são
+                  armazenados em coleções fisicamente separadas. Anotações
                   Privadas são restritas ao identificador único (UID) do psicólogo
                   autor nas regras de segurança do banco e nunca entram na
                   exportação do prontuário.
@@ -114,7 +142,7 @@ export default function PrivacyPolicyPage() {
               </ul>
             </section>
 
-            <section className="space-y-2">
+            <section id="anamnese" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
                 4. Link Público de Anamnese (Sem Conta de Paciente)
               </h2>
@@ -122,13 +150,14 @@ export default function PrivacyPolicyPage() {
                 Quando o psicólogo gera um link público de pré-cadastro e
                 anamnese, o endereço utiliza um token aleatório de alta entropia
                 (32 bytes), uso único, validade de 7 dias e cabeçalho{" "}
-                <code>Cache-Control: no-store</code>. Após o envio com aceite
-                obrigatório do termo LGPD e importação na ficha privada do
-                consultório, o documento temporário é automaticamente removido.
+                <code className="font-mono text-xs">Cache-Control: no-store</code>.
+                Após o envio com aceite obrigatório do termo LGPD e importação
+                na ficha privada do consultório, o documento temporário é
+                automaticamente removido.
               </p>
             </section>
 
-            <section className="space-y-2">
+            <section id="seguranca" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
                 5. Infraestrutura, Segurança e Trilha de Auditoria
               </h2>
@@ -138,12 +167,13 @@ export default function PrivacyPolicyPage() {
                 criptografia em repouso gerenciada pelo Google Cloud e isolamento
                 multi-tenant imposto por <strong>Firestore Security Rules</strong>.
                 Ações sensíveis geram registros imutáveis em{" "}
-                <code>audit_logs</code>, sanitizados para jamais armazenar textos
-                clínicos, respostas de anamnese, senhas ou CPFs.
+                <code className="font-mono text-xs">audit_logs</code>,
+                sanitizados para jamais armazenar textos clínicos, respostas de
+                anamnese, senhas ou CPFs.
               </p>
             </section>
 
-            <section className="space-y-2">
+            <section id="direitos" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
                 6. Direitos do Titular e Portabilidade
               </h2>
@@ -161,7 +191,7 @@ export default function PrivacyPolicyPage() {
         </Card>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>Mentalisty · Conformidade LGPD &amp; CFP</span>
+          <span>Mentalisty v1.0 · Conformidade LGPD &amp; CFP</span>
           <Link href="/termos" className="font-medium text-primary hover:underline">
             Ler Termos de Uso →
           </Link>
