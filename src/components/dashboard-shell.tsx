@@ -11,7 +11,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { signOut as firebaseSignOut } from "firebase/auth";
+import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/brand-logo";
 import { Badge, Button } from "@/components/ui/primitives";
@@ -41,7 +42,12 @@ export function DashboardShell({
   const router = useRouter();
 
   async function handleSignOut() {
-    await authClient.signOut();
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    try {
+      await firebaseSignOut(getFirebaseClientAuth());
+    } catch {
+      // Ignore client sign-out error in offline local mode
+    }
     router.push("/entrar");
     router.refresh();
   }

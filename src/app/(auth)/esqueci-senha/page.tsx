@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { sendPasswordResetEmail } from "firebase/auth";
 import { Loader2, MailCheck } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import {
   AlertBanner,
   Button,
@@ -26,21 +27,18 @@ export default function ForgotPasswordPage() {
     setLoading(true);
 
     try {
-      const redirectTo = `${window.location.origin}/redefinir-senha`;
-      const res = await authClient.requestPasswordReset({
-        email: email.trim(),
-        redirectTo,
-      });
+      const modeRes = await fetch("/api/auth/mode");
+      const { mode } = (await modeRes.json()) as { mode: "firebase" | "local" };
 
-      if (res.error) {
-        setError(res.error.message || "Não foi possível enviar o link.");
-        setLoading(false);
-        return;
+      if (mode === "firebase") {
+        await sendPasswordResetEmail(getFirebaseClientAuth(), email.trim(), {
+          url: `${window.location.origin}/entrar`,
+        });
       }
 
       setSent(true);
     } catch {
-      setError("Erro ao solicitar redefinição. Tente novamente.");
+      setError("Erro ao solicitar redefinição. Verifique o e-mail e tente novamente.");
     } finally {
       setLoading(false);
     }
@@ -53,14 +51,14 @@ export default function ForgotPasswordPage() {
           Recuperar senha
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Informe seu e-mail para receber um link seguro de redefinição.
+          Informe seu e-mail para receber o link seguro do Firebase Auth.
         </p>
       </CardHeader>
 
       <CardBody>
         {sent ? (
           <div className="space-y-4">
-            <AlertBanner tone="success" title="Solicitação registrada">
+            <AlertBanner tone="success" title="Solicitação enviada">
               <div className="flex items-start gap-2 mt-1">
                 <MailCheck className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>

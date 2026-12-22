@@ -1,21 +1,20 @@
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
 import { auditLog } from "@/lib/audit";
 import { decryptString, encryptString } from "@/lib/crypto";
-import { getDb, type MentalistyDb } from "@/lib/db";
+import { seedPlans } from "@/lib/firebase/seed";
+import { getStore, type MentalistyStore } from "@/lib/firebase/store";
 import {
   DEFAULT_ANAMNESIS_SCHEMA,
   DEFAULT_BILLING_TEMPLATE,
   DEFAULT_REMINDER_TEMPLATE,
-  member,
-  organization,
-  organizationSettings,
-  organizationSubscriptions,
-  plans,
-  psychologistProfiles,
-  user,
-} from "@/lib/db/schema";
-import { seedPlans } from "@/lib/db/seed";
+  type OrganizationDoc,
+  type OrganizationMemberDoc,
+  type OrganizationSettingsDoc,
+  type OrganizationSubscriptionDoc,
+  type PlanDoc,
+  type PsychologistProfileDoc,
+  type UserDoc,
+} from "@/lib/firebase/types";
 import {
   formatCpf,
   normalizeDigits,
@@ -36,27 +35,26 @@ function slugifyWorkspace(name: string): string {
   return `${base || "consultorio"}-${suffix}`;
 }
 
-/**
- * Ensures every newly registered psychologist automatically receives an isolated
- * personal organization (consultório individual), default settings, and beta_free plan.
- * Idempotent: safe to call multiple times.
- */
 export async function ensurePersonalOrganizationForUser(
-  params: { userId: string; userName: string; userEmail?: string },
-  db: MentalistyDb = getDb(),
+  params: {
+    userId: string;
+    userName: string;
+    userEmail?: string;
+    emailVerified?: boolean;
+  },
+  store: MentalistyStore = getStore(),
 ): Promise<{ organizationId: string; created: boolean }> {
-  const existingMembership = await db
-    .select({
-      organizationId: member.organizationId,
-    })
-    .from(member)
-    .where(eq(member.userId, params.userId))
-    .limit(1);
+  const now = new Date().toISOString();
+  const existingUser = await store.getDoc<UserDoc>(`users/${params.userId}`);
 
-  if (existingMembership.length > 0) {
-    const orgId = existingMembership[0].organizationId;
-    await ensureOrganizationDefaults(orgId, db);
-    return { organizationId: orgId, created: false };
+  if (existingUser?.activeOrganizationId) {
+    const existingOrg = await store.getDoc<OrganizationDoc>(
+      `organizations/${existingUser.activeOrganizationId}`,
+    );
+    if (existingOrg) {
+      await ensureOrganizationDefaults(existingOrg.id, store);
+      return { organizationId: existingOrg.id, created: false };
+    }
   }
 
   const orgId = crypto.randomUUID();
@@ -64,22 +62,38 @@ export async function ensurePersonalOrganizationForUser(
     ? `Consultório ${params.userName.trim()}`
     : "Meu Consultório";
 
-  await db.insert(organization).values({
+  await store.setDoc<OrganizationDoc>(`organizations/${orgId}`, {
     id: orgId,
     name: workspaceName,
     slug: slugifyWorkspace(params.userName || "consultorio"),
-    createdAt: new Date(),
+    createdAt: now,
+    updatedAt: now,
   });
 
-  await db.insert(member).values({
-    id: crypto.randomUUID(),
-    organizationId: orgId,
-    userId: params.userId,
-    role: "owner",
-    createdAt: new Date(),
+  await store.setDoc<OrganizationMemberDoc>(
+    `organizations/${orgId}/members/${params.userId}`,
+    {
+      userId: params.userId,
+      organizationId: orgId,
+      role: "owner",
+      createdAt: now,
+    },
+  );
+
+  await store.setDoc<UserDoc>(`users/${params.userId}`, {
+    id: params.userId,
+    name: params.userName || existingUser?.name || "Psicólogo(a)",
+    email: params.userEmail || existingUser?.email || "",
+    emailVerified:
+      params.emailVerified ?? existingUser?.emailVerified ?? false,
+    twoFactorEnabled: existingUser?.twoFactorEnabled ?? false,
+    activeOrganizationId: orgId,
+    localPasswordHash: existingUser?.localPasswordHash ?? null,
+    createdAt: existingUser?.createdAt ?? now,
+    updatedAt: now,
   });
 
-  await ensureOrganizationDefaults(orgId, db);
+  await ensureOrganizationDefaults(orgId, store);
 
   await auditLog(
     {
@@ -90,7 +104,7 @@ export async function ensurePersonalOrganizationForUser(
       resourceId: orgId,
       metadata: { planSlug: "beta_free", initialMode: "solo" },
     },
-    db,
+    store,
   );
 
   return { organizationId: orgId, created: true };
@@ -98,38 +112,55 @@ export async function ensurePersonalOrganizationForUser(
 
 async function ensureOrganizationDefaults(
   organizationId: string,
-  db: MentalistyDb,
+  store: MentalistyStore,
 ): Promise<void> {
-  await db
-    .insert(organizationSettings)
-    .values({
-      organizationId,
-      timezone: "America/Sao_Paulo",
-      defaultSessionDurationMin: 50,
-      defaultSessionPriceCents: 15000,
-      whatsappReminderTemplate: DEFAULT_REMINDER_TEMPLATE,
-      whatsappBillingTemplate: DEFAULT_BILLING_TEMPLATE,
-      defaultAnamnesisSchema: DEFAULT_ANAMNESIS_SCHEMA,
-    })
-    .onConflictDoNothing({ target: organizationSettings.organizationId });
+  const now = new Date().toISOString();
 
-  await seedPlans(db);
-
-  const [betaPlan] = await db
-    .select({ id: plans.id })
-    .from(plans)
-    .where(eq(plans.slug, "beta_free"))
-    .limit(1);
-
-  if (betaPlan) {
-    await db
-      .insert(organizationSubscriptions)
-      .values({
+  const existingSettings = await store.getDoc<OrganizationSettingsDoc>(
+    `organizations/${organizationId}/settings/default`,
+  );
+  if (!existingSettings) {
+    await store.setDoc<OrganizationSettingsDoc>(
+      `organizations/${organizationId}/settings/default`,
+      {
         organizationId,
-        planId: betaPlan.id,
+        timezone: "America/Sao_Paulo",
+        defaultSessionDurationMin: 50,
+        defaultSessionPriceCents: 15000,
+        defaultTelehealthUrl: null,
+        cancellationPolicyNote: null,
+        pixKey: null,
+        pixRecipientName: null,
+        whatsappReminderTemplate: DEFAULT_REMINDER_TEMPLATE,
+        whatsappBillingTemplate: DEFAULT_BILLING_TEMPLATE,
+        defaultAnamnesisSchema: DEFAULT_ANAMNESIS_SCHEMA,
+        onboardingCompletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+    );
+  }
+
+  await seedPlans(store);
+
+  const existingSub = await store.getDoc<OrganizationSubscriptionDoc>(
+    `organizations/${organizationId}/subscription/current`,
+  );
+  if (!existingSub) {
+    await store.setDoc<OrganizationSubscriptionDoc>(
+      `organizations/${organizationId}/subscription/current`,
+      {
+        organizationId,
+        planSlug: "beta_free",
         status: "BETA_FREE",
-      })
-      .onConflictDoNothing({ target: organizationSubscriptions.organizationId });
+        trialEndsAt: null,
+        currentPeriodEnd: null,
+        externalCustomerId: null,
+        externalSubscriptionId: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+    );
   }
 }
 
@@ -175,106 +206,83 @@ export interface WorkspaceProfileData {
 
 export async function getWorkspaceProfileData(
   params: { userId: string; organizationId: string },
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<WorkspaceProfileData> {
-  await ensureOrganizationDefaults(params.organizationId, db);
+  await ensureOrganizationDefaults(params.organizationId, store);
 
-  const [orgRow] = await db
-    .select({
-      id: organization.id,
-      name: organization.name,
-      slug: organization.slug,
-    })
-    .from(organization)
-    .where(eq(organization.id, params.organizationId))
-    .limit(1);
+  const [orgDoc, userDoc, profileDoc, settingsDoc, subDoc] = await Promise.all([
+    store.getDoc<OrganizationDoc>(`organizations/${params.organizationId}`),
+    store.getDoc<UserDoc>(`users/${params.userId}`),
+    store.getDoc<PsychologistProfileDoc>(
+      `psychologist_profiles/${params.userId}`,
+    ),
+    store.getDoc<OrganizationSettingsDoc>(
+      `organizations/${params.organizationId}/settings/default`,
+    ),
+    store.getDoc<OrganizationSubscriptionDoc>(
+      `organizations/${params.organizationId}/subscription/current`,
+    ),
+  ]);
 
-  if (!orgRow) {
-    throw new Error("Organização não encontrada.");
-  }
+  if (!orgDoc) throw new Error("Organização não encontrada.");
+  if (!userDoc) throw new Error("Usuário não encontrado.");
+  if (!settingsDoc) throw new Error("Configurações do consultório não encontradas.");
 
-  const [userRow] = await db
-    .select({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      emailVerified: user.emailVerified,
-      twoFactorEnabled: user.twoFactorEnabled,
-    })
-    .from(user)
-    .where(eq(user.id, params.userId))
-    .limit(1);
-
-  if (!userRow) {
-    throw new Error("Usuário não encontrado.");
-  }
-
-  const [profileRow] = await db
-    .select()
-    .from(psychologistProfiles)
-    .where(eq(psychologistProfiles.userId, params.userId))
-    .limit(1);
-
-  const [settingsRow] = await db
-    .select()
-    .from(organizationSettings)
-    .where(eq(organizationSettings.organizationId, params.organizationId))
-    .limit(1);
-
-  const [subRow] = await db
-    .select({
-      status: organizationSubscriptions.status,
-      planName: plans.name,
-      planSlug: plans.slug,
-    })
-    .from(organizationSubscriptions)
-    .innerJoin(plans, eq(organizationSubscriptions.planId, plans.id))
-    .where(eq(organizationSubscriptions.organizationId, params.organizationId))
-    .limit(1);
+  const planSlug = subDoc?.planSlug ?? "beta_free";
+  const planDoc = await store.getDoc<PlanDoc>(`plans/${planSlug}`);
 
   let cpfMasked: string | null = null;
-  if (profileRow?.cpfEnc) {
-    const plainCpf = decryptString(profileRow.cpfEnc, {
+  if (profileDoc?.cpfEnc) {
+    const plainCpf = decryptString(profileDoc.cpfEnc, {
       organizationId: params.organizationId,
       entityType: "psychologist_profile_cpf",
-      entityId: profileRow.id,
+      entityId: profileDoc.id,
     });
     const formatted = formatCpf(plainCpf);
     cpfMasked = `${formatted.slice(0, 3)}.***.***-${formatted.slice(-2)}`;
   }
 
   return {
-    organization: orgRow,
-    user: {
-      ...userRow,
-      twoFactorEnabled: Boolean(userRow.twoFactorEnabled),
+    organization: {
+      id: orgDoc.id,
+      name: orgDoc.name,
+      slug: orgDoc.slug ?? null,
     },
-    profile: profileRow
+    user: {
+      id: userDoc.id,
+      name: userDoc.name,
+      email: userDoc.email,
+      emailVerified: Boolean(userDoc.emailVerified),
+      twoFactorEnabled: Boolean(userDoc.twoFactorEnabled),
+    },
+    profile: profileDoc
       ? {
-          crpNumber: profileRow.crpNumber,
+          crpNumber: profileDoc.crpNumber,
           cpfMasked,
-          hasCpf: Boolean(profileRow.cpfEnc),
-          cnpj: profileRow.cnpj,
-          phoneWhatsapp: profileRow.phoneWhatsapp,
-          specialtyApproach: profileRow.specialtyApproach,
+          hasCpf: Boolean(profileDoc.cpfEnc),
+          cnpj: profileDoc.cnpj,
+          phoneWhatsapp: profileDoc.phoneWhatsapp,
+          specialtyApproach: profileDoc.specialtyApproach,
         }
       : null,
     settings: {
-      timezone: settingsRow.timezone,
-      defaultSessionDurationMin: settingsRow.defaultSessionDurationMin,
-      defaultSessionPriceCents: settingsRow.defaultSessionPriceCents,
-      defaultTelehealthUrl: settingsRow.defaultTelehealthUrl,
-      cancellationPolicyNote: settingsRow.cancellationPolicyNote,
-      pixKey: settingsRow.pixKey,
-      pixRecipientName: settingsRow.pixRecipientName,
-      whatsappReminderTemplate: settingsRow.whatsappReminderTemplate,
-      whatsappBillingTemplate: settingsRow.whatsappBillingTemplate,
-      onboardingCompletedAt: settingsRow.onboardingCompletedAt,
+      timezone: settingsDoc.timezone,
+      defaultSessionDurationMin: settingsDoc.defaultSessionDurationMin,
+      defaultSessionPriceCents: settingsDoc.defaultSessionPriceCents,
+      defaultTelehealthUrl: settingsDoc.defaultTelehealthUrl,
+      cancellationPolicyNote: settingsDoc.cancellationPolicyNote,
+      pixKey: settingsDoc.pixKey,
+      pixRecipientName: settingsDoc.pixRecipientName,
+      whatsappReminderTemplate: settingsDoc.whatsappReminderTemplate,
+      whatsappBillingTemplate: settingsDoc.whatsappBillingTemplate,
+      onboardingCompletedAt: settingsDoc.onboardingCompletedAt
+        ? new Date(settingsDoc.onboardingCompletedAt)
+        : null,
     },
-    subscription: subRow ?? {
-      planName: "Beta Fechado",
-      planSlug: "beta_free",
-      status: "BETA_FREE",
+    subscription: {
+      planName: planDoc?.name ?? "Beta Fechado",
+      planSlug,
+      status: subDoc?.status ?? "BETA_FREE",
     },
   };
 }
@@ -288,40 +296,26 @@ export async function saveOnboardingAndSettings(
   },
   input: OnboardingInput,
   options?: { markOnboardingCompleted?: boolean },
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<void> {
-  // Verify membership strictly scoped to ctx.organizationId
-  const [membership] = await db
-    .select({ id: member.id })
-    .from(member)
-    .where(
-      and(
-        eq(member.organizationId, ctx.organizationId),
-        eq(member.userId, ctx.userId),
-      ),
-    )
-    .limit(1);
-
+  const membership = await store.getDoc<OrganizationMemberDoc>(
+    `organizations/${ctx.organizationId}/members/${ctx.userId}`,
+  );
   if (!membership) {
     throw new Error("Acesso negado à organização solicitada.");
   }
 
-  const now = new Date();
+  const now = new Date().toISOString();
   const priceCents = parseBrlToCents(input.defaultSessionPriceBrl);
 
-  // Update organization name
-  await db
-    .update(organization)
-    .set({ name: input.organizationName })
-    .where(eq(organization.id, ctx.organizationId));
+  await store.updateDoc<OrganizationDoc>(`organizations/${ctx.organizationId}`, {
+    name: input.organizationName,
+    updatedAt: now,
+  });
 
-  // Upsert psychologist profile with AES-256-GCM encrypted CPF
-  const [existingProfile] = await db
-    .select()
-    .from(psychologistProfiles)
-    .where(eq(psychologistProfiles.userId, ctx.userId))
-    .limit(1);
-
+  const existingProfile = await store.getDoc<PsychologistProfileDoc>(
+    `psychologist_profiles/${ctx.userId}`,
+  );
   const profileId = existingProfile?.id ?? crypto.randomUUID();
   const cpfDigits = input.cpf ? normalizeDigits(input.cpf) : "";
 
@@ -338,49 +332,36 @@ export async function saveOnboardingAndSettings(
     cpfKeyVersion = encrypted.keyVersion;
   }
 
-  if (existingProfile) {
-    await db
-      .update(psychologistProfiles)
-      .set({
-        crpNumber: input.crpNumber,
-        cpfEnc,
-        cpfKeyVersion,
-        cnpj: input.cnpj || null,
-        phoneWhatsapp: input.phoneWhatsapp,
-        specialtyApproach: input.specialtyApproach || null,
-        updatedAt: now,
-      })
-      .where(eq(psychologistProfiles.id, existingProfile.id));
-  } else {
-    await db.insert(psychologistProfiles).values({
+  await store.setDoc<PsychologistProfileDoc>(
+    `psychologist_profiles/${ctx.userId}`,
+    {
       id: profileId,
       userId: ctx.userId,
+      organizationId: ctx.organizationId,
       crpNumber: input.crpNumber,
       cpfEnc,
       cpfKeyVersion,
       cnpj: input.cnpj || null,
       phoneWhatsapp: input.phoneWhatsapp,
       specialtyApproach: input.specialtyApproach || null,
-      createdAt: now,
+      createdAt: existingProfile?.createdAt ?? now,
       updatedAt: now,
-    });
-  }
+    },
+  );
 
-  // Upsert organization settings
-  const [existingSettings] = await db
-    .select({ onboardingCompletedAt: organizationSettings.onboardingCompletedAt })
-    .from(organizationSettings)
-    .where(eq(organizationSettings.organizationId, ctx.organizationId))
-    .limit(1);
+  const existingSettings = await store.getDoc<OrganizationSettingsDoc>(
+    `organizations/${ctx.organizationId}/settings/default`,
+  );
 
   const completedAt =
     existingSettings?.onboardingCompletedAt ??
     (options?.markOnboardingCompleted ? now : null);
 
-  await db
-    .insert(organizationSettings)
-    .values({
+  await store.setDoc<OrganizationSettingsDoc>(
+    `organizations/${ctx.organizationId}/settings/default`,
+    {
       organizationId: ctx.organizationId,
+      timezone: existingSettings?.timezone ?? "America/Sao_Paulo",
       defaultSessionDurationMin: input.defaultSessionDurationMin,
       defaultSessionPriceCents: priceCents,
       defaultTelehealthUrl: input.defaultTelehealthUrl || null,
@@ -389,31 +370,21 @@ export async function saveOnboardingAndSettings(
       pixRecipientName: input.pixRecipientName || null,
       whatsappReminderTemplate: input.whatsappReminderTemplate,
       whatsappBillingTemplate: input.whatsappBillingTemplate,
+      defaultAnamnesisSchema:
+        existingSettings?.defaultAnamnesisSchema ?? DEFAULT_ANAMNESIS_SCHEMA,
       onboardingCompletedAt: completedAt,
+      createdAt: existingSettings?.createdAt ?? now,
       updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: organizationSettings.organizationId,
-      set: {
-        defaultSessionDurationMin: input.defaultSessionDurationMin,
-        defaultSessionPriceCents: priceCents,
-        defaultTelehealthUrl: input.defaultTelehealthUrl || null,
-        cancellationPolicyNote: input.cancellationPolicyNote || null,
-        pixKey: input.pixKey || null,
-        pixRecipientName: input.pixRecipientName || null,
-        whatsappReminderTemplate: input.whatsappReminderTemplate,
-        whatsappBillingTemplate: input.whatsappBillingTemplate,
-        onboardingCompletedAt: completedAt,
-        updatedAt: now,
-      },
-    });
+    },
+  );
 
   await auditLog(
     {
       organizationId: ctx.organizationId,
       actorUserId: ctx.userId,
       action:
-        options?.markOnboardingCompleted && !existingSettings?.onboardingCompletedAt
+        options?.markOnboardingCompleted &&
+        !existingSettings?.onboardingCompletedAt
           ? "ONBOARDING_COMPLETED"
           : "SETTINGS_UPDATED",
       resourceType: "organization_settings",
@@ -427,6 +398,6 @@ export async function saveOnboardingAndSettings(
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 }

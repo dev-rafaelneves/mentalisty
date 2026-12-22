@@ -12,7 +12,7 @@ import {
   Input,
   Textarea,
 } from "@/components/ui/primitives";
-import type { AnamnesisQuestionItem } from "@/lib/db/schema";
+import type { AnamnesisQuestionItem } from "@/lib/firebase/types";
 
 interface PublicIntakePrefill {
   fullName: string;

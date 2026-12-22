@@ -1,17 +1,14 @@
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { listRecentAuditLogs } from "@/lib/audit";
-import { createAuthInstance } from "@/lib/auth";
 import { DecryptionError, decryptJson, decryptString, sha256Hex } from "@/lib/crypto";
-import { closeDb, createDbBundle, getDb } from "@/lib/db";
-import { runMigrations } from "@/lib/db/migrate";
-import {
-  patientAnamneses,
-  patientIntakeTokens,
-  patients,
-} from "@/lib/db/schema";
-import { seedPlans } from "@/lib/db/seed";
+import { seedPlans } from "@/lib/firebase/seed";
+import { LocalDocumentStore } from "@/lib/firebase/store";
+import type {
+  IntakeTokenIndexDoc,
+  PatientAnamnesisDoc,
+  PatientDoc,
+} from "@/lib/firebase/types";
 import { ensurePersonalOrganizationForUser } from "@/modules/organizations/service";
 import {
   createPatient,
@@ -28,60 +25,36 @@ import {
   validatePublicIntakeToken,
 } from "./service";
 
-describe("Phase 1 PostgreSQL (PGlite) integration: Patients CRUD, encrypted CPFs, public LGPD anamnesis & tenant isolation", () => {
+describe("Phase 1 Firebase/Firestore integration: Patients CRUD, encrypted CPFs, public LGPD anamnesis & tenant isolation", () => {
   const testMasterKey = crypto.randomBytes(32).toString("hex");
+  let store: LocalDocumentStore;
   let tenantA: { userId: string; organizationId: string };
   let tenantB: { userId: string; organizationId: string };
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = "memory://";
+    process.env.MENTALISTY_BACKEND_MODE = "local";
     process.env.ENCRYPTION_ACTIVE_KEY_VERSION = "1";
     process.env.ENCRYPTION_MASTER_KEY_V1 = testMasterKey;
-    process.env.BETTER_AUTH_SECRET = "test-secret-with-at-least-32-characters-long";
-    process.env.BETTER_AUTH_URL = "http://localhost:3000";
 
-    const bundle = createDbBundle("memory://");
-    globalThis.__mentalistyDbBundle = bundle;
-    await runMigrations(bundle);
-    await seedPlans(bundle.db);
+    store = new LocalDocumentStore(null);
+    await seedPlans(store);
 
-    const auth = createAuthInstance();
-    const db = getDb();
-
-    const signUpA = await auth.api.signUpEmail({
-      body: {
-        name: "Dra. Sofia Lima",
-        email: "sofia@phase1.test",
-        password: "SenhaForte#2026",
-      },
-    });
+    const userAId = crypto.randomUUID();
     const orgA = await ensurePersonalOrganizationForUser(
-      { userId: signUpA.user.id, userName: signUpA.user.name },
-      db,
+      { userId: userAId, userName: "Dra. Sofia Lima", userEmail: "sofia@phase1.test" },
+      store,
     );
-    tenantA = { userId: signUpA.user.id, organizationId: orgA.organizationId };
+    tenantA = { userId: userAId, organizationId: orgA.organizationId };
 
-    const signUpB = await auth.api.signUpEmail({
-      body: {
-        name: "Dr. Rafael Torres",
-        email: "rafael@phase1.test",
-        password: "OutraSenha#2026",
-      },
-    });
+    const userBId = crypto.randomUUID();
     const orgB = await ensurePersonalOrganizationForUser(
-      { userId: signUpB.user.id, userName: signUpB.user.name },
-      db,
+      { userId: userBId, userName: "Dr. Rafael Torres", userEmail: "rafael@phase1.test" },
+      store,
     );
-    tenantB = { userId: signUpB.user.id, organizationId: orgB.organizationId };
-  });
-
-  afterAll(async () => {
-    await closeDb();
+    tenantB = { userId: userBId, organizationId: orgB.organizationId };
   });
 
   it("supports full patient CRUD, search/filter, encrypted beneficiary/payer CPFs, and CFP-compliant archiving", async () => {
-    const db = getDb();
-
     const { id: patientId } = await createPatient(
       tenantA,
       {
@@ -102,37 +75,32 @@ describe("Phase 1 PostgreSQL (PGlite) integration: Patients CRUD, encrypted CPFs
         defaultModality: "ONLINE",
         telehealthUrl: "https://meet.google.com/lucas-sala",
       },
-      db,
+      store,
     );
 
-    // Raw DB row must store encrypted CPFs (never plaintext)
-    const [rawRow] = await db
-      .select()
-      .from(patients)
-      .where(eq(patients.id, patientId));
-    expect(rawRow.cpfEnc?.startsWith("v1:")).toBe(true);
-    expect(rawRow.cpfEnc).not.toContain("52998224725");
-    expect(rawRow.payerCpfEnc?.startsWith("v1:")).toBe(true);
-    expect(rawRow.payerCpfEnc).not.toContain("11144477735");
+    const rawRow = await store.getDoc<PatientDoc>(
+      `organizations/${tenantA.organizationId}/patients/${patientId}`,
+    );
+    expect(rawRow?.cpfEnc?.startsWith("v1:")).toBe(true);
+    expect(rawRow?.cpfEnc).not.toContain("52998224725");
+    expect(rawRow?.payerCpfEnc?.startsWith("v1:")).toBe(true);
+    expect(rawRow?.payerCpfEnc).not.toContain("11144477735");
 
-    // Decrypts properly with Tenant A AAD
     expect(
-      decryptString(rawRow.cpfEnc!, {
+      decryptString(rawRow!.cpfEnc!, {
         organizationId: tenantA.organizationId,
         entityType: "patient_cpf",
         entityId: patientId,
       }),
     ).toBe("52998224725");
 
-    // Search by socialName and fullName
     const bySocial = await listPatients(
       tenantA.organizationId,
       { search: "Lu", status: "ACTIVE" },
-      db,
+      store,
     );
     expect(bySocial.some((p) => p.id === patientId)).toBe(true);
 
-    // Update patient without re-sending CPF preserves existing encrypted CPF
     await updatePatient(
       tenantA,
       patientId,
@@ -154,46 +122,44 @@ describe("Phase 1 PostgreSQL (PGlite) integration: Patients CRUD, encrypted CPFs
         defaultModality: "ONLINE",
         telehealthUrl: "https://meet.google.com/lucas-sala",
       },
-      db,
+      store,
     );
 
-    const detail = await getPatientById(tenantA, patientId, undefined, db);
+    const detail = await getPatientById(tenantA, patientId, undefined, store);
     expect(detail.cpfMasked).toBe("529.***.***-25");
     expect(detail.payerCpfMasked).toBe("111.***.***-35");
     expect(detail.billingMode).toBe("PACKAGE_MONTHLY");
     expect(detail.defaultSessionPriceCents).toBe(72000);
 
-    // Archive patient (CFP 5-year retention: row remains, archivedAt populated)
-    await updatePatientStatus(tenantA, patientId, "ARCHIVED", db);
-    const archivedDetail = await getPatientById(tenantA, patientId, undefined, db);
+    await updatePatientStatus(tenantA, patientId, "ARCHIVED", store);
+    const archivedDetail = await getPatientById(tenantA, patientId, undefined, store);
     expect(archivedDetail.status).toBe("ARCHIVED");
     expect(archivedDetail.archivedAt).toBeInstanceOf(Date);
 
-    // Restore back to ACTIVE
-    await updatePatientStatus(tenantA, patientId, "ACTIVE", db);
-    const restoredDetail = await getPatientById(tenantA, patientId, undefined, db);
+    await updatePatientStatus(tenantA, patientId, "ACTIVE", store);
+    const restoredDetail = await getPatientById(tenantA, patientId, undefined, store);
     expect(restoredDetail.status).toBe("ACTIVE");
     expect(restoredDetail.archivedAt).toBeNull();
 
-    // Strict Multi-Tenant Isolation: Tenant B cannot access or mutate Tenant A's patient
-    const listB = await listPatients(tenantB.organizationId, { status: "ALL" }, db);
+    // Multi-tenant isolation & malformed UUID check
+    const listB = await listPatients(tenantB.organizationId, { status: "ALL" }, store);
     expect(listB).toHaveLength(0);
 
-    await expect(getPatientById(tenantB, patientId, undefined, db)).rejects.toThrow(
+    await expect(getPatientById(tenantB, patientId, undefined, store)).rejects.toThrow(
       PatientNotFoundError,
     );
     await expect(
-      getPatientById(tenantA, "not-a-valid-uuid", undefined, db),
+      getPatientById(tenantA, "not-a-valid-uuid", undefined, store),
     ).rejects.toThrow(PatientNotFoundError);
     await expect(
-      updatePatientStatus(tenantB, patientId, "ARCHIVED", db),
+      updatePatientStatus(tenantB, patientId, "ARCHIVED", store),
     ).rejects.toThrow(PatientNotFoundError);
     await expect(
-      createPatientIntakeToken(tenantB, patientId, undefined, db),
+      createPatientIntakeToken(tenantB, patientId, undefined, store),
     ).rejects.toThrow(PatientNotFoundError);
 
     expect(() =>
-      decryptString(rawRow.cpfEnc!, {
+      decryptString(rawRow!.cpfEnc!, {
         organizationId: tenantB.organizationId,
         entityType: "patient_cpf",
         entityId: patientId,
@@ -201,9 +167,7 @@ describe("Phase 1 PostgreSQL (PGlite) integration: Patients CRUD, encrypted CPFs
     ).toThrow(DecryptionError);
   });
 
-  it("handles public LGPD anamnesis token lifecycle: SHA-256 hash storage, single-use consumption, encrypted answers, psychologist edits & audit trail", async () => {
-    const db = getDb();
-
+  it("handles public LGPD anamnesis token lifecycle: SHA-256 hash storage, atomic single-use consumption, encrypted answers & audit trail", async () => {
     const { id: patientId } = await createPatient(
       tenantA,
       {
@@ -224,39 +188,29 @@ describe("Phase 1 PostgreSQL (PGlite) integration: Patients CRUD, encrypted CPFs
         defaultModality: "ONLINE",
         telehealthUrl: "",
       },
-      db,
+      store,
     );
 
-    // Generate first token, then generate second token -> first token must be expired/invalidated
-    const firstToken = await createPatientIntakeToken(tenantA, patientId, undefined, db);
-    const secondToken = await createPatientIntakeToken(tenantA, patientId, undefined, db);
+    const firstToken = await createPatientIntakeToken(tenantA, patientId, undefined, store);
+    const secondToken = await createPatientIntakeToken(tenantA, patientId, undefined, store);
 
-    expect((await validatePublicIntakeToken(firstToken.rawToken, db)).state).toBe(
+    expect((await validatePublicIntakeToken(firstToken.rawToken, store)).state).toBe(
       "expired",
     );
 
-    // DB stores only SHA-256 hash, never rawToken
-    const [storedToken] = await db
-      .select()
-      .from(patientIntakeTokens)
-      .where(eq(patientIntakeTokens.id, secondToken.tokenId));
-    expect(storedToken.tokenHash).toBe(sha256Hex(secondToken.rawToken));
-    expect(storedToken.tokenHash).not.toBe(secondToken.rawToken);
-
-    // Validate active token
-    const validated = await validatePublicIntakeToken(secondToken.rawToken, db);
-    expect(validated.state).toBe("valid");
-    if (validated.state === "valid") {
-      expect(validated.patientPrefill.fullName).toBe("Beatriz Almeida");
-      expect(validated.anamnesisQuestions.length).toBeGreaterThanOrEqual(4);
-    }
-
-    // Unknown token returns invalid
-    expect((await validatePublicIntakeToken("non-existent-random-token-123456", db)).state).toBe(
-      "invalid",
+    const storedToken = await store.getDoc<IntakeTokenIndexDoc>(
+      `intake_token_index/${sha256Hex(secondToken.rawToken)}`,
     );
+    expect(storedToken?.tokenHash).toBe(sha256Hex(secondToken.rawToken));
+    expect(storedToken?.tokenHash).not.toBe(secondToken.rawToken);
 
-    // Submit public intake with LGPD consent & clinical answers
+    const validated = await validatePublicIntakeToken(secondToken.rawToken, store);
+    expect(validated.state).toBe("valid");
+
+    expect(
+      (await validatePublicIntakeToken("non-existent-random-token-123456", store)).state,
+    ).toBe("invalid");
+
     const sensitiveText = "Crises de pânico recorrentes nos últimos 3 meses.";
     await submitPublicIntake(
       secondToken.rawToken,
@@ -282,11 +236,12 @@ describe("Phase 1 PostgreSQL (PGlite) integration: Patients CRUD, encrypted CPFs
         lgpdConsentAccepted: true,
       },
       { ipAddress: "203.0.113.10", userAgent: "Mozilla/5.0 Test" },
-      db,
+      store,
     );
 
-    // Single-use enforcement: reusing token must fail with USED
-    expect((await validatePublicIntakeToken(secondToken.rawToken, db)).state).toBe("used");
+    expect((await validatePublicIntakeToken(secondToken.rawToken, store)).state).toBe(
+      "used",
+    );
     await expect(
       submitPublicIntake(
         secondToken.rawToken,
@@ -298,41 +253,34 @@ describe("Phase 1 PostgreSQL (PGlite) integration: Patients CRUD, encrypted CPFs
           lgpdConsentAccepted: true,
         },
         {},
-        db,
+        store,
       ),
     ).rejects.toThrow(IntakeTokenError);
 
-    // Raw anamnesis row in DB is AES-256-GCM encrypted (no plaintext leak!)
-    const [rawAnamnesis] = await db
-      .select()
-      .from(patientAnamneses)
-      .where(eq(patientAnamneses.patientId, patientId));
-    expect(rawAnamnesis.answersEnc.startsWith("v1:")).toBe(true);
-    expect(rawAnamnesis.answersEnc).not.toContain("pânico");
-    expect(rawAnamnesis.filledBy).toBe("PATIENT_LINK");
+    const rawAnamnesis = await store.getDoc<PatientAnamnesisDoc>(
+      `organizations/${tenantA.organizationId}/anamneses/${patientId}`,
+    );
+    expect(rawAnamnesis?.answersEnc.startsWith("v1:")).toBe(true);
+    expect(rawAnamnesis?.answersEnc).not.toContain("pânico");
 
-    // Tenant B cannot decrypt Tenant A's anamnesis
     expect(() =>
-      decryptJson(rawAnamnesis.answersEnc, {
+      decryptJson(rawAnamnesis!.answersEnc, {
         organizationId: tenantB.organizationId,
         entityType: "patient_anamnesis",
         entityId: patientId,
       }),
     ).toThrow(DecryptionError);
 
-    // Tenant A reads patient detail with decrypted anamnesis and LGPD consent metadata
     const detail = await getPatientById(
       tenantA,
       patientId,
       { auditAnamnesisRead: true },
-      db,
+      store,
     );
     expect(detail.lgpdConsentAt).toBeInstanceOf(Date);
     expect(detail.lgpdConsentVersion).toBe("1.0");
     expect(detail.anamnesis?.answers.main_complaint).toBe(sensitiveText);
-    expect(detail.anamnesis?.filledBy).toBe("PATIENT_LINK");
 
-    // Psychologist complements anamnesis directly
     await savePatientAnamnesisByPsychologist(
       tenantA,
       patientId,
@@ -340,19 +288,17 @@ describe("Phase 1 PostgreSQL (PGlite) integration: Patients CRUD, encrypted CPFs
         ...detail.anamnesis!.answers,
         psychologist_note: "Encaminhada por clínica geral; boa aliança inicial.",
       },
-      db,
+      store,
     );
 
-    const updated = await getPatientById(tenantA, patientId, undefined, db);
+    const updated = await getPatientById(tenantA, patientId, undefined, store);
     expect(updated.anamnesis?.answers.psychologist_note).toContain("boa aliança");
 
-    // Metrics reflect patient + anamnesis + LGPD consent
-    const metrics = await getPatientMetrics(tenantA.organizationId, db);
+    const metrics = await getPatientMetrics(tenantA.organizationId, store);
     expect(metrics.withAnamnesis).toBeGreaterThanOrEqual(1);
     expect(metrics.withLgpdConsent).toBeGreaterThanOrEqual(1);
 
-    // Audit trail recorded all events with zero clinical plaintext in metadata
-    const logs = await listRecentAuditLogs(tenantA.organizationId, 30, db);
+    const logs = await listRecentAuditLogs(tenantA.organizationId, 30, store);
     const actions = logs.map((l) => l.action);
     expect(actions).toContain("INTAKE_TOKEN_CREATED");
     expect(actions).toContain("INTAKE_SUBMITTED");

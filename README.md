@@ -4,50 +4,51 @@ Sistema SaaS de gestão clínica e financeira pensado para **psicólogos autôno
 
 O foco do MVP é entregar **gestão essencial completa, simples e segura** — unindo Agenda, Cadastro de Pacientes, Prontuário Psicológico aderente às normas do CFP e LGPD, e Controle Financeiro prático com suporte à rotina do Receita Saúde.
 
+- **Repositório GitHub:** `https://github.com/dev-rafaelneves/mentalisty.git`
+- **Projeto Firebase:** `mentalisty` (`mentalisty.firebaseapp.com`)
+
 ---
 
-## Decisões Principais do Levantamento
+## Decisões Principais de Produto e Arquitetura
 
 | Dimensão | Decisão Definida |
 | :--- | :--- |
-| **Público & Modelo** | SaaS multi-tenant focado primeiro em psicólogos autônomos, preparado para clínicas futuras via `Organizations` |
+| **Público & Modelo** | SaaS multi-tenant focado primeiro em psicólogos autônomos, preparado para clínicas futuras via `organizations/{orgId}` |
 | **Coração do MVP** | Agenda + Pacientes + Prontuário/Evoluções (CFP/LGPD) + Financeiro básico |
 | **Módulo Clínico** | Separação formal entre **Prontuário Psicológico** (CFP Res. 01/2009) e **Anotações Privadas** (Registro Documental), anamnese inicial e finalização/travamento de evoluções (imutável com adendos) |
 | **Relação com Paciente** | Painel 100% do psicólogo no MVP (sem login de paciente), link externo de teleconsulta (Meet/Zoom/Teams), envio rápido via WhatsApp (`wa.me`) e link público temporário para cadastro/anamnese inicial |
-| **Agenda** | Visão semanal/mensal, sessões avulsas e recorrentes (semanal/quinzenal), status clínicos (incluindo falta cobrada vs. não cobrada), presencial/online, atendimento individual |
-| **Financeiro** | Controle manual inteligente: por sessão ou pacote/mensalidade, vínculo automático com a agenda, painel de recebidos/pendentes, cobrança com chave Pix via WhatsApp, recibo PDF simples e exportação pronta para Receita Saúde |
-| **Documentos & Storage** | Sem upload de arquivos no MVP (zero dependência de S3/R2). Geração em PDF de Declaração de Comparecimento, Recibo Simples e Exportação de Prontuário |
-| **Go-to-Market / Billing** | Beta fechado/gratuito (ou trial sem cartão) na validação inicial, já com tabelas de planos/assinaturas prontas no banco para plugar Stripe/Asaas após validação |
-| **Segurança & LGPD** | Isolamento multi-tenant rigoroso (`organizationId`), criptografia `AES-256-GCM` em nível de aplicação para dados clínicos e anotações privadas, trilha de auditoria (`audit_logs`), 2FA opcional e aceite de termo LGPD |
+| **Agenda** | Visão semanal/mensal/dia, sessões avulsas e recorrentes (semanal/quinzenal), detecção de conflitos, status clínicos (incluindo falta cobrada vs. não cobrada) e remarcação com histórico |
+| **Financeiro** | Controle manual inteligente: por sessão ou pacote/mensalidade, vínculo automático com a agenda, cobrança Pix via WhatsApp, recibo PDF simples e exportação pronta para Receita Saúde |
+| **Segurança & LGPD** | **Cloud Firestore 100% Backend-Only (Zero-Trust)** (`allow read, write: if false` nas Rules), isolamento multi-tenant sob `organizations/{orgId}/...`, criptografia `AES-256-GCM` com AAD por tenant, trilha de auditoria append-only, 2FA TOTP server-side cifrado e aceite de termo LGPD |
 | **Plataforma** | Web responsivo (Desktop-first para prontuário + Mobile-friendly/PWA para agenda, WhatsApp e financeiro) |
-| **Stack Técnica** | Next.js (App Router, TypeScript) + Tailwind CSS / shadcn/ui + Drizzle ORM + Better Auth + PostgreSQL gerenciado (`sa-east-1` / São Paulo) |
+| **Stack Técnica** | **Next.js 15 (App Router, TypeScript)** + Tailwind CSS + **Firebase App Hosting** + **Cloud Firestore** (`southamerica-east1`) + **Firebase Authentication** (Session Cookie `__session` `httpOnly` via Firebase Admin SDK) |
 
 ---
 
 ## Índice da Documentação
 
 1. **[PRD — Especificação do Produto](./docs/01-prd.md)** — Visão, personas, escopo detalhado por módulo do MVP, fluxos principais, regras de negócio e o que fica para a Fase 2+.
-2. **[Arquitetura, Segurança e Conformidade CFP/LGPD](./docs/02-arquitetura-seguranca.md)** — Stack, estrutura modular do monólito, isolamento multi-tenant, criptografia `AES-256-GCM`, trilha de auditoria e regras de sigilo.
-3. **[Modelagem de Dados](./docs/03-modelagem-dados.md)** — Diagrama ER, esquema de tabelas PostgreSQL/Drizzle, enums, índices e invariantes de negócio.
-4. **[Roadmap de Implementação](./docs/04-roadmap-mvp.md)** — Plano faseado de desenvolvimento do MVP até o beta fechado e evolução pós-validação.
-5. **[Guia de Deploy e Operação](./docs/05-deploy-operacao.md)** — Desenvolvimento local zero-config (PGlite), Docker Postgres, variáveis de ambiente de produção e rotação de chaves.
+2. **[Arquitetura, Segurança e Conformidade CFP/LGPD](./docs/02-arquitetura-seguranca.md)** — Stack Firebase App Hosting + Firestore Zero-Trust, Firebase Auth + Session Cookie `__session`, 2FA TOTP server-side, criptografia `AES-256-GCM` e trilha de auditoria.
+3. **[Modelagem de Dados (Cloud Firestore)](./docs/03-modelagem-dados.md)** — Hierarquia de coleções/subcoleções multi-tenant, documentos, índices compostos (`firestore.indexes.json`), regras (`firestore.rules`) e invariantes.
+4. **[Roadmap de Implementação](./docs/04-roadmap-mvp.md)** — Plano faseado do MVP (Fases 0, 1 e 2 concluídas) até o beta fechado e evolução pós-validação.
+5. **[Guia de Deploy e Operação (Firebase)](./docs/05-deploy-operacao.md)** — Dev local offline/Emulators, deploy de regras/índices, configuração do Firebase App Hosting + Secret Manager e rotação de chaves.
 
 ---
 
-## Como Rodar Localmente (Fase 0)
+## Como Rodar Localmente
 
 ```bash
 npm install
 cp .env.example .env.local
-npm run db:migrate
 npm run db:seed
 npm run dev
 ```
 
 ### Scripts Principais
-- `npm run dev` — Servidor de desenvolvimento Next.js (com PGlite local por padrão)
-- `npm test` — Suite Vitest (criptografia AES-256-GCM, validadores, auditoria e integração PostgreSQL/Better Auth/multi-tenant)
+- `npm run dev` — Servidor de desenvolvimento Next.js (usa store local offline por padrão ou Firebase Emulators / Cloud Firestore conforme `.env.local`)
+- `npm test` — Suite Vitest (criptografia `AES-256-GCM`, TOTP 2FA, validadores, auditoria e integração completa das Fases 0, 1 e 2)
+- `npm run test:e2e` — Validação E2E completa contra o build de produção (`next start`)
 - `npm run typecheck` — Verificação estrita TypeScript (`tsc --noEmit`)
 - `npm run lint` — ESLint (`next/core-web-vitals` + TypeScript)
 - `npm run build` — Build de produção Next.js
-- `npm run db:generate` / `npm run db:migrate` / `npm run db:seed` — Migrations e seed Drizzle ORM
+- `npm run firebase:deploy:rules` — Publica `firestore.rules` e `firestore.indexes.json` no projeto Firebase `mentalisty`

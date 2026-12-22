@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import { and, asc, desc, eq, gt, ilike, isNull, or } from "drizzle-orm";
 import { auditLog } from "@/lib/audit";
 import {
   decryptJson,
@@ -9,18 +8,18 @@ import {
   generateSecureToken,
   sha256Hex,
 } from "@/lib/crypto";
-import { getDb, type MentalistyDb } from "@/lib/db";
+import { getStore, type MentalistyStore } from "@/lib/firebase/store";
 import {
   type AnamnesisQuestionItem,
   DEFAULT_ANAMNESIS_SCHEMA,
-  organization,
-  organizationSettings,
-  patientAnamneses,
-  patientIntakeTokens,
-  patients,
-  psychologistProfiles,
-  user,
-} from "@/lib/db/schema";
+  type IntakeTokenIndexDoc,
+  type OrganizationDoc,
+  type OrganizationSettingsDoc,
+  type PatientAnamnesisDoc,
+  type PatientDoc,
+  type PsychologistProfileDoc,
+  type UserDoc,
+} from "@/lib/firebase/types";
 import {
   formatCpf,
   normalizeDigits,
@@ -32,20 +31,14 @@ import {
   type PublicIntakeSubmissionInput,
 } from "./validators";
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface TenantActorContext {
   userId: string;
   organizationId: string;
   ipAddress?: string | null;
   userAgent?: string | null;
-}
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function assertValidPatientUuid(patientId: string): void {
-  if (!UUID_REGEX.test(patientId)) {
-    throw new PatientNotFoundError();
-  }
 }
 
 export class PatientNotFoundError extends Error {
@@ -61,6 +54,12 @@ export class IntakeTokenError extends Error {
     super(message);
     this.name = "IntakeTokenError";
     this.code = code;
+  }
+}
+
+function assertValidPatientUuid(patientId: string): void {
+  if (!UUID_REGEX.test(patientId)) {
+    throw new PatientNotFoundError();
   }
 }
 
@@ -95,18 +94,11 @@ export interface PatientMetrics {
 
 export async function getPatientMetrics(
   organizationId: string,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<PatientMetrics> {
-  const rows = await db
-    .select({
-      id: patients.id,
-      status: patients.status,
-      lgpdConsentAt: patients.lgpdConsentAt,
-      anamnesisId: patientAnamneses.id,
-    })
-    .from(patients)
-    .leftJoin(patientAnamneses, eq(patientAnamneses.patientId, patients.id))
-    .where(eq(patients.organizationId, organizationId));
+  const rows = await store.listCollection<PatientDoc>(
+    `organizations/${organizationId}/patients`,
+  );
 
   let active = 0;
   let paused = 0;
@@ -119,7 +111,7 @@ export async function getPatientMetrics(
     else if (row.status === "PAUSED") paused++;
     else if (row.status === "ARCHIVED") archived++;
     if (row.lgpdConsentAt) withLgpdConsent++;
-    if (row.anamnesisId) withAnamnesis++;
+    if (row.hasAnamnesis) withAnamnesis++;
   }
 
   return {
@@ -135,58 +127,41 @@ export async function getPatientMetrics(
 export async function listPatients(
   organizationId: string,
   filters?: { search?: string; status?: "ALL" | "ACTIVE" | "PAUSED" | "ARCHIVED" },
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<PatientListItem[]> {
-  const conditions = [eq(patients.organizationId, organizationId)];
+  const rows = await store.listCollection<PatientDoc>(
+    `organizations/${organizationId}/patients`,
+  );
 
-  if (filters?.status && filters.status !== "ALL") {
-    conditions.push(eq(patients.status, filters.status));
-  }
+  const trimmedSearch = filters?.search?.trim().toLowerCase() ?? "";
 
-  const trimmedSearch = filters?.search?.trim();
-  if (trimmedSearch) {
-    const pattern = `%${trimmedSearch}%`;
-    const searchCond = or(
-      ilike(patients.fullName, pattern),
-      ilike(patients.socialName, pattern),
-    );
-    if (searchCond) conditions.push(searchCond);
-  }
-
-  const rows = await db
-    .select({
-      id: patients.id,
-      fullName: patients.fullName,
-      socialName: patients.socialName,
-      status: patients.status,
-      phoneWhatsapp: patients.phoneWhatsapp,
-      email: patients.email,
-      billingMode: patients.billingMode,
-      defaultModality: patients.defaultModality,
-      defaultSessionPriceCents: patients.defaultSessionPriceCents,
-      lgpdConsentAt: patients.lgpdConsentAt,
-      createdAt: patients.createdAt,
-      anamnesisId: patientAnamneses.id,
+  return rows
+    .filter((row) => {
+      if (filters?.status && filters.status !== "ALL" && row.status !== filters.status) {
+        return false;
+      }
+      if (trimmedSearch) {
+        const matchesFull = row.fullNameLower.includes(trimmedSearch);
+        const matchesSocial = (row.socialNameLower ?? "").includes(trimmedSearch);
+        return matchesFull || matchesSocial;
+      }
+      return true;
     })
-    .from(patients)
-    .leftJoin(patientAnamneses, eq(patientAnamneses.patientId, patients.id))
-    .where(and(...conditions))
-    .orderBy(asc(patients.fullName));
-
-  return rows.map((row) => ({
-    id: row.id,
-    fullName: row.fullName,
-    socialName: row.socialName,
-    status: row.status,
-    phoneWhatsapp: row.phoneWhatsapp,
-    email: row.email,
-    billingMode: row.billingMode,
-    defaultModality: row.defaultModality,
-    defaultSessionPriceCents: row.defaultSessionPriceCents,
-    lgpdConsentAt: row.lgpdConsentAt,
-    hasAnamnesis: Boolean(row.anamnesisId),
-    createdAt: row.createdAt,
-  }));
+    .sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"))
+    .map((row) => ({
+      id: row.id,
+      fullName: row.fullName,
+      socialName: row.socialName,
+      status: row.status,
+      phoneWhatsapp: row.phoneWhatsapp,
+      email: row.email,
+      billingMode: row.billingMode,
+      defaultModality: row.defaultModality,
+      defaultSessionPriceCents: row.defaultSessionPriceCents,
+      lgpdConsentAt: row.lgpdConsentAt ? new Date(row.lgpdConsentAt) : null,
+      hasAnamnesis: Boolean(row.hasAnamnesis),
+      createdAt: new Date(row.createdAt),
+    }));
 }
 
 export interface PatientDetail {
@@ -234,58 +209,36 @@ export async function getPatientById(
   ctx: TenantActorContext,
   patientId: string,
   options?: { auditAnamnesisRead?: boolean },
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<PatientDetail> {
   assertValidPatientUuid(patientId);
-  const [row] = await db
-    .select()
-    .from(patients)
-    .where(
-      and(
-        eq(patients.id, patientId),
-        eq(patients.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
 
-  if (!row) {
+  const row = await store.getDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${patientId}`,
+  );
+  if (!row || row.organizationId !== ctx.organizationId) {
     throw new PatientNotFoundError();
   }
 
-  const [orgSettingsRow] = await db
-    .select({ defaultAnamnesisSchema: organizationSettings.defaultAnamnesisSchema })
-    .from(organizationSettings)
-    .where(eq(organizationSettings.organizationId, ctx.organizationId))
-    .limit(1);
+  const [orgSettingsDoc, anamnesisDoc, orgTokens] = await Promise.all([
+    store.getDoc<OrganizationSettingsDoc>(
+      `organizations/${ctx.organizationId}/settings/default`,
+    ),
+    store.getDoc<PatientAnamnesisDoc>(
+      `organizations/${ctx.organizationId}/anamneses/${patientId}`,
+    ),
+    store.listCollection<IntakeTokenIndexDoc>(
+      `organizations/${ctx.organizationId}/intake_tokens`,
+    ),
+  ]);
 
-  const [anamnesisRow] = await db
-    .select()
-    .from(patientAnamneses)
-    .where(
-      and(
-        eq(patientAnamneses.patientId, row.id),
-        eq(patientAnamneses.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
-
-  const [activeTokenRow] = await db
-    .select({
-      id: patientIntakeTokens.id,
-      expiresAt: patientIntakeTokens.expiresAt,
-      createdAt: patientIntakeTokens.createdAt,
-    })
-    .from(patientIntakeTokens)
-    .where(
-      and(
-        eq(patientIntakeTokens.patientId, row.id),
-        eq(patientIntakeTokens.organizationId, ctx.organizationId),
-        isNull(patientIntakeTokens.usedAt),
-        gt(patientIntakeTokens.expiresAt, new Date()),
-      ),
-    )
-    .orderBy(desc(patientIntakeTokens.createdAt))
-    .limit(1);
+  const nowMs = Date.now();
+  const activeTokenRow =
+    orgTokens
+      .filter(
+        (t) => t.patientId === patientId && !t.usedAt && t.expiresAtMs > nowMs,
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
 
   let cpfMasked: string | null = null;
   if (row.cpfEnc) {
@@ -308,17 +261,19 @@ export async function getPatientById(
   }
 
   let decryptedAnamnesis: PatientDetail["anamnesis"] = null;
-  if (anamnesisRow) {
-    const answers = decryptJson<Record<string, string>>(anamnesisRow.answersEnc, {
+  if (anamnesisDoc) {
+    const answers = decryptJson<Record<string, string>>(anamnesisDoc.answersEnc, {
       organizationId: ctx.organizationId,
       entityType: "patient_anamnesis",
       entityId: row.id,
     });
     decryptedAnamnesis = {
       answers,
-      filledBy: anamnesisRow.filledBy,
-      submittedAt: anamnesisRow.submittedAt,
-      updatedAt: anamnesisRow.updatedAt,
+      filledBy: anamnesisDoc.filledBy,
+      submittedAt: anamnesisDoc.submittedAt
+        ? new Date(anamnesisDoc.submittedAt)
+        : null,
+      updatedAt: new Date(anamnesisDoc.updatedAt),
     };
 
     if (options?.auditAnamnesisRead) {
@@ -328,12 +283,12 @@ export async function getPatientById(
           actorUserId: ctx.userId,
           action: "ANAMNESIS_VIEWED",
           resourceType: "patient_anamnesis",
-          resourceId: anamnesisRow.id,
+          resourceId: row.id,
           metadata: { patientId: row.id },
           ipAddress: ctx.ipAddress,
           userAgent: ctx.userAgent,
         },
-        db,
+        store,
       );
     }
   }
@@ -360,27 +315,32 @@ export async function getPatientById(
     defaultSessionPriceCents: row.defaultSessionPriceCents,
     defaultModality: row.defaultModality,
     telehealthUrl: row.telehealthUrl,
-    lgpdConsentAt: row.lgpdConsentAt,
+    lgpdConsentAt: row.lgpdConsentAt ? new Date(row.lgpdConsentAt) : null,
     lgpdConsentVersion: row.lgpdConsentVersion,
-    archivedAt: row.archivedAt,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-    anamnesisQuestions:
-      orgSettingsRow?.defaultAnamnesisSchema?.length
-        ? orgSettingsRow.defaultAnamnesisSchema
-        : DEFAULT_ANAMNESIS_SCHEMA,
+    archivedAt: row.archivedAt ? new Date(row.archivedAt) : null,
+    createdAt: new Date(row.createdAt),
+    updatedAt: new Date(row.updatedAt),
+    anamnesisQuestions: orgSettingsDoc?.defaultAnamnesisSchema?.length
+      ? orgSettingsDoc.defaultAnamnesisSchema
+      : DEFAULT_ANAMNESIS_SCHEMA,
     anamnesis: decryptedAnamnesis,
-    activeIntakeToken: activeTokenRow ?? null,
+    activeIntakeToken: activeTokenRow
+      ? {
+          id: activeTokenRow.tokenId,
+          expiresAt: new Date(activeTokenRow.expiresAt),
+          createdAt: new Date(activeTokenRow.createdAt),
+        }
+      : null,
   };
 }
 
 export async function createPatient(
   ctx: TenantActorContext,
   input: PatientFormInput,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{ id: string }> {
   const patientId = crypto.randomUUID();
-  const now = new Date();
+  const now = new Date().toISOString();
 
   const cpfDigits = input.cpf ? normalizeDigits(input.cpf) : "";
   const cpfEnc =
@@ -409,13 +369,15 @@ export async function createPatient(
     ? parseBrlToCents(input.defaultSessionPriceBrl)
     : null;
 
-  await db.insert(patients).values({
+  const doc: PatientDoc = {
     id: patientId,
     organizationId: ctx.organizationId,
     primaryPsychologistId: ctx.userId,
     status: "ACTIVE",
     fullName: input.fullName,
+    fullNameLower: input.fullName.toLowerCase(),
     socialName: input.socialName || null,
+    socialNameLower: input.socialName ? input.socialName.toLowerCase() : null,
     birthDate: input.birthDate || null,
     cpfEnc,
     email: input.email || null,
@@ -430,9 +392,18 @@ export async function createPatient(
     defaultSessionPriceCents: customPriceCents,
     defaultModality: input.defaultModality,
     telehealthUrl: input.telehealthUrl || null,
+    lgpdConsentAt: null,
+    lgpdConsentVersion: null,
+    hasAnamnesis: false,
+    archivedAt: null,
     createdAt: now,
     updatedAt: now,
-  });
+  };
+
+  await store.setDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${patientId}`,
+    doc,
+  );
 
   await auditLog(
     {
@@ -450,7 +421,7 @@ export async function createPatient(
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 
   return { id: patientId };
@@ -460,20 +431,13 @@ export async function updatePatient(
   ctx: TenantActorContext,
   patientId: string,
   input: PatientFormInput,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<void> {
   assertValidPatientUuid(patientId);
-  const [existing] = await db
-    .select()
-    .from(patients)
-    .where(
-      and(
-        eq(patients.id, patientId),
-        eq(patients.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
 
+  const existing = await store.getDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${patientId}`,
+  );
   if (!existing) {
     throw new PatientNotFoundError();
   }
@@ -506,11 +470,13 @@ export async function updatePatient(
     ? parseBrlToCents(input.defaultSessionPriceBrl)
     : null;
 
-  await db
-    .update(patients)
-    .set({
+  await store.updateDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${patientId}`,
+    {
       fullName: input.fullName,
+      fullNameLower: input.fullName.toLowerCase(),
       socialName: input.socialName || null,
+      socialNameLower: input.socialName ? input.socialName.toLowerCase() : null,
       birthDate: input.birthDate || null,
       cpfEnc,
       email: input.email || null,
@@ -525,14 +491,9 @@ export async function updatePatient(
       defaultSessionPriceCents: customPriceCents,
       defaultModality: input.defaultModality,
       telehealthUrl: input.telehealthUrl || null,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(patients.id, patientId),
-        eq(patients.organizationId, ctx.organizationId),
-      ),
-    );
+      updatedAt: new Date().toISOString(),
+    },
+  );
 
   await auditLog(
     {
@@ -548,50 +509,37 @@ export async function updatePatient(
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 }
 
 /**
- * Safe status update & archiving. Following CFP Res. 01/2009 (minimum 5-year retention),
- * patients are archived instead of physically deleted.
+ * Safe status update & archiving (CFP Res. 01/2009: minimum 5-year retention).
  */
 export async function updatePatientStatus(
   ctx: TenantActorContext,
   patientId: string,
   status: "ACTIVE" | "PAUSED" | "ARCHIVED",
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<void> {
   assertValidPatientUuid(patientId);
-  const [existing] = await db
-    .select({ id: patients.id, status: patients.status })
-    .from(patients)
-    .where(
-      and(
-        eq(patients.id, patientId),
-        eq(patients.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
 
+  const existing = await store.getDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${patientId}`,
+  );
   if (!existing) {
     throw new PatientNotFoundError();
   }
 
-  const now = new Date();
-  await db
-    .update(patients)
-    .set({
+  const now = new Date().toISOString();
+  await store.updateDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${patientId}`,
+    {
       status,
       archivedAt: status === "ARCHIVED" ? now : null,
       updatedAt: now,
-    })
-    .where(
-      and(
-        eq(patients.id, patientId),
-        eq(patients.organizationId, ctx.organizationId),
-      ),
-    );
+    },
+  );
 
   await auditLog(
     {
@@ -604,7 +552,7 @@ export async function updatePatientStatus(
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 }
 
@@ -612,20 +560,13 @@ export async function savePatientAnamnesisByPsychologist(
   ctx: TenantActorContext,
   patientId: string,
   answers: Record<string, string>,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<void> {
   assertValidPatientUuid(patientId);
-  const [existing] = await db
-    .select({ id: patients.id })
-    .from(patients)
-    .where(
-      and(
-        eq(patients.id, patientId),
-        eq(patients.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
 
+  const existing = await store.getDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${patientId}`,
+  );
   if (!existing) {
     throw new PatientNotFoundError();
   }
@@ -636,26 +577,28 @@ export async function savePatientAnamnesisByPsychologist(
     entityId: patientId,
   });
 
-  const now = new Date();
-  await db
-    .insert(patientAnamneses)
-    .values({
-      organizationId: ctx.organizationId,
+  const now = new Date().toISOString();
+  const prevAnamnesis = await store.getDoc<PatientAnamnesisDoc>(
+    `organizations/${ctx.organizationId}/anamneses/${patientId}`,
+  );
+
+  await store.setDoc<PatientAnamnesisDoc>(
+    `organizations/${ctx.organizationId}/anamneses/${patientId}`,
+    {
       patientId,
+      organizationId: ctx.organizationId,
       answersEnc: encrypted.ciphertext,
       keyVersion: encrypted.keyVersion,
-      filledBy: "PSYCHOLOGIST",
-      submittedAt: now,
+      filledBy: prevAnamnesis?.filledBy ?? "PSYCHOLOGIST",
+      submittedAt: prevAnamnesis?.submittedAt ?? now,
       updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: patientAnamneses.patientId,
-      set: {
-        answersEnc: encrypted.ciphertext,
-        keyVersion: encrypted.keyVersion,
-        updatedAt: now,
-      },
-    });
+    },
+  );
+
+  await store.updateDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${patientId}`,
+    { hasAnamnesis: true, updatedAt: now },
+  );
 
   await auditLog(
     {
@@ -664,11 +607,14 @@ export async function savePatientAnamnesisByPsychologist(
       action: "ANAMNESIS_UPDATED",
       resourceType: "patient_anamnesis",
       resourceId: patientId,
-      metadata: { filledBy: "PSYCHOLOGIST", answeredFieldsCount: Object.keys(answers).length },
+      metadata: {
+        filledBy: "PSYCHOLOGIST",
+        answeredFieldsCount: Object.keys(answers).length,
+      },
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 }
 
@@ -680,7 +626,7 @@ export async function createPatientIntakeToken(
   ctx: TenantActorContext,
   patientId: string,
   options?: { expiresInDays?: number },
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{
   tokenId: string;
   rawToken: string;
@@ -689,56 +635,66 @@ export async function createPatientIntakeToken(
   phoneWhatsapp: string | null;
 }> {
   assertValidPatientUuid(patientId);
-  const [patientRow] = await db
-    .select({
-      id: patients.id,
-      fullName: patients.fullName,
-      socialName: patients.socialName,
-      phoneWhatsapp: patients.phoneWhatsapp,
-    })
-    .from(patients)
-    .where(
-      and(
-        eq(patients.id, patientId),
-        eq(patients.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
 
-  if (!patientRow) {
+  const patientDoc = await store.getDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${patientId}`,
+  );
+  if (!patientDoc) {
     throw new PatientNotFoundError();
   }
 
   const now = new Date();
+  const nowIso = now.toISOString();
+  const nowMs = now.getTime();
   const expiresInDays = options?.expiresInDays ?? 7;
-  const expiresAt = new Date(now.getTime() + expiresInDays * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(nowMs + expiresInDays * 24 * 60 * 60 * 1000);
 
-  // Expire any previous unused active tokens for this patient to enforce single active link
-  await db
-    .update(patientIntakeTokens)
-    .set({ expiresAt: now })
-    .where(
-      and(
-        eq(patientIntakeTokens.organizationId, ctx.organizationId),
-        eq(patientIntakeTokens.patientId, patientId),
-        isNull(patientIntakeTokens.usedAt),
-        gt(patientIntakeTokens.expiresAt, now),
-      ),
-    );
+  // Expire any previous unused active tokens for this patient
+  const existingTokens = await store.listCollection<IntakeTokenIndexDoc>(
+    `organizations/${ctx.organizationId}/intake_tokens`,
+  );
+  for (const prev of existingTokens) {
+    if (prev.patientId === patientId && !prev.usedAt && prev.expiresAtMs > nowMs) {
+      const expiredPatch = { expiresAt: nowIso, expiresAtMs: nowMs };
+      await Promise.all([
+        store.updateDoc<IntakeTokenIndexDoc>(
+          `organizations/${ctx.organizationId}/intake_tokens/${prev.tokenHash}`,
+          expiredPatch,
+        ),
+        store.updateDoc<IntakeTokenIndexDoc>(
+          `intake_token_index/${prev.tokenHash}`,
+          expiredPatch,
+        ),
+      ]);
+    }
+  }
 
   const rawToken = generateSecureToken(32);
   const tokenHash = sha256Hex(rawToken);
   const tokenId = crypto.randomUUID();
 
-  await db.insert(patientIntakeTokens).values({
-    id: tokenId,
+  const tokenDoc: IntakeTokenIndexDoc = {
+    tokenId,
+    tokenHash,
     organizationId: ctx.organizationId,
     patientId,
-    tokenHash,
-    expiresAt,
+    expiresAt: expiresAt.toISOString(),
+    expiresAtMs: expiresAt.getTime(),
+    usedAt: null,
     createdByUserId: ctx.userId,
-    createdAt: now,
-  });
+    createdAt: nowIso,
+  };
+
+  await Promise.all([
+    store.setDoc<IntakeTokenIndexDoc>(
+      `intake_token_index/${tokenHash}`,
+      tokenDoc,
+    ),
+    store.setDoc<IntakeTokenIndexDoc>(
+      `organizations/${ctx.organizationId}/intake_tokens/${tokenHash}`,
+      tokenDoc,
+    ),
+  ]);
 
   await auditLog(
     {
@@ -754,15 +710,15 @@ export async function createPatientIntakeToken(
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 
   return {
     tokenId,
     rawToken,
     expiresAt,
-    patientName: patientRow.socialName || patientRow.fullName,
-    phoneWhatsapp: patientRow.phoneWhatsapp,
+    patientName: patientDoc.socialName || patientDoc.fullName,
+    phoneWhatsapp: patientDoc.phoneWhatsapp,
   };
 }
 
@@ -793,82 +749,76 @@ export type PublicIntakeValidationResult =
 
 export async function validatePublicIntakeToken(
   rawToken: string,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<PublicIntakeValidationResult> {
   if (!rawToken || rawToken.length < 16 || rawToken.length > 128) {
     return { state: "invalid" };
   }
 
   const tokenHash = sha256Hex(rawToken);
-  const [tokenRow] = await db
-    .select({
-      tokenId: patientIntakeTokens.id,
-      organizationId: patientIntakeTokens.organizationId,
-      patientId: patientIntakeTokens.patientId,
-      expiresAt: patientIntakeTokens.expiresAt,
-      usedAt: patientIntakeTokens.usedAt,
-      orgName: organization.name,
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-      patientBirthDate: patients.birthDate,
-      patientEmail: patients.email,
-      patientPhone: patients.phoneWhatsapp,
-      emergencyContactName: patients.emergencyContactName,
-      emergencyContactPhone: patients.emergencyContactPhone,
-      emergencyContactRelation: patients.emergencyContactRelation,
-      payerIsPatient: patients.payerIsPatient,
-      payerName: patients.payerName,
-      psychologistId: patients.primaryPsychologistId,
-      psychologistName: user.name,
-      psychologistCrp: psychologistProfiles.crpNumber,
-      anamnesisSchema: organizationSettings.defaultAnamnesisSchema,
-    })
-    .from(patientIntakeTokens)
-    .innerJoin(organization, eq(patientIntakeTokens.organizationId, organization.id))
-    .innerJoin(patients, eq(patientIntakeTokens.patientId, patients.id))
-    .innerJoin(user, eq(patients.primaryPsychologistId, user.id))
-    .leftJoin(psychologistProfiles, eq(psychologistProfiles.userId, user.id))
-    .leftJoin(
-      organizationSettings,
-      eq(organizationSettings.organizationId, organization.id),
-    )
-    .where(eq(patientIntakeTokens.tokenHash, tokenHash))
-    .limit(1);
-
-  if (!tokenRow) {
+  const tokenDoc = await store.getDoc<IntakeTokenIndexDoc>(
+    `intake_token_index/${tokenHash}`,
+  );
+  if (!tokenDoc) {
     return { state: "invalid" };
   }
 
-  if (tokenRow.usedAt) {
-    return { state: "used", organizationName: tokenRow.orgName };
+  const orgDoc = await store.getDoc<OrganizationDoc>(
+    `organizations/${tokenDoc.organizationId}`,
+  );
+  if (!orgDoc) {
+    return { state: "invalid" };
   }
 
-  if (tokenRow.expiresAt.getTime() <= Date.now()) {
+  if (tokenDoc.usedAt) {
+    return { state: "used", organizationName: orgDoc.name };
+  }
+
+  if (tokenDoc.expiresAtMs <= Date.now()) {
     return { state: "expired" };
   }
 
+  const [patientDoc, settingsDoc] = await Promise.all([
+    store.getDoc<PatientDoc>(
+      `organizations/${tokenDoc.organizationId}/patients/${tokenDoc.patientId}`,
+    ),
+    store.getDoc<OrganizationSettingsDoc>(
+      `organizations/${tokenDoc.organizationId}/settings/default`,
+    ),
+  ]);
+
+  if (!patientDoc) {
+    return { state: "invalid" };
+  }
+
+  const [psychUser, psychProfile] = await Promise.all([
+    store.getDoc<UserDoc>(`users/${patientDoc.primaryPsychologistId}`),
+    store.getDoc<PsychologistProfileDoc>(
+      `psychologist_profiles/${patientDoc.primaryPsychologistId}`,
+    ),
+  ]);
+
   return {
     state: "valid",
-    organizationName: tokenRow.orgName,
-    psychologistName: tokenRow.psychologistName,
-    psychologistCrp: tokenRow.psychologistCrp ?? null,
-    expiresAt: tokenRow.expiresAt,
+    organizationName: orgDoc.name,
+    psychologistName: psychUser?.name ?? "Psicólogo(a)",
+    psychologistCrp: psychProfile?.crpNumber ?? null,
+    expiresAt: new Date(tokenDoc.expiresAt),
     patientPrefill: {
-      fullName: tokenRow.patientFullName,
-      socialName: tokenRow.patientSocialName ?? "",
-      birthDate: tokenRow.patientBirthDate ?? "",
-      email: tokenRow.patientEmail ?? "",
-      phoneWhatsapp: tokenRow.patientPhone ?? "",
-      emergencyContactName: tokenRow.emergencyContactName ?? "",
-      emergencyContactPhone: tokenRow.emergencyContactPhone ?? "",
-      emergencyContactRelation: tokenRow.emergencyContactRelation ?? "",
-      payerIsPatient: tokenRow.payerIsPatient,
-      payerName: tokenRow.payerName ?? "",
+      fullName: patientDoc.fullName,
+      socialName: patientDoc.socialName ?? "",
+      birthDate: patientDoc.birthDate ?? "",
+      email: patientDoc.email ?? "",
+      phoneWhatsapp: patientDoc.phoneWhatsapp ?? "",
+      emergencyContactName: patientDoc.emergencyContactName ?? "",
+      emergencyContactPhone: patientDoc.emergencyContactPhone ?? "",
+      emergencyContactRelation: patientDoc.emergencyContactRelation ?? "",
+      payerIsPatient: patientDoc.payerIsPatient,
+      payerName: patientDoc.payerName ?? "",
     },
-    anamnesisQuestions:
-      tokenRow.anamnesisSchema?.length
-        ? tokenRow.anamnesisSchema
-        : DEFAULT_ANAMNESIS_SCHEMA,
+    anamnesisQuestions: settingsDoc?.defaultAnamnesisSchema?.length
+      ? settingsDoc.defaultAnamnesisSchema
+      : DEFAULT_ANAMNESIS_SCHEMA,
   };
 }
 
@@ -876,50 +826,45 @@ export async function submitPublicIntake(
   rawToken: string,
   input: PublicIntakeSubmissionInput,
   meta: { ipAddress?: string | null; userAgent?: string | null },
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{ organizationName: string }> {
   const tokenHash = sha256Hex(rawToken);
-  const [tokenRow] = await db
-    .select({
-      tokenId: patientIntakeTokens.id,
-      organizationId: patientIntakeTokens.organizationId,
-      patientId: patientIntakeTokens.patientId,
-      expiresAt: patientIntakeTokens.expiresAt,
-      usedAt: patientIntakeTokens.usedAt,
-      orgName: organization.name,
-      existingCpfEnc: patients.cpfEnc,
-      existingPayerCpfEnc: patients.payerCpfEnc,
-      anamnesisSchema: organizationSettings.defaultAnamnesisSchema,
-    })
-    .from(patientIntakeTokens)
-    .innerJoin(organization, eq(patientIntakeTokens.organizationId, organization.id))
-    .innerJoin(patients, eq(patientIntakeTokens.patientId, patients.id))
-    .leftJoin(
-      organizationSettings,
-      eq(organizationSettings.organizationId, organization.id),
-    )
-    .where(eq(patientIntakeTokens.tokenHash, tokenHash))
-    .limit(1);
+  const tokenDoc = await store.getDoc<IntakeTokenIndexDoc>(
+    `intake_token_index/${tokenHash}`,
+  );
 
-  if (!tokenRow) {
+  if (!tokenDoc) {
     throw new IntakeTokenError("INVALID", "Link de anamnese inválido.");
   }
-  if (tokenRow.usedAt) {
+  if (tokenDoc.usedAt) {
     throw new IntakeTokenError(
       "USED",
       "Este link já foi preenchido anteriormente.",
     );
   }
-  if (tokenRow.expiresAt.getTime() <= Date.now()) {
+  if (tokenDoc.expiresAtMs <= Date.now()) {
     throw new IntakeTokenError(
       "EXPIRED",
       "Este link expirou. Solicite um novo link ao seu psicólogo.",
     );
   }
 
-  // Enforce required questions configured in the organization's anamnesis schema
-  const questions = tokenRow.anamnesisSchema?.length
-    ? tokenRow.anamnesisSchema
+  const [orgDoc, patientDoc, settingsDoc] = await Promise.all([
+    store.getDoc<OrganizationDoc>(`organizations/${tokenDoc.organizationId}`),
+    store.getDoc<PatientDoc>(
+      `organizations/${tokenDoc.organizationId}/patients/${tokenDoc.patientId}`,
+    ),
+    store.getDoc<OrganizationSettingsDoc>(
+      `organizations/${tokenDoc.organizationId}/settings/default`,
+    ),
+  ]);
+
+  if (!orgDoc || !patientDoc) {
+    throw new IntakeTokenError("INVALID", "Link de anamnese inválido.");
+  }
+
+  const questions = settingsDoc?.defaultAnamnesisSchema?.length
+    ? settingsDoc.defaultAnamnesisSchema
     : DEFAULT_ANAMNESIS_SCHEMA;
 
   for (const question of questions) {
@@ -928,61 +873,68 @@ export async function submitPublicIntake(
     }
   }
 
-  const now = new Date();
-  const cpfDigits = input.cpf ? normalizeDigits(input.cpf) : "";
-  const cpfEnc =
-    cpfDigits.length === 11
-      ? encryptString(cpfDigits, {
-          organizationId: tokenRow.organizationId,
-          entityType: "patient_cpf",
-          entityId: tokenRow.patientId,
-        }).ciphertext
-      : tokenRow.existingCpfEnc;
+  const nowIso = new Date().toISOString();
 
-  let payerCpfEnc: string | null = tokenRow.existingPayerCpfEnc;
-  if (input.payerIsPatient) {
-    payerCpfEnc = null;
-  } else {
-    const payerDigits = input.payerCpf ? normalizeDigits(input.payerCpf) : "";
-    if (payerDigits.length === 11) {
-      payerCpfEnc = encryptString(payerDigits, {
-        organizationId: tokenRow.organizationId,
-        entityType: "patient_payer_cpf",
-        entityId: tokenRow.patientId,
-      }).ciphertext;
-    }
-  }
+  // Atomically consume the single-use token (Firestore Transaction in production)
+  const consumed = await store.runConditionalUpdate<IntakeTokenIndexDoc>(
+    `intake_token_index/${tokenHash}`,
+    (current) =>
+      Boolean(current && !current.usedAt && current.expiresAtMs > Date.now()),
+    (current) => ({
+      ...current!,
+      usedAt: nowIso,
+    }),
+  );
 
-  const encryptedAnswers = encryptJson(input.answers, {
-    organizationId: tokenRow.organizationId,
-    entityType: "patient_anamnesis",
-    entityId: tokenRow.patientId,
-  });
-
-  // Atomically consume the single-use token (guard against concurrent double-submit)
-  const consumed = await db
-    .update(patientIntakeTokens)
-    .set({ usedAt: now })
-    .where(
-      and(
-        eq(patientIntakeTokens.id, tokenRow.tokenId),
-        isNull(patientIntakeTokens.usedAt),
-      ),
-    )
-    .returning();
-
-  if (consumed.length === 0) {
+  if (!consumed) {
     throw new IntakeTokenError(
       "USED",
       "Este link já foi utilizado anteriormente.",
     );
   }
 
-  await db
-    .update(patients)
-    .set({
+  await store.updateDoc<IntakeTokenIndexDoc>(
+    `organizations/${tokenDoc.organizationId}/intake_tokens/${tokenHash}`,
+    { usedAt: nowIso },
+  );
+
+  const cpfDigits = input.cpf ? normalizeDigits(input.cpf) : "";
+  const cpfEnc =
+    cpfDigits.length === 11
+      ? encryptString(cpfDigits, {
+          organizationId: tokenDoc.organizationId,
+          entityType: "patient_cpf",
+          entityId: tokenDoc.patientId,
+        }).ciphertext
+      : patientDoc.cpfEnc;
+
+  let payerCpfEnc: string | null = patientDoc.payerCpfEnc;
+  if (input.payerIsPatient) {
+    payerCpfEnc = null;
+  } else {
+    const payerDigits = input.payerCpf ? normalizeDigits(input.payerCpf) : "";
+    if (payerDigits.length === 11) {
+      payerCpfEnc = encryptString(payerDigits, {
+        organizationId: tokenDoc.organizationId,
+        entityType: "patient_payer_cpf",
+        entityId: tokenDoc.patientId,
+      }).ciphertext;
+    }
+  }
+
+  const encryptedAnswers = encryptJson(input.answers, {
+    organizationId: tokenDoc.organizationId,
+    entityType: "patient_anamnesis",
+    entityId: tokenDoc.patientId,
+  });
+
+  await store.updateDoc<PatientDoc>(
+    `organizations/${tokenDoc.organizationId}/patients/${tokenDoc.patientId}`,
+    {
       fullName: input.fullName,
+      fullNameLower: input.fullName.toLowerCase(),
       socialName: input.socialName || null,
+      socialNameLower: input.socialName ? input.socialName.toLowerCase() : null,
       birthDate: input.birthDate || null,
       cpfEnc,
       email: input.email || null,
@@ -993,56 +945,43 @@ export async function submitPublicIntake(
       payerIsPatient: input.payerIsPatient,
       payerName: input.payerIsPatient ? null : input.payerName || null,
       payerCpfEnc,
-      lgpdConsentAt: now,
+      lgpdConsentAt: nowIso,
       lgpdConsentVersion: LGPD_CURRENT_CONSENT_VERSION,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(patients.id, tokenRow.patientId),
-        eq(patients.organizationId, tokenRow.organizationId),
-      ),
-    );
+      hasAnamnesis: true,
+      updatedAt: nowIso,
+    },
+  );
 
-  await db
-    .insert(patientAnamneses)
-    .values({
-      organizationId: tokenRow.organizationId,
-      patientId: tokenRow.patientId,
+  await store.setDoc<PatientAnamnesisDoc>(
+    `organizations/${tokenDoc.organizationId}/anamneses/${tokenDoc.patientId}`,
+    {
+      patientId: tokenDoc.patientId,
+      organizationId: tokenDoc.organizationId,
       answersEnc: encryptedAnswers.ciphertext,
       keyVersion: encryptedAnswers.keyVersion,
       filledBy: "PATIENT_LINK",
-      submittedAt: now,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: patientAnamneses.patientId,
-      set: {
-        answersEnc: encryptedAnswers.ciphertext,
-        keyVersion: encryptedAnswers.keyVersion,
-        filledBy: "PATIENT_LINK",
-        submittedAt: now,
-        updatedAt: now,
-      },
-    });
+      submittedAt: nowIso,
+      updatedAt: nowIso,
+    },
+  );
 
   await auditLog(
     {
-      organizationId: tokenRow.organizationId,
+      organizationId: tokenDoc.organizationId,
       actorUserId: null,
       action: "INTAKE_SUBMITTED",
       resourceType: "patient_intake_token",
-      resourceId: tokenRow.tokenId,
+      resourceId: tokenDoc.tokenId,
       metadata: {
-        patientId: tokenRow.patientId,
+        patientId: tokenDoc.patientId,
         lgpdConsentVersion: LGPD_CURRENT_CONSENT_VERSION,
         answeredFieldsCount: Object.keys(input.answers).length,
       },
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
     },
-    db,
+    store,
   );
 
-  return { organizationName: tokenRow.orgName };
+  return { organizationName: orgDoc.name };
 }

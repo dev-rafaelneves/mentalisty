@@ -1,20 +1,20 @@
 import { NextResponse } from "next/server";
-import { sql } from "drizzle-orm";
-import { getDb, resolveDatabaseDriver } from "@/lib/db";
-import { ensureDatabaseReady } from "@/lib/db/bootstrap";
+import { resolveBackendMode } from "@/lib/firebase/admin";
+import { getStore } from "@/lib/firebase/store";
 
 export async function GET() {
   try {
-    await ensureDatabaseReady();
-    const db = getDb();
-    await db.execute(sql`select 1 as ok`);
-    const { driver } = resolveDatabaseDriver();
+    const store = getStore();
+    await store.ping();
 
     return NextResponse.json({
       status: "ok",
       service: "mentalisty",
       phase: 2,
-      databaseDriver: driver,
+      backend: "firebase",
+      projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "mentalisty",
+      backendMode: resolveBackendMode(),
+      storeDriver: store.driver,
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
@@ -23,7 +23,7 @@ export async function GET() {
       {
         status: "error",
         service: "mentalisty",
-        message: "Database connectivity failed",
+        message: "Firestore connectivity failed",
       },
       { status: 503 },
     );

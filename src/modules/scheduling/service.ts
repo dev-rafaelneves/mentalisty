@@ -1,13 +1,12 @@
 import crypto from "node:crypto";
-import { and, asc, eq, gte, inArray, lt, ne, notInArray } from "drizzle-orm";
 import { auditLog } from "@/lib/audit";
-import { getDb, type MentalistyDb } from "@/lib/db";
-import {
-  organizationSettings,
-  patients,
-  recurrenceRules,
-  sessions,
-} from "@/lib/db/schema";
+import { getStore, type MentalistyStore } from "@/lib/firebase/store";
+import type {
+  OrganizationSettingsDoc,
+  PatientDoc,
+  RecurrenceRuleDoc,
+  SessionDoc,
+} from "@/lib/firebase/types";
 import { parseBrlToCents } from "@/lib/validators";
 import {
   addDaysToDateKey,
@@ -23,6 +22,7 @@ import {
   rangesOverlap,
 } from "./date-utils";
 import {
+  ACTIVE_OCCUPYING_STATUSES,
   type CreateSessionInput,
   type RescheduleSessionInput,
   type SessionStatus,
@@ -66,14 +66,6 @@ function assertValidUuid(id: string): void {
   }
 }
 
-const OCCUPYING_STATUS_ARRAY: SessionStatus[] = [
-  "SCHEDULED",
-  "CONFIRMED",
-  "COMPLETED",
-  "NO_SHOW_CHARGED",
-  "NO_SHOW_WAIVED",
-];
-
 async function assertNoScheduleConflicts(
   params: {
     organizationId: string;
@@ -81,49 +73,45 @@ async function assertNoScheduleConflicts(
     slots: Array<{ startsAt: Date; endsAt: Date }>;
     excludeSessionIds?: string[];
   },
-  db: MentalistyDb,
+  store: MentalistyStore,
 ): Promise<void> {
   if (params.slots.length === 0) return;
 
-  let minStart = params.slots[0].startsAt;
-  let maxEnd = params.slots[0].endsAt;
-  for (const slot of params.slots) {
-    if (slot.startsAt < minStart) minStart = slot.startsAt;
-    if (slot.endsAt > maxEnd) maxEnd = slot.endsAt;
-  }
+  const exclude = new Set(params.excludeSessionIds ?? []);
+  const [allSessions, allPatients] = await Promise.all([
+    store.listCollection<SessionDoc>(
+      `organizations/${params.organizationId}/sessions`,
+    ),
+    store.listCollection<PatientDoc>(
+      `organizations/${params.organizationId}/patients`,
+    ),
+  ]);
 
-  const conditions = [
-    eq(sessions.organizationId, params.organizationId),
-    eq(sessions.psychologistId, params.psychologistId),
-    inArray(sessions.status, OCCUPYING_STATUS_ARRAY),
-    lt(sessions.startsAt, maxEnd),
-    gte(sessions.endsAt, minStart),
-  ];
+  const patientNameById = new Map(allPatients.map((p) => [p.id, p.fullName]));
 
-  if (params.excludeSessionIds && params.excludeSessionIds.length > 0) {
-    conditions.push(notInArray(sessions.id, params.excludeSessionIds));
-  }
-
-  const existing = await db
-    .select({
-      id: sessions.id,
-      startsAt: sessions.startsAt,
-      endsAt: sessions.endsAt,
-      patientName: patients.fullName,
-    })
-    .from(sessions)
-    .innerJoin(patients, eq(sessions.patientId, patients.id))
-    .where(and(...conditions));
+  const activeForPsych = allSessions.filter(
+    (s) =>
+      s.psychologistId === params.psychologistId &&
+      ACTIVE_OCCUPYING_STATUSES.has(s.status) &&
+      !exclude.has(s.id),
+  );
 
   for (const slot of params.slots) {
-    const clash = existing.find((row) =>
-      rangesOverlap(slot.startsAt, slot.endsAt, row.startsAt, row.endsAt),
+    const clash = activeForPsych.find((row) =>
+      rangesOverlap(
+        slot.startsAt,
+        slot.endsAt,
+        new Date(row.startsAt),
+        new Date(row.endsAt),
+      ),
     );
     if (clash) {
-      const dateBr = formatDateBrInTz(clash.startsAt);
-      const timeBr = formatTimeInTz(clash.startsAt);
+      const clashStart = new Date(clash.startsAt);
+      const dateBr = formatDateBrInTz(clashStart);
+      const timeBr = formatTimeInTz(clashStart);
+      const patientName = patientNameById.get(clash.patientId) ?? "outro paciente";
       throw new ScheduleConflictError(
-        `Conflito de horário em ${dateBr} às ${timeBr} com a sessão de ${clash.patientName}.`,
+        `Conflito de horário em ${dateBr} às ${timeBr} com a sessão de ${patientName}.`,
       );
     }
   }
@@ -154,62 +142,54 @@ export interface AgendaSessionItem {
 export async function listSessionsInRange(
   organizationId: string,
   range: { from: Date; to: Date },
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<AgendaSessionItem[]> {
-  const rows = await db
-    .select({
-      id: sessions.id,
-      patientId: sessions.patientId,
-      patientName: patients.fullName,
-      patientSocialName: patients.socialName,
-      patientPhoneWhatsapp: patients.phoneWhatsapp,
-      recurrenceRuleId: sessions.recurrenceRuleId,
-      recurrenceFrequency: recurrenceRules.frequency,
-      startsAt: sessions.startsAt,
-      endsAt: sessions.endsAt,
-      modality: sessions.modality,
-      telehealthUrl: sessions.telehealthUrl,
-      status: sessions.status,
-      priceCents: sessions.priceCents,
-      rescheduledToSessionId: sessions.rescheduledToSessionId,
-      whatsappReminderSentAt: sessions.whatsappReminderSentAt,
-    })
-    .from(sessions)
-    .innerJoin(patients, eq(sessions.patientId, patients.id))
-    .leftJoin(recurrenceRules, eq(sessions.recurrenceRuleId, recurrenceRules.id))
-    .where(
-      and(
-        eq(sessions.organizationId, organizationId),
-        gte(sessions.startsAt, range.from),
-        lt(sessions.startsAt, range.to),
-      ),
-    )
-    .orderBy(asc(sessions.startsAt));
+  const fromMs = range.from.getTime();
+  const toMs = range.to.getTime();
 
-  return rows.map((row) => ({
-    id: row.id,
-    patientId: row.patientId,
-    patientName: row.patientName,
-    patientSocialName: row.patientSocialName,
-    patientPhoneWhatsapp: row.patientPhoneWhatsapp,
-    recurrenceRuleId: row.recurrenceRuleId,
-    recurrenceFrequency: row.recurrenceFrequency ?? null,
-    startsAt: row.startsAt.toISOString(),
-    endsAt: row.endsAt.toISOString(),
-    dateKey: formatDateKeyInTz(row.startsAt, DEFAULT_TIMEZONE),
-    startTime: formatTimeInTz(row.startsAt, DEFAULT_TIMEZONE),
-    endTime: formatTimeInTz(row.endsAt, DEFAULT_TIMEZONE),
-    durationMin: Math.max(
-      15,
-      Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / 60000),
+  const [allSessions, allPatients] = await Promise.all([
+    store.listCollection<SessionDoc>(
+      `organizations/${organizationId}/sessions`,
     ),
-    modality: row.modality,
-    telehealthUrl: row.telehealthUrl,
-    status: row.status,
-    priceCents: row.priceCents,
-    rescheduledToSessionId: row.rescheduledToSessionId,
-    whatsappReminderSentAt: row.whatsappReminderSentAt?.toISOString() ?? null,
-  }));
+    store.listCollection<PatientDoc>(
+      `organizations/${organizationId}/patients`,
+    ),
+  ]);
+
+  const patientMap = new Map(allPatients.map((p) => [p.id, p]));
+
+  return allSessions
+    .filter((row) => row.startsAtMs >= fromMs && row.startsAtMs < toMs)
+    .sort((a, b) => a.startsAtMs - b.startsAtMs)
+    .map((row) => {
+      const patient = patientMap.get(row.patientId);
+      const startsAtDate = new Date(row.startsAt);
+      const endsAtDate = new Date(row.endsAt);
+      return {
+        id: row.id,
+        patientId: row.patientId,
+        patientName: patient?.fullName ?? "Paciente",
+        patientSocialName: patient?.socialName ?? null,
+        patientPhoneWhatsapp: patient?.phoneWhatsapp ?? null,
+        recurrenceRuleId: row.recurrenceRuleId,
+        recurrenceFrequency: row.recurrenceFrequency ?? null,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        dateKey: formatDateKeyInTz(startsAtDate, DEFAULT_TIMEZONE),
+        startTime: formatTimeInTz(startsAtDate, DEFAULT_TIMEZONE),
+        endTime: formatTimeInTz(endsAtDate, DEFAULT_TIMEZONE),
+        durationMin: Math.max(
+          15,
+          Math.round((endsAtDate.getTime() - startsAtDate.getTime()) / 60_000),
+        ),
+        modality: row.modality,
+        telehealthUrl: row.telehealthUrl,
+        status: row.status,
+        priceCents: row.priceCents,
+        rescheduledToSessionId: row.rescheduledToSessionId,
+        whatsappReminderSentAt: row.whatsappReminderSentAt,
+      };
+    });
 }
 
 export interface SelectablePatientOption {
@@ -224,32 +204,30 @@ export interface SelectablePatientOption {
 
 export async function listSelectablePatientsForAgenda(
   organizationId: string,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<SelectablePatientOption[]> {
-  return db
-    .select({
-      id: patients.id,
-      fullName: patients.fullName,
-      socialName: patients.socialName,
-      phoneWhatsapp: patients.phoneWhatsapp,
-      defaultModality: patients.defaultModality,
-      defaultSessionPriceCents: patients.defaultSessionPriceCents,
-      telehealthUrl: patients.telehealthUrl,
-    })
-    .from(patients)
-    .where(
-      and(
-        eq(patients.organizationId, organizationId),
-        ne(patients.status, "ARCHIVED"),
-      ),
-    )
-    .orderBy(asc(patients.fullName));
+  const rows = await store.listCollection<PatientDoc>(
+    `organizations/${organizationId}/patients`,
+  );
+
+  return rows
+    .filter((p) => p.status !== "ARCHIVED")
+    .sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR"))
+    .map((p) => ({
+      id: p.id,
+      fullName: p.fullName,
+      socialName: p.socialName,
+      phoneWhatsapp: p.phoneWhatsapp,
+      defaultModality: p.defaultModality,
+      defaultSessionPriceCents: p.defaultSessionPriceCents,
+      telehealthUrl: p.telehealthUrl,
+    }));
 }
 
 export async function getAgendaDashboardSummary(
   organizationId: string,
   referenceDateKey = formatDateKeyInTz(new Date(), DEFAULT_TIMEZONE),
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{
   todayDateKey: string;
   todaySessions: AgendaSessionItem[];
@@ -260,7 +238,7 @@ export async function getAgendaDashboardSummary(
   const weekEnd = addDaysToDateKey(weekStart, 6);
   const weekRange = getUtcRangeForDateKeys(weekStart, weekEnd);
 
-  const weekSessions = await listSessionsInRange(organizationId, weekRange, db);
+  const weekSessions = await listSessionsInRange(organizationId, weekRange, store);
   const activeWeekSessions = weekSessions.filter(
     (s) => s.status !== "CANCELED" && s.status !== "RESCHEDULED",
   );
@@ -282,53 +260,35 @@ export async function getAgendaDashboardSummary(
 export async function createSessionOrSeries(
   ctx: SchedulingActorContext,
   input: CreateSessionInput,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{
   sessionIds: string[];
   recurrenceRuleId: string | null;
   createdCount: number;
 }> {
-  // Verify patient belongs to the active organization and is not archived
-  const [patientRow] = await db
-    .select({
-      id: patients.id,
-      status: patients.status,
-      telehealthUrl: patients.telehealthUrl,
-      defaultSessionPriceCents: patients.defaultSessionPriceCents,
-    })
-    .from(patients)
-    .where(
-      and(
-        eq(patients.id, input.patientId),
-        eq(patients.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
-
-  if (!patientRow) {
+  const patientDoc = await store.getDoc<PatientDoc>(
+    `organizations/${ctx.organizationId}/patients/${input.patientId}`,
+  );
+  if (!patientDoc || patientDoc.organizationId !== ctx.organizationId) {
     throw new InvalidSessionOperationError(
       "Paciente não encontrado neste consultório.",
     );
   }
-  if (patientRow.status === "ARCHIVED") {
+  if (patientDoc.status === "ARCHIVED") {
     throw new InvalidSessionOperationError(
       "Não é possível agendar sessão para um paciente arquivado. Reative a ficha primeiro.",
     );
   }
 
-  const [orgSettingsRow] = await db
-    .select({
-      defaultTelehealthUrl: organizationSettings.defaultTelehealthUrl,
-    })
-    .from(organizationSettings)
-    .where(eq(organizationSettings.organizationId, ctx.organizationId))
-    .limit(1);
+  const orgSettingsDoc = await store.getDoc<OrganizationSettingsDoc>(
+    `organizations/${ctx.organizationId}/settings/default`,
+  );
 
   const resolvedTelehealthUrl =
     input.modality === "ONLINE"
       ? input.telehealthUrl?.trim() ||
-        patientRow.telehealthUrl ||
-        orgSettingsRow?.defaultTelehealthUrl ||
+        patientDoc.telehealthUrl ||
+        orgSettingsDoc?.defaultTelehealthUrl ||
         null
       : null;
 
@@ -358,54 +318,66 @@ export async function createSessionOrSeries(
       psychologistId: ctx.userId,
       slots,
     },
-    db,
+    store,
   );
 
-  const now = new Date();
+  const nowIso = new Date().toISOString();
   let recurrenceRuleId: string | null = null;
+  let recurrenceFrequency: "WEEKLY" | "BIWEEKLY" | null = null;
 
   if (input.recurrence !== "NONE" && slots.length > 1) {
     recurrenceRuleId = crypto.randomUUID();
-    await db.insert(recurrenceRules).values({
-      id: recurrenceRuleId,
-      organizationId: ctx.organizationId,
-      patientId: input.patientId,
-      psychologistId: ctx.userId,
-      frequency: input.recurrence,
-      dayOfWeek: getDayOfWeekFromDateKey(input.date),
-      startTimeLocal: `${input.startTime}:00`,
-      durationMin: input.durationMin,
-      startsOn: input.date,
-      endsOn: input.endsOn || dateKeys[dateKeys.length - 1],
-      occurrencesCount: slots.length,
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-    });
+    recurrenceFrequency = input.recurrence;
+    await store.setDoc<RecurrenceRuleDoc>(
+      `organizations/${ctx.organizationId}/recurrence_rules/${recurrenceRuleId}`,
+      {
+        id: recurrenceRuleId,
+        organizationId: ctx.organizationId,
+        patientId: input.patientId,
+        psychologistId: ctx.userId,
+        frequency: input.recurrence,
+        dayOfWeek: getDayOfWeekFromDateKey(input.date),
+        startTimeLocal: `${input.startTime}:00`,
+        durationMin: input.durationMin,
+        startsOn: input.date,
+        endsOn: input.endsOn || dateKeys[dateKeys.length - 1],
+        occurrencesCount: slots.length,
+        isActive: true,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    );
   }
 
   const sessionIds: string[] = [];
-  const rowsToInsert = slots.map((slot) => {
+  for (const slot of slots) {
     const id = crypto.randomUUID();
     sessionIds.push(id);
-    return {
-      id,
-      organizationId: ctx.organizationId,
-      patientId: input.patientId,
-      psychologistId: ctx.userId,
-      recurrenceRuleId,
-      startsAt: slot.startsAt,
-      endsAt: slot.endsAt,
-      modality: input.modality,
-      telehealthUrl: resolvedTelehealthUrl,
-      status: "SCHEDULED" as const,
-      priceCents,
-      createdAt: now,
-      updatedAt: now,
-    };
-  });
-
-  await db.insert(sessions).values(rowsToInsert);
+    await store.setDoc<SessionDoc>(
+      `organizations/${ctx.organizationId}/sessions/${id}`,
+      {
+        id,
+        organizationId: ctx.organizationId,
+        patientId: input.patientId,
+        psychologistId: ctx.userId,
+        recurrenceRuleId,
+        recurrenceFrequency,
+        billingPackageId: null,
+        startsAt: slot.startsAt.toISOString(),
+        startsAtMs: slot.startsAt.getTime(),
+        endsAt: slot.endsAt.toISOString(),
+        endsAtMs: slot.endsAt.getTime(),
+        modality: input.modality,
+        telehealthUrl: resolvedTelehealthUrl,
+        status: "SCHEDULED",
+        priceCents,
+        rescheduledToSessionId: null,
+        whatsappReminderSentAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    );
+  }
 
   await auditLog(
     {
@@ -424,7 +396,7 @@ export async function createSessionOrSeries(
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 
   return {
@@ -438,21 +410,13 @@ export async function updateSession(
   ctx: SchedulingActorContext,
   sessionId: string,
   input: UpdateSessionInput,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{ updatedCount: number }> {
   assertValidUuid(sessionId);
 
-  const [target] = await db
-    .select()
-    .from(sessions)
-    .where(
-      and(
-        eq(sessions.id, sessionId),
-        eq(sessions.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
-
+  const target = await store.getDoc<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions/${sessionId}`,
+  );
   if (!target) {
     throw new SessionNotFoundError();
   }
@@ -462,7 +426,7 @@ export async function updateSession(
   const priceCents = parseBrlToCents(input.priceBrl);
   const telehealthUrl =
     input.modality === "ONLINE" ? input.telehealthUrl?.trim() || null : null;
-  const now = new Date();
+  const nowIso = new Date().toISOString();
 
   if (input.scope === "SINGLE" || !target.recurrenceRuleId) {
     await assertNoScheduleConflicts(
@@ -472,25 +436,22 @@ export async function updateSession(
         slots: [{ startsAt: newStartsAt, endsAt: newEndsAt }],
         excludeSessionIds: [target.id],
       },
-      db,
+      store,
     );
 
-    await db
-      .update(sessions)
-      .set({
-        startsAt: newStartsAt,
-        endsAt: newEndsAt,
+    await store.updateDoc<SessionDoc>(
+      `organizations/${ctx.organizationId}/sessions/${target.id}`,
+      {
+        startsAt: newStartsAt.toISOString(),
+        startsAtMs: newStartsAt.getTime(),
+        endsAt: newEndsAt.toISOString(),
+        endsAtMs: newEndsAt.getTime(),
         modality: input.modality,
         telehealthUrl,
         priceCents,
-        updatedAt: now,
-      })
-      .where(
-        and(
-          eq(sessions.id, target.id),
-          eq(sessions.organizationId, ctx.organizationId),
-        ),
-      );
+        updatedAt: nowIso,
+      },
+    );
 
     await auditLog(
       {
@@ -503,29 +464,27 @@ export async function updateSession(
         ipAddress: ctx.ipAddress,
         userAgent: ctx.userAgent,
       },
-      db,
+      store,
     );
 
     return { updatedCount: 1 };
   }
 
-  // THIS_AND_FOLLOWING: shift this and all subsequent SCHEDULED/CONFIRMED sessions in the same series
-  const following = await db
-    .select()
-    .from(sessions)
-    .where(
-      and(
-        eq(sessions.organizationId, ctx.organizationId),
-        eq(sessions.recurrenceRuleId, target.recurrenceRuleId),
-        gte(sessions.startsAt, target.startsAt),
-        inArray(sessions.status, ["SCHEDULED", "CONFIRMED"]),
-      ),
+  const allOrgSessions = await store.listCollection<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions`,
+  );
+  const following = allOrgSessions
+    .filter(
+      (row) =>
+        row.recurrenceRuleId === target.recurrenceRuleId &&
+        row.startsAtMs >= target.startsAtMs &&
+        (row.status === "SCHEDULED" || row.status === "CONFIRMED"),
     )
-    .orderBy(asc(sessions.startsAt));
+    .sort((a, b) => a.startsAtMs - b.startsAtMs);
 
-  const deltaMs = newStartsAt.getTime() - target.startsAt.getTime();
+  const deltaMs = newStartsAt.getTime() - target.startsAtMs;
   const planned = following.map((row) => {
-    const shiftedStart = new Date(row.startsAt.getTime() + deltaMs);
+    const shiftedStart = new Date(row.startsAtMs + deltaMs);
     const shiftedEnd = new Date(
       shiftedStart.getTime() + input.durationMin * 60_000,
     );
@@ -539,42 +498,34 @@ export async function updateSession(
       slots: planned.map((p) => ({ startsAt: p.startsAt, endsAt: p.endsAt })),
       excludeSessionIds: planned.map((p) => p.id),
     },
-    db,
+    store,
   );
 
   for (const item of planned) {
-    await db
-      .update(sessions)
-      .set({
-        startsAt: item.startsAt,
-        endsAt: item.endsAt,
+    await store.updateDoc<SessionDoc>(
+      `organizations/${ctx.organizationId}/sessions/${item.id}`,
+      {
+        startsAt: item.startsAt.toISOString(),
+        startsAtMs: item.startsAt.getTime(),
+        endsAt: item.endsAt.toISOString(),
+        endsAtMs: item.endsAt.getTime(),
         modality: input.modality,
         telehealthUrl,
         priceCents,
-        updatedAt: now,
-      })
-      .where(
-        and(
-          eq(sessions.id, item.id),
-          eq(sessions.organizationId, ctx.organizationId),
-        ),
-      );
+        updatedAt: nowIso,
+      },
+    );
   }
 
-  await db
-    .update(recurrenceRules)
-    .set({
+  await store.updateDoc<RecurrenceRuleDoc>(
+    `organizations/${ctx.organizationId}/recurrence_rules/${target.recurrenceRuleId}`,
+    {
       dayOfWeek: getDayOfWeekFromDateKey(input.date),
       startTimeLocal: `${input.startTime}:00`,
       durationMin: input.durationMin,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(recurrenceRules.id, target.recurrenceRuleId),
-        eq(recurrenceRules.organizationId, ctx.organizationId),
-      ),
-    );
+      updatedAt: nowIso,
+    },
+  );
 
   await auditLog(
     {
@@ -591,7 +542,7 @@ export async function updateSession(
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 
   return { updatedCount: planned.length };
@@ -601,37 +552,24 @@ export async function changeSessionStatus(
   ctx: SchedulingActorContext,
   sessionId: string,
   nextStatus: SessionStatus,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<void> {
   assertValidUuid(sessionId);
 
-  const [existing] = await db
-    .select({ id: sessions.id, status: sessions.status })
-    .from(sessions)
-    .where(
-      and(
-        eq(sessions.id, sessionId),
-        eq(sessions.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
-
+  const existing = await store.getDoc<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions/${sessionId}`,
+  );
   if (!existing) {
     throw new SessionNotFoundError();
   }
 
-  await db
-    .update(sessions)
-    .set({
+  await store.updateDoc<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions/${sessionId}`,
+    {
       status: nextStatus,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(sessions.id, sessionId),
-        eq(sessions.organizationId, ctx.organizationId),
-      ),
-    );
+      updatedAt: new Date().toISOString(),
+    },
+  );
 
   await auditLog(
     {
@@ -647,37 +585,24 @@ export async function changeSessionStatus(
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 }
 
-/**
- * Reschedules a session preserving full clinical history: marks original as RESCHEDULED,
- * creates a new SCHEDULED session at the requested slot, and links `rescheduledToSessionId`.
- */
 export async function rescheduleSession(
   ctx: SchedulingActorContext,
   sessionId: string,
   input: RescheduleSessionInput,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{ newSessionId: string }> {
   assertValidUuid(sessionId);
 
-  const [original] = await db
-    .select()
-    .from(sessions)
-    .where(
-      and(
-        eq(sessions.id, sessionId),
-        eq(sessions.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
-
+  const original = await store.getDoc<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions/${sessionId}`,
+  );
   if (!original) {
     throw new SessionNotFoundError();
   }
-
   if (original.status === "COMPLETED") {
     throw new InvalidSessionOperationError(
       "Não é possível remarcar uma sessão já marcada como realizada.",
@@ -686,9 +611,7 @@ export async function rescheduleSession(
 
   const originalDurationMin = Math.max(
     15,
-    Math.round(
-      (original.endsAt.getTime() - original.startsAt.getTime()) / 60_000,
-    ),
+    Math.round((original.endsAtMs - original.startsAtMs) / 60_000),
   );
   const durationMin = input.durationMin ?? originalDurationMin;
   const modality = input.modality ?? original.modality;
@@ -710,42 +633,45 @@ export async function rescheduleSession(
       slots: [{ startsAt: newStartsAt, endsAt: newEndsAt }],
       excludeSessionIds: [original.id],
     },
-    db,
+    store,
   );
 
-  const now = new Date();
+  const nowIso = new Date().toISOString();
   const newSessionId = crypto.randomUUID();
 
-  await db.insert(sessions).values({
-    id: newSessionId,
-    organizationId: original.organizationId,
-    patientId: original.patientId,
-    psychologistId: original.psychologistId,
-    recurrenceRuleId: original.recurrenceRuleId,
-    billingPackageId: original.billingPackageId,
-    startsAt: newStartsAt,
-    endsAt: newEndsAt,
-    modality,
-    telehealthUrl,
-    status: "SCHEDULED",
-    priceCents: original.priceCents,
-    createdAt: now,
-    updatedAt: now,
-  });
+  await store.setDoc<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions/${newSessionId}`,
+    {
+      id: newSessionId,
+      organizationId: original.organizationId,
+      patientId: original.patientId,
+      psychologistId: original.psychologistId,
+      recurrenceRuleId: original.recurrenceRuleId,
+      recurrenceFrequency: original.recurrenceFrequency,
+      billingPackageId: original.billingPackageId,
+      startsAt: newStartsAt.toISOString(),
+      startsAtMs: newStartsAt.getTime(),
+      endsAt: newEndsAt.toISOString(),
+      endsAtMs: newEndsAt.getTime(),
+      modality,
+      telehealthUrl,
+      status: "SCHEDULED",
+      priceCents: original.priceCents,
+      rescheduledToSessionId: null,
+      whatsappReminderSentAt: null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  );
 
-  await db
-    .update(sessions)
-    .set({
+  await store.updateDoc<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions/${original.id}`,
+    {
       status: "RESCHEDULED",
       rescheduledToSessionId: newSessionId,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(sessions.id, original.id),
-        eq(sessions.organizationId, ctx.organizationId),
-      ),
-    );
+      updatedAt: nowIso,
+    },
+  );
 
   await auditLog(
     {
@@ -762,7 +688,7 @@ export async function rescheduleSession(
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 
   return { newSessionId };
@@ -772,37 +698,24 @@ export async function cancelSession(
   ctx: SchedulingActorContext,
   sessionId: string,
   scope: "SINGLE" | "THIS_AND_FOLLOWING",
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{ canceledCount: number }> {
   assertValidUuid(sessionId);
 
-  const [target] = await db
-    .select()
-    .from(sessions)
-    .where(
-      and(
-        eq(sessions.id, sessionId),
-        eq(sessions.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
-
+  const target = await store.getDoc<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions/${sessionId}`,
+  );
   if (!target) {
     throw new SessionNotFoundError();
   }
 
-  const now = new Date();
+  const nowIso = new Date().toISOString();
 
   if (scope === "SINGLE" || !target.recurrenceRuleId) {
-    await db
-      .update(sessions)
-      .set({ status: "CANCELED", updatedAt: now })
-      .where(
-        and(
-          eq(sessions.id, target.id),
-          eq(sessions.organizationId, ctx.organizationId),
-        ),
-      );
+    await store.updateDoc<SessionDoc>(
+      `organizations/${ctx.organizationId}/sessions/${target.id}`,
+      { status: "CANCELED", updatedAt: nowIso },
+    );
 
     await auditLog(
       {
@@ -815,34 +728,33 @@ export async function cancelSession(
         ipAddress: ctx.ipAddress,
         userAgent: ctx.userAgent,
       },
-      db,
+      store,
     );
 
     return { canceledCount: 1 };
   }
 
-  const canceledRows = await db
-    .update(sessions)
-    .set({ status: "CANCELED", updatedAt: now })
-    .where(
-      and(
-        eq(sessions.organizationId, ctx.organizationId),
-        eq(sessions.recurrenceRuleId, target.recurrenceRuleId),
-        gte(sessions.startsAt, target.startsAt),
-        inArray(sessions.status, ["SCHEDULED", "CONFIRMED"]),
-      ),
-    )
-    .returning();
+  const allOrgSessions = await store.listCollection<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions`,
+  );
+  const toCancel = allOrgSessions.filter(
+    (row) =>
+      row.recurrenceRuleId === target.recurrenceRuleId &&
+      row.startsAtMs >= target.startsAtMs &&
+      (row.status === "SCHEDULED" || row.status === "CONFIRMED"),
+  );
 
-  await db
-    .update(recurrenceRules)
-    .set({ isActive: false, updatedAt: now })
-    .where(
-      and(
-        eq(recurrenceRules.id, target.recurrenceRuleId),
-        eq(recurrenceRules.organizationId, ctx.organizationId),
-      ),
+  for (const row of toCancel) {
+    await store.updateDoc<SessionDoc>(
+      `organizations/${ctx.organizationId}/sessions/${row.id}`,
+      { status: "CANCELED", updatedAt: nowIso },
     );
+  }
+
+  await store.updateDoc<RecurrenceRuleDoc>(
+    `organizations/${ctx.organizationId}/recurrence_rules/${target.recurrenceRuleId}`,
+    { isActive: false, updatedAt: nowIso },
+  );
 
   await auditLog(
     {
@@ -853,49 +765,39 @@ export async function cancelSession(
       resourceId: target.recurrenceRuleId,
       metadata: {
         scope: "THIS_AND_FOLLOWING",
-        canceledCount: canceledRows.length,
+        canceledCount: toCancel.length,
       },
       ipAddress: ctx.ipAddress,
       userAgent: ctx.userAgent,
     },
-    db,
+    store,
   );
 
-  return { canceledCount: canceledRows.length };
+  return { canceledCount: toCancel.length };
 }
 
 export async function markWhatsAppReminderSent(
   ctx: SchedulingActorContext,
   sessionId: string,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{ sentAt: Date }> {
   assertValidUuid(sessionId);
 
-  const [existing] = await db
-    .select({ id: sessions.id })
-    .from(sessions)
-    .where(
-      and(
-        eq(sessions.id, sessionId),
-        eq(sessions.organizationId, ctx.organizationId),
-      ),
-    )
-    .limit(1);
-
+  const existing = await store.getDoc<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions/${sessionId}`,
+  );
   if (!existing) {
     throw new SessionNotFoundError();
   }
 
   const sentAt = new Date();
-  await db
-    .update(sessions)
-    .set({ whatsappReminderSentAt: sentAt, updatedAt: sentAt })
-    .where(
-      and(
-        eq(sessions.id, sessionId),
-        eq(sessions.organizationId, ctx.organizationId),
-      ),
-    );
+  await store.updateDoc<SessionDoc>(
+    `organizations/${ctx.organizationId}/sessions/${sessionId}`,
+    {
+      whatsappReminderSentAt: sentAt.toISOString(),
+      updatedAt: sentAt.toISOString(),
+    },
+  );
 
   return { sentAt };
 }

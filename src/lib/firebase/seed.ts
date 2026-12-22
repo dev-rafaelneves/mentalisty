@@ -1,11 +1,21 @@
 import dotenv from "dotenv";
 dotenv.config({ path: ".env.local" });
 dotenv.config();
-import path from "node:path";
-import { closeDb, getDb, type MentalistyDb } from "./index";
-import { plans } from "./schema";
 
-export const DEFAULT_PLANS = [
+import path from "node:path";
+import { getStore, type MentalistyStore } from "./store";
+import type { PlanDoc } from "./types";
+
+interface PlanSeedItem {
+  slug: string;
+  name: string;
+  maxActivePatients: number | null;
+  maxMembers: number;
+  priceMonthlyCents: number;
+  isActive: boolean;
+}
+
+export const DEFAULT_PLANS: PlanSeedItem[] = [
   {
     slug: "beta_free",
     name: "Beta Fechado",
@@ -30,14 +40,20 @@ export const DEFAULT_PLANS = [
     priceMonthlyCents: 19900,
     isActive: true,
   },
-] as const;
+];
 
-export async function seedPlans(db: MentalistyDb = getDb()): Promise<void> {
+export async function seedPlans(
+  store: MentalistyStore = getStore(),
+): Promise<void> {
+  const now = new Date().toISOString();
   for (const plan of DEFAULT_PLANS) {
-    await db
-      .insert(plans)
-      .values(plan)
-      .onConflictDoNothing({ target: plans.slug });
+    const existing = await store.getDoc<PlanDoc>(`plans/${plan.slug}`);
+    if (!existing) {
+      await store.setDoc<PlanDoc>(`plans/${plan.slug}`, {
+        ...plan,
+        createdAt: now,
+      });
+    }
   }
 }
 
@@ -48,13 +64,11 @@ const isMain =
 
 if (isMain) {
   seedPlans()
-    .then(async () => {
-      console.log("[db:seed] Default plans seeded successfully.");
-      await closeDb();
+    .then(() => {
+      console.log("[db:seed] Default plans seeded in Firestore/store successfully.");
     })
-    .catch(async (err) => {
+    .catch((err) => {
       console.error("[db:seed] Failed to seed plans:", err);
-      await closeDb();
       process.exit(1);
     });
 }

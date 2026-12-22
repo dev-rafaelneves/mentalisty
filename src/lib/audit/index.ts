@@ -1,6 +1,6 @@
-import { desc, eq } from "drizzle-orm";
-import { getDb, type MentalistyDb } from "@/lib/db";
-import { auditLogs } from "@/lib/db/schema";
+import crypto from "node:crypto";
+import { getStore, type MentalistyStore } from "@/lib/firebase/store";
+import type { AuditLogDoc } from "@/lib/firebase/types";
 
 export type AuditAction =
   | "USER_SIGNED_UP"
@@ -73,7 +73,9 @@ export function sanitizeAuditMetadata(
           : value;
     } else if (Array.isArray(value)) {
       clean[key] = value.slice(0, 20).map((item) =>
-        typeof item === "string" || typeof item === "number" || typeof item === "boolean"
+        typeof item === "string" ||
+        typeof item === "number" ||
+        typeof item === "boolean"
           ? item
           : "[OBJECT]",
       );
@@ -98,9 +100,13 @@ export interface AuditLogInput {
 
 export async function auditLog(
   input: AuditLogInput,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<void> {
-  await db.insert(auditLogs).values({
+  const id = crypto.randomUUID();
+  const now = new Date();
+
+  const doc: AuditLogDoc = {
+    id,
     organizationId: input.organizationId,
     actorUserId: input.actorUserId ?? null,
     action: input.action,
@@ -109,27 +115,36 @@ export async function auditLog(
     metadata: sanitizeAuditMetadata(input.metadata),
     ipAddress: input.ipAddress ? input.ipAddress.slice(0, 45) : null,
     userAgent: input.userAgent ? input.userAgent.slice(0, 512) : null,
-  });
+    createdAt: now.toISOString(),
+    createdAtMs: now.getTime(),
+  };
+
+  await store.setDoc<AuditLogDoc>(
+    `organizations/${input.organizationId}/audit_logs/${id}`,
+    doc,
+  );
 }
 
 export async function listRecentAuditLogs(
   organizationId: string,
   limit = 25,
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ) {
-  return db
-    .select({
-      id: auditLogs.id,
-      action: auditLogs.action,
-      resourceType: auditLogs.resourceType,
-      resourceId: auditLogs.resourceId,
-      actorUserId: auditLogs.actorUserId,
-      metadata: auditLogs.metadata,
-      ipAddress: auditLogs.ipAddress,
-      createdAt: auditLogs.createdAt,
-    })
-    .from(auditLogs)
-    .where(eq(auditLogs.organizationId, organizationId))
-    .orderBy(desc(auditLogs.createdAt))
-    .limit(limit);
+  const rows = await store.listCollection<AuditLogDoc>(
+    `organizations/${organizationId}/audit_logs`,
+  );
+
+  return rows
+    .sort((a, b) => b.createdAtMs - a.createdAtMs)
+    .slice(0, limit)
+    .map((entry) => ({
+      id: entry.id,
+      action: entry.action,
+      resourceType: entry.resourceType,
+      resourceId: entry.resourceId,
+      actorUserId: entry.actorUserId,
+      metadata: entry.metadata,
+      ipAddress: entry.ipAddress,
+      createdAt: new Date(entry.createdAt),
+    }));
 }

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { ensureDatabaseReady } from "@/lib/db/bootstrap";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
   IntakeTokenError,
@@ -20,7 +19,6 @@ export async function POST(
   context: { params: Promise<{ token: string }> },
 ) {
   try {
-    await ensureDatabaseReady();
     const { token } = await context.params;
     const ipAddress = extractClientIp(request);
 

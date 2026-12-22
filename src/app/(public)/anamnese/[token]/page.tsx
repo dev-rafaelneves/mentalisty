@@ -2,7 +2,6 @@ import { CheckCircle2, Clock, ShieldAlert } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { PublicIntakeForm } from "@/components/public-intake-form";
 import { Badge, Card, CardBody } from "@/components/ui/primitives";
-import { ensureDatabaseReady } from "@/lib/db/bootstrap";
 import { validatePublicIntakeToken } from "@/modules/patients/service";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +11,6 @@ export default async function PublicAnamnesisPage({
 }: {
   params: Promise<{ token: string }>;
 }) {
-  await ensureDatabaseReady();
   const { token } = await params;
   const validation = await validatePublicIntakeToken(token);
 

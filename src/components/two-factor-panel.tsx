@@ -11,7 +11,6 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
 import {
   AlertBanner,
   Badge,
@@ -30,53 +29,45 @@ export function TwoFactorPanel({
 }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(initialEnabled);
-  const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [totpUri, setTotpUri] = useState<string | null>(null);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [step, setStep] = useState<"idle" | "setup" | "disable">("idle");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function recordAudit(event: "TWO_FACTOR_ENABLED" | "TWO_FACTOR_DISABLED") {
-    await fetch("/api/security/audit-2fa", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event }),
-    }).catch(() => {});
-  }
-
-  async function handleStartEnable(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleStartEnable() {
     setError(null);
     setNotice(null);
     setLoading(true);
 
     try {
-      const res = await authClient.twoFactor.enable({ password });
-      const totpData =
-        res.data && "totpURI" in res.data ? res.data : null;
+      const res = await fetch("/api/auth/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start" }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        totpURI?: string;
+        backupCodes?: string[];
+        error?: string;
+      };
 
-      if (res.error || !totpData?.totpURI) {
-        setError(
-          res.error?.message ||
-            "Senha incorreta ou não foi possível iniciar a configuração do 2FA.",
-        );
+      if (!res.ok || !data.totpURI) {
+        setError(data.error || "Não foi possível iniciar a configuração do 2FA.");
         setLoading(false);
         return;
       }
 
-      const dataUrl = await QRCode.toDataURL(totpData.totpURI, {
+      const dataUrl = await QRCode.toDataURL(data.totpURI, {
         width: 220,
         margin: 1,
       });
 
-      setTotpUri(totpData.totpURI);
       setQrDataUrl(dataUrl);
-      setBackupCodes(totpData.backupCodes ?? []);
-      setPassword("");
+      setBackupCodes(data.backupCodes ?? []);
       setStep("setup");
     } catch {
       setError("Erro ao gerar chave TOTP.");
@@ -91,24 +82,23 @@ export function TwoFactorPanel({
     setLoading(true);
 
     try {
-      const res = await authClient.twoFactor.verifyTotp({
-        code: totpCode.trim(),
+      const res = await fetch("/api/auth/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "confirm", code: totpCode.trim() }),
       });
-      if (res.error) {
-        setError(
-          res.error.message ||
-            "Código TOTP inválido. Confira o horário do seu celular e tente novamente.",
-        );
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+
+      if (!res.ok) {
+        setError(data.error || "Código TOTP inválido.");
         setLoading(false);
         return;
       }
 
-      await recordAudit("TWO_FACTOR_ENABLED");
       setEnabled(true);
       setStep("idle");
       setTotpCode("");
       setQrDataUrl(null);
-      setTotpUri(null);
       setNotice(
         "Autenticação em 2 etapas (2FA) ativada! Guarde seus códigos de recuperação em local seguro.",
       );
@@ -120,23 +110,25 @@ export function TwoFactorPanel({
     }
   }
 
-  async function handleDisable(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleDisable() {
     setError(null);
     setLoading(true);
 
     try {
-      const res = await authClient.twoFactor.disable({ password });
-      if (res.error) {
-        setError(res.error.message || "Senha incorreta.");
+      const res = await fetch("/api/auth/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "disable" }),
+      });
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string };
+        setError(data.error || "Não foi possível desativar o 2FA.");
         setLoading(false);
         return;
       }
 
-      await recordAudit("TWO_FACTOR_DISABLED");
       setEnabled(false);
       setStep("idle");
-      setPassword("");
       setBackupCodes([]);
       setNotice("Autenticação em 2 etapas desativada.");
       router.refresh();
@@ -166,8 +158,8 @@ export function TwoFactorPanel({
           </Badge>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          Adicione uma camada extra de proteção ao acesso dos seus prontuários usando
-          Google Authenticator, Authy ou 1Password.
+          Segredo TOTP cifrado com AES-256-GCM no Cloud Firestore (compatível com Google
+          Authenticator, Authy e 1Password, sem exigir Identity Platform).
         </p>
       </CardHeader>
 
@@ -212,25 +204,14 @@ export function TwoFactorPanel({
         ) : null}
 
         {!enabled && step === "idle" ? (
-          <form onSubmit={handleStartEnable} className="max-w-md space-y-3">
-            <div>
-              <FieldLabel htmlFor="enable2faPassword">
-                Confirme sua senha atual para gerar o QR Code
-              </FieldLabel>
-              <Input
-                id="enable2faPassword"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Sua senha atual"
-              />
-            </div>
-            <Button type="submit" disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
-              Configurar 2FA agora
-            </Button>
-          </form>
+          <Button type="button" onClick={handleStartEnable} disabled={loading}>
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <KeyRound className="h-4 w-4" />
+            )}
+            Configurar 2FA agora
+          </Button>
         ) : null}
 
         {step === "setup" && qrDataUrl ? (
@@ -242,11 +223,9 @@ export function TwoFactorPanel({
                 alt="QR Code para aplicativo autenticador 2FA"
                 className="h-48 w-48 rounded-lg bg-white p-2 border border-border"
               />
-              {totpUri ? (
-                <p className="text-[11px] text-muted-foreground break-all text-center">
-                  Escaneie com seu app autenticador.
-                </p>
-              ) : null}
+              <p className="text-[11px] text-muted-foreground text-center">
+                Escaneie com seu app autenticador.
+              </p>
             </div>
 
             <form onSubmit={handleVerifyEnable} className="space-y-4">
@@ -301,36 +280,31 @@ export function TwoFactorPanel({
         ) : null}
 
         {enabled && step === "disable" ? (
-          <form onSubmit={handleDisable} className="max-w-md space-y-3">
-            <div>
-              <FieldLabel htmlFor="disable2faPassword">
-                Digite sua senha para confirmar a desativação do 2FA
-              </FieldLabel>
-              <Input
-                id="disable2faPassword"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
+          <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 space-y-3">
+            <p className="text-sm text-red-950">
+              Tem certeza que deseja desativar a autenticação em duas etapas (2FA)?
+            </p>
             <div className="flex items-center gap-2">
-              <Button type="submit" variant="danger" disabled={loading}>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                disabled={loading}
+                onClick={handleDisable}
+              >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Confirmar desativação
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => {
-                  setStep("idle");
-                  setPassword("");
-                }}
+                size="sm"
+                onClick={() => setStep("idle")}
               >
                 Cancelar
               </Button>
             </div>
-          </form>
+          </div>
         ) : null}
       </CardBody>
     </Card>

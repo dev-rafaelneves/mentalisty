@@ -1,10 +1,16 @@
-import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getAuth } from "@/lib/auth";
-import { getDb, type MentalistyDb } from "@/lib/db";
-import { ensureDatabaseReady } from "@/lib/db/bootstrap";
-import { member, organization, session as authSessionTable } from "@/lib/db/schema";
+import {
+  isSessionTwoFactorVerified,
+  SESSION_COOKIE_NAME,
+  verifySessionCookieValue,
+} from "@/lib/auth/session-cookie";
+import { getStore, type MentalistyStore } from "@/lib/firebase/store";
+import type {
+  OrganizationDoc,
+  OrganizationMemberDoc,
+  UserDoc,
+} from "@/lib/firebase/types";
 import { ensurePersonalOrganizationForUser } from "@/modules/organizations/service";
 
 export interface SessionContext {
@@ -13,7 +19,8 @@ export interface SessionContext {
   userName: string;
   emailVerified: boolean;
   twoFactorEnabled: boolean;
-  sessionId: string;
+  twoFactorVerified: boolean;
+  sessionHash: string;
   organizationId: string;
   organizationName: string;
   role: string;
@@ -28,6 +35,13 @@ export class UnauthorizedError extends Error {
   }
 }
 
+export class TwoFactorPendingError extends Error {
+  constructor(message = "Verificação em 2 etapas pendente.") {
+    super(message);
+    this.name = "TwoFactorPendingError";
+  }
+}
+
 export class ForbiddenTenantError extends Error {
   constructor(message = "Usuário não pertence à organização ativa.") {
     super(message);
@@ -39,102 +53,159 @@ export async function resolveTenantMembership(
   params: {
     userId: string;
     userName: string;
-    sessionId: string;
+    userEmail?: string;
     activeOrganizationId?: string | null;
   },
-  db: MentalistyDb = getDb(),
+  store: MentalistyStore = getStore(),
 ): Promise<{ organizationId: string; organizationName: string; role: string }> {
   let orgId = params.activeOrganizationId ?? null;
 
   if (!orgId) {
     const ensured = await ensurePersonalOrganizationForUser(
-      { userId: params.userId, userName: params.userName },
-      db,
+      {
+        userId: params.userId,
+        userName: params.userName,
+        userEmail: params.userEmail,
+      },
+      store,
     );
     orgId = ensured.organizationId;
-
-    await db
-      .update(authSessionTable)
-      .set({ activeOrganizationId: orgId })
-      .where(eq(authSessionTable.id, params.sessionId));
   }
 
-  const [membership] = await db
-    .select({
-      organizationId: member.organizationId,
-      role: member.role,
-      organizationName: organization.name,
-    })
-    .from(member)
-    .innerJoin(organization, eq(member.organizationId, organization.id))
-    .where(and(eq(member.organizationId, orgId), eq(member.userId, params.userId)))
-    .limit(1);
-
+  const membership = await store.getDoc<OrganizationMemberDoc>(
+    `organizations/${orgId}/members/${params.userId}`,
+  );
   if (!membership) {
     throw new ForbiddenTenantError();
   }
 
-  return membership;
+  const orgDoc = await store.getDoc<OrganizationDoc>(`organizations/${orgId}`);
+  if (!orgDoc) {
+    throw new ForbiddenTenantError();
+  }
+
+  return {
+    organizationId: orgDoc.id,
+    organizationName: orgDoc.name,
+    role: membership.role,
+  };
 }
 
-export async function getOptionalSessionContext(): Promise<SessionContext | null> {
-  await ensureDatabaseReady();
-  const reqHeaders = await headers();
-  const result = await getAuth().api.getSession({
-    headers: reqHeaders,
-  });
+export async function getOptionalSessionContext(options?: {
+  allowPendingTwoFactor?: boolean;
+}): Promise<SessionContext | null> {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!sessionCookie) return null;
 
-  if (!result?.session || !result?.user) {
+  const store = getStore();
+  const verified = await verifySessionCookieValue(sessionCookie, store);
+  if (!verified) return null;
+
+  const userDoc = await store.getDoc<UserDoc>(`users/${verified.uid}`);
+  const twoFactorEnabled = Boolean(userDoc?.twoFactorEnabled);
+  const twoFactorVerified = twoFactorEnabled
+    ? await isSessionTwoFactorVerified(verified.sessionHash, verified.uid, store)
+    : true;
+
+  if (twoFactorEnabled && !twoFactorVerified && !options?.allowPendingTwoFactor) {
     return null;
   }
 
-  const membership = await resolveTenantMembership({
-    userId: result.user.id,
-    userName: result.user.name,
-    sessionId: result.session.id,
-    activeOrganizationId:
-      (result.session as { activeOrganizationId?: string | null })
-        .activeOrganizationId ?? null,
-  });
+  const membership = await resolveTenantMembership(
+    {
+      userId: verified.uid,
+      userName: verified.name,
+      userEmail: verified.email,
+      activeOrganizationId: userDoc?.activeOrganizationId ?? null,
+    },
+    store,
+  );
 
+  const reqHeaders = await headers();
   const forwardedFor = reqHeaders.get("x-forwarded-for");
   const ipAddress =
     forwardedFor?.split(",")[0]?.trim() ||
     reqHeaders.get("x-real-ip") ||
-    result.session.ipAddress ||
     null;
 
   return {
-    userId: result.user.id,
-    userEmail: result.user.email,
-    userName: result.user.name,
-    emailVerified: Boolean(result.user.emailVerified),
-    twoFactorEnabled: Boolean(
-      (result.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled,
-    ),
-    sessionId: result.session.id,
+    userId: verified.uid,
+    userEmail: verified.email,
+    userName: verified.name,
+    emailVerified: verified.emailVerified,
+    twoFactorEnabled,
+    twoFactorVerified,
+    sessionHash: verified.sessionHash,
     organizationId: membership.organizationId,
     organizationName: membership.organizationName,
     role: membership.role,
     ipAddress,
-    userAgent: reqHeaders.get("user-agent") || result.session.userAgent || null,
+    userAgent: reqHeaders.get("user-agent") || null,
   };
 }
 
 /**
- * Enforces an authenticated session with verified active organization membership.
- * In Server Components (`redirectOnUnauth: true`), redirects to `/entrar`.
- * In Server Actions / Route Handlers (`redirectOnUnauth: false`), throws UnauthorizedError.
+ * Enforces an authenticated session with verified 2FA (when enabled) and active organization membership.
  */
 export async function requireSessionContext(options?: {
   redirectOnUnauth?: boolean;
+  allowPendingTwoFactor?: boolean;
 }): Promise<SessionContext> {
-  const ctx = await getOptionalSessionContext();
-  if (!ctx) {
-    if (options?.redirectOnUnauth) {
-      redirect("/entrar");
-    }
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!sessionCookie) {
+    if (options?.redirectOnUnauth) redirect("/entrar");
     throw new UnauthorizedError();
   }
-  return ctx;
+
+  const store = getStore();
+  const verified = await verifySessionCookieValue(sessionCookie, store);
+  if (!verified) {
+    if (options?.redirectOnUnauth) redirect("/entrar");
+    throw new UnauthorizedError();
+  }
+
+  const userDoc = await store.getDoc<UserDoc>(`users/${verified.uid}`);
+  const twoFactorEnabled = Boolean(userDoc?.twoFactorEnabled);
+  const twoFactorVerified = twoFactorEnabled
+    ? await isSessionTwoFactorVerified(verified.sessionHash, verified.uid, store)
+    : true;
+
+  if (twoFactorEnabled && !twoFactorVerified && !options?.allowPendingTwoFactor) {
+    if (options?.redirectOnUnauth) redirect("/verificar-2fa");
+    throw new TwoFactorPendingError();
+  }
+
+  const membership = await resolveTenantMembership(
+    {
+      userId: verified.uid,
+      userName: verified.name,
+      userEmail: verified.email,
+      activeOrganizationId: userDoc?.activeOrganizationId ?? null,
+    },
+    store,
+  );
+
+  const reqHeaders = await headers();
+  const forwardedFor = reqHeaders.get("x-forwarded-for");
+  const ipAddress =
+    forwardedFor?.split(",")[0]?.trim() ||
+    reqHeaders.get("x-real-ip") ||
+    null;
+
+  return {
+    userId: verified.uid,
+    userEmail: verified.email,
+    userName: verified.name,
+    emailVerified: verified.emailVerified,
+    twoFactorEnabled,
+    twoFactorVerified,
+    sessionHash: verified.sessionHash,
+    organizationId: membership.organizationId,
+    organizationName: membership.organizationName,
+    role: membership.role,
+    ipAddress,
+    userAgent: reqHeaders.get("user-agent") || null,
+  };
 }

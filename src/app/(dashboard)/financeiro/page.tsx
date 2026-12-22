@@ -23,8 +23,8 @@ export default function FinancePage() {
             Estrutura pronta para a Fase 4
           </h2>
           <p className="mx-auto max-w-md text-sm text-muted-foreground">
-            As tabelas de pacotes, lançamentos financeiros e marcação do Receita Saúde já estão
-            criadas nas migrations do banco.
+            As coleções de pacotes, lançamentos financeiros e marcação do Receita Saúde já estão
+            modeladas no Cloud Firestore com índices preparados.
           </p>
         </CardBody>
       </Card>

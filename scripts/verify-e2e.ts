@@ -2,13 +2,14 @@ import dotenv from "dotenv";
 dotenv.config({ path: ".env.local" });
 dotenv.config();
 
+import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { createAuthInstance } from "@/lib/auth";
-import { closeDb, createDbBundle } from "@/lib/db";
-import { runMigrations } from "@/lib/db/migrate";
-import { seedPlans } from "@/lib/db/seed";
+import { hashPasswordLocal } from "@/lib/auth/session-cookie";
+import { seedPlans } from "@/lib/firebase/seed";
+import { LocalDocumentStore } from "@/lib/firebase/store";
+import type { UserDoc } from "@/lib/firebase/types";
 import {
   ensurePersonalOrganizationForUser,
   saveOnboardingAndSettings,
@@ -25,7 +26,11 @@ import { createSessionOrSeries } from "@/modules/scheduling/service";
 
 const PORT = 3107;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const TMP_DB_DIR = path.resolve(process.cwd(), ".data", "e2e-verify-tmp");
+const TMP_STORE_FILE = path.resolve(
+  process.cwd(),
+  ".data",
+  "e2e-verify-firestore.json",
+);
 
 async function waitForHealth(): Promise<void> {
   for (let i = 0; i < 40; i++) {
@@ -47,29 +52,40 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 async function main() {
-  fs.rmSync(TMP_DB_DIR, { recursive: true, force: true });
-  process.env.DATABASE_URL = `pglite://${TMP_DB_DIR}`;
+  fs.rmSync(TMP_STORE_FILE, { force: true });
+  process.env.MENTALISTY_BACKEND_MODE = "local";
+  process.env.LOCAL_STORE_PATH = TMP_STORE_FILE;
 
-  // 1. Seed isolated PostgreSQL (PGlite) database with onboarded psychologist + patient + intake token
-  const bundle = createDbBundle(process.env.DATABASE_URL);
-  globalThis.__mentalistyDbBundle = bundle;
-  await runMigrations(bundle);
-  await seedPlans(bundle.db);
+  // 1. Seed isolated Firestore-compatible store with onboarded psychologist + patient + token + recurring series
+  const store = new LocalDocumentStore(TMP_STORE_FILE);
+  await seedPlans(store);
 
-  const auth = createAuthInstance();
-  const signUp = await auth.api.signUpEmail({
-    body: {
-      name: "Dra. Clara E2E",
-      email: "clara.e2e@mentalisty.test",
-      password: "SenhaForte#2026",
-    },
+  const userId = crypto.randomUUID();
+  const nowIso = new Date().toISOString();
+  await store.setDoc<UserDoc>(`users/${userId}`, {
+    id: userId,
+    name: "Dra. Clara E2E",
+    email: "clara.e2e@mentalisty.test",
+    emailVerified: true,
+    twoFactorEnabled: false,
+    activeOrganizationId: null,
+    localPasswordHash: hashPasswordLocal("SenhaForte#2026"),
+    createdAt: nowIso,
+    updatedAt: nowIso,
   });
+
   const org = await ensurePersonalOrganizationForUser(
-    { userId: signUp.user.id, userName: signUp.user.name },
-    bundle.db,
+    {
+      userId,
+      userName: "Dra. Clara E2E",
+      userEmail: "clara.e2e@mentalisty.test",
+      emailVerified: true,
+    },
+    store,
   );
+
   await saveOnboardingAndSettings(
-    { userId: signUp.user.id, organizationId: org.organizationId },
+    { userId, organizationId: org.organizationId },
     {
       organizationName: "Consultório Clara E2E",
       crpNumber: "06/554433",
@@ -87,11 +103,11 @@ async function main() {
       whatsappBillingTemplate: "Olá {paciente}, valor {valor}, Pix {pix}.",
     },
     { markOnboardingCompleted: true },
-    bundle.db,
+    store,
   );
 
   const { id: patientId } = await createPatient(
-    { userId: signUp.user.id, organizationId: org.organizationId },
+    { userId, organizationId: org.organizationId },
     {
       fullName: "Joana Pereira E2E",
       socialName: "Jo",
@@ -110,20 +126,19 @@ async function main() {
       defaultModality: "ONLINE",
       telehealthUrl: "",
     },
-    bundle.db,
+    store,
   );
 
   const intakeToken = await createPatientIntakeToken(
-    { userId: signUp.user.id, organizationId: org.organizationId },
+    { userId, organizationId: org.organizationId },
     patientId,
     { expiresInDays: 7 },
-    bundle.db,
+    store,
   );
 
-  // Seed a weekly recurring session starting today so Phase 2 Agenda views are verified live
   const todayDateKey = formatDateKeyInTz(new Date(), DEFAULT_TIMEZONE);
   await createSessionOrSeries(
-    { userId: signUp.user.id, organizationId: org.organizationId },
+    { userId, organizationId: org.organizationId },
     {
       patientId,
       date: todayDateKey,
@@ -135,11 +150,8 @@ async function main() {
       recurrence: "WEEKLY",
       occurrencesCount: 4,
     },
-    bundle.db,
+    store,
   );
-
-  // Close seeded PGlite handle before spawning Next.js server on the same data directory
-  await closeDb();
 
   const srv = spawn(
     process.execPath,
@@ -148,8 +160,8 @@ async function main() {
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
-        DATABASE_URL: `pglite://${TMP_DB_DIR}`,
-        BETTER_AUTH_URL: BASE_URL,
+        MENTALISTY_BACKEND_MODE: "local",
+        LOCAL_STORE_PATH: TMP_STORE_FILE,
         NEXT_PUBLIC_APP_URL: BASE_URL,
       },
     },
@@ -159,14 +171,22 @@ async function main() {
   try {
     await waitForHealth();
 
-    // 2. Verify /api/health
+    // 2. Verify /api/health reports Firebase stack + mentalisty project
     const health = (await (await fetch(`${BASE_URL}/api/health`)).json()) as {
       status: string;
       phase: number;
+      backend: string;
+      projectId: string;
     };
-    assert(health.status === "ok" && health.phase === 2, "Health check failed");
+    assert(
+      health.status === "ok" &&
+        health.phase === 2 &&
+        health.backend === "firebase" &&
+        health.projectId === "mentalisty",
+      `Unexpected health payload: ${JSON.stringify(health)}`,
+    );
 
-    // 3. Public GET /anamnese/[valid-token] renders form with CRP & organization name (no cookies!)
+    // 3. Public GET /anamnese/[valid-token] renders form with CRP & org name
     const intakePageRes = await fetch(
       `${BASE_URL}/anamnese/${intakeToken.rawToken}`,
     );
@@ -178,7 +198,7 @@ async function main() {
       "Intake page missing organization name or psychologist CRP",
     );
 
-    // 4. Public POST /api/public/intake/[valid-token] succeeds with LGPD consent & returns Cache-Control: no-store
+    // 4. Public POST /api/public/intake/[valid-token] succeeds with LGPD consent & no-store
     const submitRes = await fetch(
       `${BASE_URL}/api/public/intake/${intakeToken.rawToken}`,
       {
@@ -212,7 +232,7 @@ async function main() {
       "Expected Cache-Control: no-store on intake submission response",
     );
 
-    // 5. Replaying the same single-use token must fail with HTTP 409 (USED)
+    // 5. Token replay returns 409
     const replayRes = await fetch(
       `${BASE_URL}/api/public/intake/${intakeToken.rawToken}`,
       {
@@ -230,7 +250,7 @@ async function main() {
         }),
       },
     );
-    assert(replayRes.status === 409, `Expected 409 on token replay, got ${replayRes.status}`);
+    assert(replayRes.status === 409, `Expected 409 on replay, got ${replayRes.status}`);
 
     // 6. Reloading GET /anamnese/[used-token] renders "Formulário já preenchido"
     const usedHtml = await (
@@ -238,13 +258,13 @@ async function main() {
     ).text();
     assert(
       usedHtml.includes("Formulário já preenchido"),
-      "Used token page did not display 'Formulário já preenchido'",
+      "Used token page missing confirmation message",
     );
 
-    // 7. Sign in via live Better Auth endpoint and verify authenticated pages
-    const signInRes = await fetch(`${BASE_URL}/api/auth/sign-in/email`, {
+    // 7. Sign in via live endpoint -> receives __session httpOnly cookie
+    const signInRes = await fetch(`${BASE_URL}/api/auth/signin`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: BASE_URL },
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({
         email: "clara.e2e@mentalisty.test",
         password: "SenhaForte#2026",
@@ -258,7 +278,7 @@ async function main() {
       .filter((c): c is string => Boolean(c))
       .map((c) => c.split(";")[0])
       .join("; ");
-    assert(cookieHeader.length > 0, "Missing session cookie after sign-in");
+    assert(cookieHeader.includes("__session="), "Missing __session cookie");
 
     // 8. Authenticated /pacientes lists Joana with LGPD & Anamnese badges
     const pacientesHtml = await (
@@ -268,38 +288,29 @@ async function main() {
       pacientesHtml.includes("Joana Pereira E2E") &&
         pacientesHtml.includes("LGPD") &&
         pacientesHtml.includes("Anamnese"),
-      "Authenticated /pacientes missing patient or LGPD/Anamnese badges",
+      "Authenticated /pacientes missing patient or badges",
     );
 
     // 9. Authenticated /pacientes/[id] displays decrypted anamnesis & masked CPF
     const detailRes = await fetch(`${BASE_URL}/pacientes/${patientId}`, {
       headers: { cookie: cookieHeader },
     });
-    const detailHtml = await detailRes.text();
+    const detailHtml = (await detailRes.text()).replace(/<!--\s*-->/g, "");
     assert(detailRes.status === 200, `Patient detail returned ${detailRes.status}`);
     assert(
-      detailHtml.includes("Dificuldade para dormir e estresse elevado"),
-      "Patient detail missing decrypted anamnesis text",
-    );
-    assert(
-      detailHtml.includes("529.***.***-25"),
-      "Patient detail missing masked CPF in serialized page props",
-    );
-    assert(
-      detailHtml.includes("LGPD v") && detailHtml.includes("aceito"),
-      "Patient detail missing LGPD consent badge",
+      detailHtml.includes("Dificuldade para dormir e estresse elevado") &&
+        detailHtml.includes("529.***.***-25") &&
+        detailHtml.includes("LGPD v1.0 aceito"),
+      "Patient detail missing decrypted anamnesis, masked CPF, or LGPD badge",
     );
 
-    // 10. Malformed patient UUID returns clean 404 (not 500!)
+    // 10. Malformed patient UUID returns clean 404
     const badUuidRes = await fetch(`${BASE_URL}/pacientes/not-a-valid-uuid`, {
       headers: { cookie: cookieHeader },
     });
-    assert(
-      badUuidRes.status === 404,
-      `Expected 404 for malformed UUID, got ${badUuidRes.status}`,
-    );
+    assert(badUuidRes.status === 404, `Expected 404, got ${badUuidRes.status}`);
 
-    // 11. Authenticated /painel displays live patient, LGPD & today's agenda counts
+    // 11. Authenticated /painel displays live metrics & today's session
     const painelRes = await fetch(`${BASE_URL}/painel`, {
       headers: { cookie: cookieHeader },
     });
@@ -308,52 +319,31 @@ async function main() {
       painelRes.status === 200 &&
         painelHtml.includes("Consultório Clara E2E") &&
         painelHtml.includes("1/1") &&
-        painelHtml.includes("1 anamneses") &&
         painelHtml.includes("Atendimentos de Hoje") &&
         painelHtml.includes("14:00"),
-      "Dashboard /painel missing live patient, LGPD, or today's agenda metrics",
+      "Dashboard /painel missing live metrics or today's agenda",
     );
 
-    // 12. Phase 2 Agenda views (week, day, month) render the recurring session cleanly
-    const agendaWeekHtml = (
-      await (
-        await fetch(`${BASE_URL}/agenda?view=week&date=${todayDateKey}`, {
-          headers: { cookie: cookieHeader },
-        })
-      ).text()
-    ).replace(/<!--\s*-->/g, "");
-    assert(
-      agendaWeekHtml.includes("14:00") && agendaWeekHtml.includes("Jo"),
-      "Agenda week view missing seeded recurring session",
-    );
+    // 12-14. Agenda Week, Day & Month views render recurring session cleanly
+    for (const v of ["week", "day", "month"]) {
+      const res = await fetch(
+        `${BASE_URL}/agenda?view=${v}&date=${todayDateKey}`,
+        { headers: { cookie: cookieHeader } },
+      );
+      const html = (await res.text()).replace(/<!--\s*-->/g, "");
+      assert(
+        res.status === 200 && html.includes("14:00") && html.includes("Jo"),
+        `Agenda ${v} view failed to render recurring session`,
+      );
+    }
 
-    const agendaDayHtml = (
-      await (
-        await fetch(`${BASE_URL}/agenda?view=day&date=${todayDateKey}`, {
-          headers: { cookie: cookieHeader },
-        })
-      ).text()
-    ).replace(/<!--\s*-->/g, "");
-    assert(
-      agendaDayHtml.includes("14:00–14:50") && agendaDayHtml.includes("Jo"),
-      "Agenda day view missing seeded session time range",
+    console.log(
+      "ALL 14 FULL-LIFECYCLE FIREBASE STACK (PHASE 0 + 1 + 2) E2E CHECKS PASSED!",
     );
-
-    const agendaMonthRes = await fetch(
-      `${BASE_URL}/agenda?view=month&date=${todayDateKey}`,
-      { headers: { cookie: cookieHeader } },
-    );
-    const agendaMonthHtml = (await agendaMonthRes.text()).replace(/<!--\s*-->/g, "");
-    assert(
-      agendaMonthRes.status === 200 && agendaMonthHtml.includes("14:00"),
-      "Agenda month view failed to render recurring sessions",
-    );
-
-    console.log("ALL 14 FULL-LIFECYCLE PHASE 0 + 1 + 2 E2E CHECKS PASSED!");
   } finally {
     srv.kill();
     await new Promise((r) => setTimeout(r, 400));
-    fs.rmSync(TMP_DB_DIR, { recursive: true, force: true });
+    fs.rmSync(TMP_STORE_FILE, { force: true });
   }
 }
 

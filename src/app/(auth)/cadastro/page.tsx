@@ -3,8 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  updateProfile,
+} from "firebase/auth";
 import { Loader2, Sparkles } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import {
   AlertBanner,
   Button,
@@ -39,26 +44,64 @@ export default function SignUpPage() {
 
     setLoading(true);
     try {
-      const res = await authClient.signUp.email({
-        name: name.trim(),
-        email: email.trim(),
+      const modeRes = await fetch("/api/auth/mode");
+      const { mode } = (await modeRes.json()) as { mode: "firebase" | "local" };
+
+      if (mode === "local") {
+        const res = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+          }),
+        });
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok) {
+          setError(data.error || "Não foi possível criar sua conta.");
+          setLoading(false);
+          return;
+        }
+        router.push("/onboarding");
+        router.refresh();
+        return;
+      }
+
+      const auth = getFirebaseClientAuth();
+      const credential = await createUserWithEmailAndPassword(
+        auth,
+        email.trim(),
         password,
-        callbackURL: "/onboarding",
+      );
+      await updateProfile(credential.user, { displayName: name.trim() });
+      sendEmailVerification(credential.user).catch(() => {});
+
+      const idToken = await credential.user.getIdToken(true);
+      const sessionRes = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken, displayName: name.trim() }),
       });
 
-      if (res.error) {
-        setError(
-          res.error.message ||
-            "Não foi possível criar sua conta. Verifique se o e-mail já está em uso.",
-        );
+      if (!sessionRes.ok) {
+        const data = (await sessionRes.json()) as { error?: string };
+        setError(data.error || "Não foi possível iniciar sua sessão.");
         setLoading(false);
         return;
       }
 
       router.push("/onboarding");
       router.refresh();
-    } catch {
-      setError("Erro inesperado ao criar conta. Tente novamente.");
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? "";
+      if (code === "auth/email-already-in-use") {
+        setError("Este e-mail já possui uma conta cadastrada.");
+      } else if (code === "auth/weak-password") {
+        setError("Escolha uma senha mais forte (mínimo 8 caracteres).");
+      } else {
+        setError("Erro inesperado ao criar conta. Tente novamente.");
+      }
       setLoading(false);
     }
   }
@@ -76,7 +119,7 @@ export default function SignUpPage() {
           Criar conta no Mentalisty
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Seu consultório individual será provisionado automaticamente ao finalizar.
+          Seu consultório individual no Firestore será provisionado automaticamente.
         </p>
       </CardHeader>
 

@@ -31,7 +31,7 @@ import {
   PatientForm,
   type PatientFormDefaults,
 } from "@/components/patient-form";
-import type { AnamnesisQuestionItem } from "@/lib/db/schema";
+import type { AnamnesisQuestionItem } from "@/lib/firebase/types";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import {
   generateIntakeLinkAction,

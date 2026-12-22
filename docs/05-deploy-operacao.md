@@ -1,63 +1,81 @@
-# 05. Guia de Deploy e Operação — Mentalisty
+# 05. Guia de Deploy e Operação — Firebase (`mentalisty`)
 
-## 1. Desenvolvimento Local (Zero-Config)
+## 1. Desenvolvimento Local
 
-O Mentalisty roda localmente com **PostgreSQL real embarcado (PGlite)** sem precisar instalar Docker ou servidor Postgres:
+### Modo Offline Zero-Config (Padrão em Dev e Testes)
+Não exige Java, Docker nem Service Account JSON para desenvolver ou rodar testes:
 
 ```bash
 npm install
 cp .env.example .env.local
-# Gere chaves fortes para BETTER_AUTH_SECRET e ENCRYPTION_MASTER_KEY_V1
-npm run db:migrate
 npm run db:seed
 npm run dev
 ```
 
-### Usando PostgreSQL via Docker (opcional)
+### Usando Firebase Emulator Suite (Opcional — requer Java JDK)
 ```bash
-docker compose up -d
-# Atualize DATABASE_URL em .env.local para:
-# DATABASE_URL=postgresql://mentalisty:mentalisty_dev_password@localhost:5432/mentalisty
-npm run db:migrate
-npm run db:seed
+firebase emulators:start --only auth,firestore
+# Em outro terminal, defina no .env.local:
+# MENTALISTY_BACKEND_MODE=firebase
+# FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+# FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+# NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+npm run dev
 ```
 
 ---
 
-## 2. Deploy em Produção (Vercel `gru1` + Neon/Supabase `sa-east-1`)
+## 2. Configuração do Projeto Firebase (`mentalisty`)
 
-### Pré-requisitos de Conformidade (LGPD)
-- Provisionar o banco PostgreSQL na região **São Paulo (`sa-east-1`)** (Neon ou Supabase).
-- Hospedar a aplicação Next.js na **Vercel** com função na região **`gru1` (São Paulo)** (já configurado em `vercel.json`).
-
-### Variáveis de Ambiente Obrigatórias em Produção
-| Variável | Descrição |
-| :--- | :--- |
-| `NEXT_PUBLIC_APP_URL` | URL pública HTTPS (ex: `https://app.mentalisty.com.br`) |
-| `BETTER_AUTH_URL` | Mesma URL pública HTTPS da aplicação |
-| `BETTER_AUTH_SECRET` | Segredo aleatório forte (mín. 32 bytes base64) |
-| `DATABASE_URL` | Connection string `postgresql://...` do banco `sa-east-1` (com SSL) |
-| `ENCRYPTION_ACTIVE_KEY_VERSION` | `1` (incrementar ao rotacionar chaves) |
-| `ENCRYPTION_MASTER_KEY_V1` | Chave AES-256 de 32 bytes em hex (64 caracteres) ou base64 |
-| `RESEND_API_KEY` | Chave API do Resend para envio de verificação de e-mail e recuperação de senha |
-| `EMAIL_FROM` | Remetente verificado (ex: `Mentalisty <no-reply@mentalisty.com.br>`) |
-
-### Passo a Passo de Publicação
-1. Aplicar migrações e seed inicial no banco de produção:
+1. **Plano Blaze:** Ative o plano Blaze no console do Firebase (`mentalisty`) para usar **Firebase App Hosting** e **Cloud Secret Manager**.
+2. **Cloud Firestore:** Crie o banco em **Native Mode** na região **`southamerica-east1` (São Paulo)** (conformidade LGPD e menor latência no Brasil).
+3. **Firebase Authentication:** Ative o provedor **E-mail/Senha** em *Authentication → Sign-in method*.
+4. **Publicar Security Rules e Índices:**
    ```bash
-   DATABASE_URL="postgresql://..." npm run db:migrate
-   DATABASE_URL="postgresql://..." npm run db:seed
+   firebase use mentalisty
+   npm run firebase:deploy:rules
    ```
-2. Configurar as variáveis acima na Vercel e executar o deploy (`vercel --prod` ou integração contínua via GitHub).
-3. Validar o endpoint de saúde:
-   ```text
-   GET https://sua-url/api/health
-   ```
-   Esperado: HTTP `200` com `{ "status": "ok", "databaseDriver": "node-postgres" }`.
 
 ---
 
-## 3. Rotação de Chave de Criptografia (Zero-Downtime)
-1. Gere uma nova chave de 32 bytes e adicione como `ENCRYPTION_MASTER_KEY_V2` mantendo `ENCRYPTION_MASTER_KEY_V1`.
-2. Altere `ENCRYPTION_ACTIVE_KEY_VERSION=2` e faça redeploy.
-3. Novos registros serão cifrados com `v2:` enquanto registros antigos `v1:` continuam legíveis automaticamente e podem ser re-cifrados com `reEncryptString()`.
+## 3. Deploy em Produção com Firebase App Hosting + GitHub
+
+O arquivo `apphosting.yaml` já está configurado na raiz do repositório (`https://github.com/dev-rafaelneves/mentalisty.git`).
+
+### 3.1. Cadastrar Secrets no Google Cloud Secret Manager (obrigatório antes do 1º rollout)
+Gere duas chaves fortes localmente:
+```bash
+node -e "console.log('ENCRYPTION_MASTER_KEY_V1=' + require('crypto').randomBytes(32).toString('hex'))"
+node -e "console.log('SESSION_SIGNING_SECRET=' + require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+Cadastre os secrets para o Firebase App Hosting:
+```bash
+firebase apphosting:secrets:set ENCRYPTION_MASTER_KEY_V1 --project mentalisty
+firebase apphosting:secrets:set SESSION_SIGNING_SECRET --project mentalisty
+```
+
+### 3.2. Conectar o Repositório GitHub ao App Hosting
+No Console do Firebase → **App Hosting → Get started**:
+- Conecte a conta GitHub e selecione `dev-rafaelneves/mentalisty` (branch `main`).
+- A partir daí, cada `git push origin main` dispara build e rollout automático do Next.js no Cloud Run gerenciado, com Application Default Credentials (ADC) acessando o Cloud Firestore e o Firebase Auth Admin SDK automaticamente.
+
+### 3.3. Validar Produção
+Após o rollout:
+1. Acesse `https://<seu-backend>.hosted.app/api/health` e confirme:
+   ```json
+   {
+     "status": "ok",
+     "backend": "firebase",
+     "projectId": "mentalisty",
+     "storeDriver": "firestore"
+   }
+   ```
+2. Confirme em **Firestore → Regras** que `allow read, write: if false;` está ativo (Zero-Trust Backend-Only).
+
+---
+
+## 4. Rotação de Chave de Criptografia (Zero-Downtime)
+1. Cadastre `ENCRYPTION_MASTER_KEY_V2` no Secret Manager e adicione a entrada em `apphosting.yaml` mantendo `ENCRYPTION_MASTER_KEY_V1`.
+2. Altere `ENCRYPTION_ACTIVE_KEY_VERSION` para `"2"` em `apphosting.yaml` e faça deploy.
+3. Novos registros serão cifrados com `v2:` enquanto registros antigos `v1:` continuam legíveis automaticamente e podem ser re-cifrados via `reEncryptString()`.

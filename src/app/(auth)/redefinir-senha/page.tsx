@@ -3,8 +3,9 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { confirmPasswordReset } from "firebase/auth";
 import { Loader2 } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import {
   AlertBanner,
   Button,
@@ -18,7 +19,7 @@ import {
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const token = searchParams.get("token") ?? "";
+  const oobCode = searchParams.get("oobCode") ?? searchParams.get("token") ?? "";
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -29,8 +30,8 @@ function ResetPasswordForm() {
     e.preventDefault();
     setError(null);
 
-    if (!token) {
-      setError("Token de redefinição ausente ou expirado.");
+    if (!oobCode) {
+      setError("Código de redefinição ausente ou expirado.");
       return;
     }
     if (newPassword.length < 8) {
@@ -44,21 +45,11 @@ function ResetPasswordForm() {
 
     setLoading(true);
     try {
-      const res = await authClient.resetPassword({
-        newPassword,
-        token,
-      });
-
-      if (res.error) {
-        setError(res.error.message || "Token inválido ou expirado.");
-        setLoading(false);
-        return;
-      }
-
+      await confirmPasswordReset(getFirebaseClientAuth(), oobCode, newPassword);
       setSuccess(true);
       setTimeout(() => router.push("/entrar"), 1500);
     } catch {
-      setError("Erro ao redefinir senha. Solicite um novo link.");
+      setError("Código inválido ou expirado. Solicite um novo link.");
       setLoading(false);
     }
   }

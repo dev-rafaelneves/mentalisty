@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Loader2 } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
 import {
   AlertBanner,
   Button,
@@ -27,12 +26,19 @@ export default function VerifyTwoFactorPage() {
     setLoading(true);
 
     try {
-      const res = useBackupCode
-        ? await authClient.twoFactor.verifyBackupCode({ code: code.trim() })
-        : await authClient.twoFactor.verifyTotp({ code: code.trim() });
+      const res = await fetch("/api/auth/2fa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify",
+          code: code.trim(),
+          useBackupCode,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
 
-      if (res.error) {
-        setError(res.error.message || "Código inválido. Verifique e tente novamente.");
+      if (!res.ok) {
+        setError(data.error || "Código inválido. Verifique e tente novamente.");
         setLoading(false);
         return;
       }
@@ -59,7 +65,7 @@ export default function VerifyTwoFactorPage() {
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {useBackupCode
-            ? "Digite um dos seus códigos de recuperação."
+            ? "Digite um dos seus códigos de recuperação (ex: XXXX-XXXX)."
             : "Digite o código de 6 dígitos gerado pelo seu aplicativo autenticador."}
         </p>
       </CardHeader>
@@ -78,7 +84,7 @@ export default function VerifyTwoFactorPage() {
               inputMode={useBackupCode ? "text" : "numeric"}
               autoComplete="one-time-code"
               required
-              placeholder={useBackupCode ? "xxxxxxxx" : "000000"}
+              placeholder={useBackupCode ? "A1B2-C3D4" : "000000"}
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
