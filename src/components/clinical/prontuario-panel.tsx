@@ -422,11 +422,12 @@ export function ProntuarioPanel({
       const opened = openProntuarioPrintWindow(exportDoc);
       if (!opened) {
         setExportError(
-          "O navegador bloqueou a janela de impressão. Libere pop-ups para este site e tente novamente.",
+          "Não foi possível preparar a impressão neste navegador. Tente novamente ou use Ctrl+P.",
         );
       } else {
+        const count = exportDoc.evolutions.length;
         setGlobalNotice(
-          `Prontuário preparado para impressão/PDF (${exportDoc.evolutions.length} evoluções finalizadas · Anotações Privadas excluídas).`,
+          `Prontuário preparado para impressão/PDF (${count} ${count === 1 ? "evolução finalizada" : "evoluções finalizadas"} · Anotações Privadas excluídas).`,
         );
       }
     } catch (err) {
@@ -735,12 +736,12 @@ export function ProntuarioPanel({
             </div>
 
             {confirmFinalize ? (
-              <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-4 space-y-3">
-                <p className="text-sm font-semibold text-amber-950 inline-flex items-center gap-1.5">
+              <div className="rounded-xl border border-amber-300 bg-amber-50/80 dark:border-amber-800/70 dark:bg-amber-950/35 p-4 space-y-3">
+                <p className="text-sm font-semibold text-amber-950 dark:text-amber-200 inline-flex items-center gap-1.5">
                   <Lock className="h-4 w-4" />
                   Confirmar finalização e travamento definitivo?
                 </p>
-                <p className="text-xs text-amber-900 leading-relaxed">
+                <p className="text-xs text-amber-900 dark:text-amber-200/85 leading-relaxed">
                   Ao finalizar, o texto original desta evolução será{" "}
                   <strong>permanentemente travado</strong> no Firestore (com
                   data/hora, seu CRP e assinatura SHA-256). Caso precise
@@ -898,7 +899,7 @@ export function ProntuarioPanel({
                 className={
                   isFinalized
                     ? "border-border"
-                    : "border-amber-300/80 bg-amber-50/20"
+                    : "border-amber-300/80 bg-amber-50/20 dark:border-amber-800/60 dark:bg-amber-950/20"
                 }
               >
                 <CardBody className="pt-5 space-y-3.5">
@@ -1025,17 +1026,17 @@ export function ProntuarioPanel({
 
                   {/* Chronological Addendums List */}
                   {evo.addendums.length > 0 ? (
-                    <div className="space-y-2 rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-900">
+                    <div className="space-y-2 rounded-xl border border-amber-200/80 bg-amber-50/40 dark:border-amber-800/60 dark:bg-amber-950/25 p-3.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-900 dark:text-amber-200">
                         Adendos cronológicos ({evo.addendums.length})
                       </p>
                       <div className="space-y-2.5">
                         {evo.addendums.map((ad) => (
                           <div
                             key={ad.id}
-                            className="rounded-lg border border-amber-200/60 bg-white p-3 space-y-1.5"
+                            className="rounded-lg border border-amber-200/60 bg-surface dark:border-amber-900/50 p-3 space-y-1.5"
                           >
-                            <p className="text-[11px] text-amber-900">
+                            <p className="text-[11px] text-amber-900 dark:text-amber-300">
                               <strong>
                                 {new Date(ad.createdAt).toLocaleString("pt-BR", {
                                   dateStyle: "short",

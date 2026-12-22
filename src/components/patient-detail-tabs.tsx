@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
   Archive,
+  Check,
   CheckCircle2,
   ClipboardList,
   Copy,
@@ -15,6 +16,7 @@ import {
   MessageCircle,
   PauseCircle,
   PlayCircle,
+  RefreshCw,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -35,6 +37,7 @@ import {
 import { ProntuarioPanel } from "@/components/clinical/prontuario-panel";
 import { PrivateNotesPanel } from "@/components/clinical/private-notes-panel";
 import type { AnamnesisQuestionItem } from "@/lib/firebase/types";
+import { formatPhoneBr } from "@/lib/validators";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import type {
   ClinicalEvolutionItem,
@@ -54,6 +57,33 @@ const STATUS_META = {
   PAUSED: { label: "Pausado", tone: "warning" as const },
   ARCHIVED: { label: "Arquivado (CFP)", tone: "neutral" as const },
 };
+
+function getPatientInitials(fullName: string, socialName: string | null): string {
+  const source = (socialName || fullName).trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "P";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function buildIntakeSharePayload(
+  rawToken: string,
+  expiresAtIso: string,
+  displayName: string,
+  phoneWhatsapp: string | null,
+) {
+  const baseUrl =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : process.env.NEXT_PUBLIC_APP_URL || "https://mentalisty.web.app";
+  const url = `${baseUrl}/anamnese?token=${encodeURIComponent(rawToken)}`;
+  const msg = `Olá ${displayName}! Para agilizar nosso início, peço que preencha seus dados e a anamnese inicial neste link seguro (válido por 7 dias): ${url}`;
+  return {
+    url,
+    expiresAt: expiresAtIso,
+    whatsappUrl: buildWhatsAppUrl(phoneWhatsapp ?? "", msg),
+  };
+}
 
 export type PatientDetailTabKey =
   | "prontuario"
@@ -77,6 +107,7 @@ export function PatientDetailTabs({
   formDefaults,
   anamnesisQuestions,
   anamnesis,
+  activeIntakeToken,
   activeIntakeExpiresAt,
   evolutions,
   privateNotes,
@@ -107,6 +138,7 @@ export function PatientDetailTabs({
     submittedAt: string | null;
     updatedAt: string;
   } | null;
+  activeIntakeToken: string | null;
   activeIntakeExpiresAt: string | null;
   evolutions: ClinicalEvolutionItem[];
   privateNotes: PrivateNoteItem[];
@@ -126,6 +158,7 @@ export function PatientDetailTabs({
     url: string;
     expiresAt: string;
     whatsappUrl: string;
+    justGenerated?: boolean;
   } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -141,6 +174,21 @@ export function PatientDetailTabs({
   const [anamnesisNotice, setAnamnesisNotice] = useState<string | null>(null);
   const [anamnesisError, setAnamnesisError] = useState<string | null>(null);
 
+  const firstDisplayName = socialName || fullName.split(" ")[0];
+  const formattedPhone = formatPhoneBr(phoneWhatsapp);
+
+  const existingActiveLink = useMemo(() => {
+    if (!activeIntakeToken || !activeIntakeExpiresAt) return null;
+    return buildIntakeSharePayload(
+      activeIntakeToken,
+      activeIntakeExpiresAt,
+      firstDisplayName,
+      phoneWhatsapp,
+    );
+  }, [activeIntakeToken, activeIntakeExpiresAt, firstDisplayName, phoneWhatsapp]);
+
+  const currentIntakeLink = generatedLink ?? existingActiveLink;
+
   async function handleStatusChange(nextStatus: "ACTIVE" | "PAUSED" | "ARCHIVED") {
     setStatusNotice(null);
     setStatusBusy(true);
@@ -149,7 +197,9 @@ export function PatientDetailTabs({
       setStatusNotice(
         nextStatus === "ARCHIVED"
           ? "Paciente arquivado (prontuário preservado conforme Res. CFP 01/2009)."
-          : "Status do paciente atualizado.",
+          : nextStatus === "PAUSED"
+            ? "Atendimento do paciente marcado como pausado."
+            : "Paciente reativado com sucesso.",
       );
       await onReloadPatient();
     } finally {
@@ -168,19 +218,14 @@ export function PatientDetailTabs({
         { expiresInDays: 7 },
       );
 
-      const baseUrl =
-        typeof window !== "undefined"
-          ? window.location.origin
-          : process.env.NEXT_PUBLIC_APP_URL || "https://mentalisty.web.app";
-      const url = `${baseUrl}/anamnese?token=${encodeURIComponent(result.rawToken)}`;
-      const displayName = socialName || fullName.split(" ")[0];
-      const msg = `Olá ${displayName}! Para agilizar nosso início, peço que preencha seus dados e a anamnese inicial neste link seguro (válido por 7 dias): ${url}`;
+      const payload = buildIntakeSharePayload(
+        result.rawToken,
+        result.expiresAt.toISOString(),
+        firstDisplayName,
+        phoneWhatsapp,
+      );
 
-      setGeneratedLink({
-        url,
-        expiresAt: result.expiresAt.toISOString(),
-        whatsappUrl: buildWhatsAppUrl(phoneWhatsapp ?? "", msg),
-      });
+      setGeneratedLink({ ...payload, justGenerated: true });
       await onReloadPatient();
     } catch (err) {
       setLinkError(
@@ -188,6 +233,27 @@ export function PatientDetailTabs({
       );
     } finally {
       setGeneratingLink(false);
+    }
+  }
+
+  async function handleCopyLink(url: string) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const tempInput = document.createElement("textarea");
+        tempInput.value = url;
+        tempInput.style.position = "fixed";
+        tempInput.style.opacity = "0";
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempInput);
+      }
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 3000);
+    } catch {
+      setLinkError("Não foi possível copiar automaticamente. Selecione o link abaixo e pressione Ctrl+C.");
     }
   }
 
@@ -221,6 +287,7 @@ export function PatientDetailTabs({
   }
 
   const statusInfo = STATUS_META[status];
+  const initials = getPatientInitials(fullName, socialName);
   const finalizedEvolutionsCount = evolutions.filter(
     (e) => e.status === "FINALIZED",
   ).length;
@@ -231,41 +298,55 @@ export function PatientDetailTabs({
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardBody className="pt-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">
-                  {socialName ? `${socialName} (${fullName})` : fullName}
-                </h1>
-                <Badge tone={statusInfo.tone}>{statusInfo.label}</Badge>
-                {lgpdConsentAt ? (
-                  <Badge tone="success">
-                    <ShieldCheck className="h-3 w-3" />
-                    LGPD v{lgpdConsentVersion ?? "1.0"} aceito
-                  </Badge>
-                ) : (
-                  <Badge tone="warning">Aguardando termo LGPD</Badge>
-                )}
+      <Card className="overflow-hidden">
+        <div className="bg-editorial-atmosphere border-b border-border/70 px-5 py-5 sm:px-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground font-serif text-base font-semibold ring-1 ring-primary/15">
+                {initials}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+                    {socialName ? `${socialName} (${fullName})` : fullName}
+                  </h1>
+                  <Badge tone={statusInfo.tone}>{statusInfo.label}</Badge>
+                  {lgpdConsentAt ? (
+                    <Badge tone="success">
+                      <ShieldCheck className="h-3 w-3" />
+                      LGPD v{lgpdConsentVersion ?? "1.0"} aceito
+                    </Badge>
+                  ) : (
+                    <Badge tone="warning">Aguardando termo LGPD</Badge>
+                  )}
+                </div>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  {formattedPhone ? (
+                    <>
+                      WhatsApp:{" "}
+                      <span className="font-mono text-xs sm:text-sm text-foreground/90">
+                        {formattedPhone}
+                      </span>
+                    </>
+                  ) : (
+                    "Sem WhatsApp informado"
+                  )}
+                  {lgpdConsentAt
+                    ? ` · Consentimento em ${new Date(lgpdConsentAt).toLocaleDateString("pt-BR")}`
+                    : ""}
+                  {archivedAt
+                    ? ` · Arquivado em ${new Date(archivedAt).toLocaleDateString("pt-BR")}`
+                    : ""}
+                </p>
               </div>
-              <p className="mt-1.5 text-sm text-muted-foreground">
-                {phoneWhatsapp ? `WhatsApp: ${phoneWhatsapp}` : "Sem WhatsApp informado"}
-                {lgpdConsentAt
-                  ? ` · Consentimento em ${new Date(lgpdConsentAt).toLocaleDateString("pt-BR")}`
-                  : ""}
-                {archivedAt
-                  ? ` · Arquivado em ${new Date(archivedAt).toLocaleDateString("pt-BR")}`
-                  : ""}
-              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
               {phoneWhatsapp ? (
                 <a
                   href={buildWhatsAppUrl(
                     phoneWhatsapp,
-                    `Olá ${socialName || fullName.split(" ")[0]}, tudo bem?`,
+                    `Olá ${firstDisplayName}, tudo bem?`,
                   )}
                   target="_blank"
                   rel="noreferrer"
@@ -315,7 +396,9 @@ export function PatientDetailTabs({
               ) : null}
             </div>
           </div>
+        </div>
 
+        <CardBody className="pt-5 space-y-4">
           {statusNotice ? <AlertBanner tone="success">{statusNotice}</AlertBanner> : null}
 
           {status === "ARCHIVED" ? (
@@ -326,80 +409,104 @@ export function PatientDetailTabs({
           ) : null}
 
           {/* Public Intake Link Generator */}
-          <div className="rounded-xl border border-border bg-surface-muted/50 p-4 space-y-3">
+          <div className="rounded-2xl border border-border bg-surface-muted/45 p-4 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground inline-flex items-center gap-1.5">
-                  <Link2 className="h-4 w-4 text-primary" />
+                  <Link2 className="h-4 w-4 text-primary shrink-0" />
                   Link público de Cadastro + Anamnese Inicial (LGPD)
                 </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                   O paciente preenche no celular sem precisar criar conta. Uso único, validade de 7 dias;
-                  assim que ele envia, as respostas são importadas para esta ficha privada.
+                  assim que ele envia, os dados e o aceite LGPD entram automaticamente nesta ficha.
                 </p>
-                {activeIntakeExpiresAt && !generatedLink ? (
-                  <p className="text-xs text-primary mt-1">
-                    Existe um link ativo aguardando resposta (expira em{" "}
-                    {new Date(activeIntakeExpiresAt).toLocaleDateString("pt-BR")}). Gerar um novo
-                    invalidará o anterior.
-                  </p>
-                ) : null}
               </div>
 
               <Button
                 type="button"
-                variant="primary"
+                variant={currentIntakeLink ? "outline" : "primary"}
                 size="sm"
                 disabled={generatingLink}
                 onClick={handleGenerateLink}
+                className="shrink-0"
               >
                 {generatingLink ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
+                ) : currentIntakeLink ? (
+                  <RefreshCw className="h-3.5 w-3.5" />
                 ) : (
                   <Link2 className="h-4 w-4" />
                 )}
-                {generatedLink ? "Gerar novo link" : "Gerar link de anamnese"}
+                {generatingLink
+                  ? "Gerando..."
+                  : currentIntakeLink
+                    ? "Gerar novo link"
+                    : "Gerar link de anamnese"}
               </Button>
             </div>
 
             {linkError ? <AlertBanner tone="danger">{linkError}</AlertBanner> : null}
 
-            {generatedLink ? (
-              <div className="rounded-lg border border-emerald-200 bg-white p-3 space-y-2.5">
-                <p className="text-xs font-medium text-emerald-900">
-                  Link seguro gerado (válido até{" "}
-                  {new Date(generatedLink.expiresAt).toLocaleDateString("pt-BR")}):
-                </p>
+            {currentIntakeLink ? (
+              <div className="rounded-xl border border-emerald-200/90 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/35 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-emerald-950 dark:text-emerald-200 inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                    {generatedLink?.justGenerated
+                      ? "Novo link seguro gerado"
+                      : "Link ativo aguardando resposta do paciente"}{" "}
+                    (válido até{" "}
+                    <span className="font-mono">
+                      {new Date(currentIntakeLink.expiresAt).toLocaleDateString("pt-BR")}
+                    </span>
+                    )
+                  </p>
+                  <span className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
+                    Gerar um novo invalida o anterior
+                  </span>
+                </div>
+
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
                     readOnly
-                    value={generatedLink.url}
+                    value={currentIntakeLink.url}
+                    onFocus={(e) => e.currentTarget.select()}
                     aria-label="URL pública de anamnese"
-                    className="flex-1 rounded-lg border border-border bg-surface-muted/60 px-3 py-1.5 text-xs font-mono text-foreground"
+                    className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25"
                   />
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(generatedLink.url);
-                        setLinkCopied(true);
-                      }}
+                      onClick={() => void handleCopyLink(currentIntakeLink.url)}
                     >
-                      <Copy className="h-3.5 w-3.5" />
+                      {linkCopied ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
                       {linkCopied ? "Copiado!" : "Copiar"}
                     </Button>
                     <a
-                      href={generatedLink.whatsappUrl}
+                      href={currentIntakeLink.url}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      <Button type="button" size="sm">
+                      <Button type="button" variant="outline" size="sm">
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Abrir
+                      </Button>
+                    </a>
+                    <a
+                      href={currentIntakeLink.whatsappUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Button type="button" variant="primary" size="sm">
                         <MessageCircle className="h-3.5 w-3.5" />
                         Enviar no WhatsApp
-                        <ExternalLink className="h-3 w-3" />
                       </Button>
                     </a>
                   </div>
@@ -419,13 +526,13 @@ export function PatientDetailTabs({
         }}
         className="space-y-6"
       >
-        <Tabs.List className="inline-flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-1">
+        <Tabs.List className="flex w-full items-center gap-1 overflow-x-auto rounded-2xl border border-border bg-surface p-1.5 shadow-2xs">
           <Tabs.Trigger
             value="prontuario"
-            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-2xs cursor-pointer"
           >
-            <FileCheck2 className="h-4 w-4" />
-            Prontuário Psicológico
+            <FileCheck2 className="h-4 w-4 shrink-0" />
+            <span>Prontuário</span>
             <Badge tone={finalizedEvolutionsCount > 0 ? "success" : "neutral"}>
               {finalizedEvolutionsCount}
               {draftEvolutionsCount > 0 ? ` + ${draftEvolutionsCount} rasc.` : ""}
@@ -434,32 +541,30 @@ export function PatientDetailTabs({
 
           <Tabs.Trigger
             value="privadas"
-            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-amber-100 data-[state=active]:text-amber-950 cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-amber-100 data-[state=active]:text-amber-950 dark:data-[state=active]:bg-amber-950/60 dark:data-[state=active]:text-amber-200 cursor-pointer"
           >
-            <FileLock2 className="h-4 w-4" />
-            Anotações Privadas
+            <FileLock2 className="h-4 w-4 shrink-0" />
+            <span>Anotações Privadas</span>
             <Badge tone="warning">{activePrivateNotesCount}</Badge>
           </Tabs.Trigger>
 
           <Tabs.Trigger
             value="anamnese"
-            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-2xs cursor-pointer"
           >
-            <ClipboardList className="h-4 w-4" />
-            Anamnese Inicial
+            <ClipboardList className="h-4 w-4 shrink-0" />
+            <span>Anamnese</span>
             {anamnesis ? (
-              <Badge tone="success" className="ml-1">
-                Preenchida
-              </Badge>
+              <Badge tone="success">Preenchida</Badge>
             ) : null}
           </Tabs.Trigger>
 
           <Tabs.Trigger
             value="cadastro"
-            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-2xs cursor-pointer"
           >
-            <UserRound className="h-4 w-4" />
-            Ficha Cadastral &amp; Receita Saúde
+            <UserRound className="h-4 w-4 shrink-0" />
+            <span>Ficha &amp; Receita Saúde</span>
           </Tabs.Trigger>
         </Tabs.List>
 

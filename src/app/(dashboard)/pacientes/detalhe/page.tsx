@@ -85,46 +85,63 @@ function PatientDetailContent() {
     [workspace, patientId, showArchivedNotes],
   );
 
-  const loadPatient = useCallback(async () => {
-    if (!workspace || !patientId) {
-      setNotFound(true);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setNotFound(false);
-    auditedTabsRef.current = new Set();
+  const loadPatient = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!workspace || !patientId) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      const isSilent = options?.silent ?? false;
+      if (!isSilent) {
+        setLoading(true);
+        setNotFound(false);
+        auditedTabsRef.current = new Set();
+      }
 
-    try {
-      const ctx = {
-        userId: workspace.user.id,
-        organizationId: workspace.organization.id,
-      };
-      const detail = await getPatientById(ctx, patientId, {
-        auditAnamnesisRead: initialTab === "anamnese",
-      });
-      setPatient(detail);
+      try {
+        const ctx = {
+          userId: workspace.user.id,
+          organizationId: workspace.organization.id,
+        };
+        const detail = await getPatientById(ctx, patientId, {
+          auditAnamnesisRead: !isSilent && initialTab === "anamnese",
+        });
+        setPatient(detail);
 
-      const [evos, notes, sessions] = await Promise.all([
-        listPatientClinicalEvolutions(ctx, patientId, {
-          auditRead: initialTab === "prontuario",
-        }),
-        listPatientPrivateNotes(ctx, patientId, {
-          includeArchived: showArchivedNotes,
-          auditRead: initialTab === "privadas",
-        }),
-        listPatientSessionsForClinical(workspace.organization.id, patientId),
-      ]);
-      setEvolutions(evos);
-      setPrivateNotes(notes);
-      setClinicalSessions(sessions);
-      auditedTabsRef.current.add(initialTab);
-    } catch {
-      setNotFound(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [workspace, patientId, initialTab, showArchivedNotes]);
+        const [evos, notes, sessions] = await Promise.all([
+          listPatientClinicalEvolutions(ctx, patientId, {
+            auditRead: !isSilent && initialTab === "prontuario",
+          }),
+          listPatientPrivateNotes(ctx, patientId, {
+            includeArchived: showArchivedNotes,
+            auditRead: !isSilent && initialTab === "privadas",
+          }),
+          listPatientSessionsForClinical(workspace.organization.id, patientId),
+        ]);
+        setEvolutions(evos);
+        setPrivateNotes(notes);
+        setClinicalSessions(sessions);
+        if (!isSilent) {
+          auditedTabsRef.current.add(initialTab);
+        }
+      } catch {
+        if (!isSilent) {
+          setNotFound(true);
+        }
+      } finally {
+        if (!isSilent) {
+          setLoading(false);
+        }
+      }
+    },
+    [workspace, patientId, initialTab, showArchivedNotes],
+  );
+
+  const reloadPatientSilently = useCallback(
+    () => loadPatient({ silent: true }),
+    [loadPatient],
+  );
 
   useEffect(() => {
     void loadPatient();
@@ -236,6 +253,7 @@ function PatientDetailContent() {
         lgpdConsentAt={patient.lgpdConsentAt?.toISOString() ?? null}
         lgpdConsentVersion={patient.lgpdConsentVersion}
         archivedAt={patient.archivedAt?.toISOString() ?? null}
+        activeIntakeToken={patient.activeIntakeToken?.token ?? null}
         activeIntakeExpiresAt={
           patient.activeIntakeToken?.expiresAt.toISOString() ?? null
         }
@@ -256,7 +274,7 @@ function PatientDetailContent() {
         showArchivedNotes={showArchivedNotes}
         onToggleShowArchivedNotes={handleToggleArchivedNotes}
         onTabOpened={handleTabOpened}
-        onReloadPatient={loadPatient}
+        onReloadPatient={reloadPatientSilently}
         onReloadClinical={() =>
           loadClinicalData({
             includeArchived: showArchivedNotes,

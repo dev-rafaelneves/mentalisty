@@ -1,3 +1,4 @@
+import { printHtmlDocument } from "@/lib/print-html";
 import { formatCentsToBrl } from "@/lib/validators";
 import type {
   AttendanceDeclarationDocument,
@@ -264,21 +265,7 @@ export function renderAttendanceDeclarationPrintHtml(
 }
 
 function openPrintPopup(html: string): boolean {
-  if (typeof window === "undefined") return false;
-  const popup = window.open("", "_blank", "noopener,noreferrer");
-  if (!popup) return false;
-  popup.document.open();
-  popup.document.write(html);
-  popup.document.close();
-  popup.focus();
-  setTimeout(() => {
-    try {
-      popup.print();
-    } catch {
-      // User can print manually via Ctrl+P
-    }
-  }, 250);
-  return true;
+  return printHtmlDocument(html);
 }
 
 export function openReceiptPrintWindow(doc: PaymentReceiptDocument): boolean {

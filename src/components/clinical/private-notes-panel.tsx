@@ -316,20 +316,20 @@ export function PrivateNotesPanel({
   return (
     <div className="space-y-5">
       {/* Unmistakable Private Zone Banner */}
-      <Card className="border-amber-300/80 bg-amber-50/35">
+      <Card className="border-amber-300/80 bg-amber-50/35 dark:border-amber-800/60 dark:bg-amber-950/25">
         <CardBody className="pt-5 space-y-3">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
-                  <FileLock2 className="h-5 w-5 text-amber-800" />
+                  <FileLock2 className="h-5 w-5 text-amber-800 dark:text-amber-300" />
                   Anotações Privadas (Registro Documental)
                 </h2>
                 <Badge tone="warning">Sigilo Exclusivo · Não Exportável</Badge>
               </div>
-              <p className="text-xs text-amber-950/85 max-w-2xl leading-relaxed">
+              <p className="text-xs text-amber-950/85 dark:text-amber-200/85 max-w-2xl leading-relaxed">
                 Espaço reservado exclusivamente à sua conta (coleção separada{" "}
-                <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
+                <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5 font-mono text-[11px]">
                   private_notes
                 </code>{" "}
                 protegida pelo seu UID nas Firestore Rules). Ideal para
@@ -456,7 +456,7 @@ export function PrivateNotesPanel({
                       onClick={() => toggleTag(tag)}
                       className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                         selected
-                          ? "border-amber-500 bg-amber-100 text-amber-950"
+                          ? "border-amber-500 bg-amber-100 text-amber-950 dark:bg-amber-900/50 dark:text-amber-200"
                           : "border-border bg-surface text-muted-foreground hover:bg-surface-muted"
                       }`}
                     >
@@ -664,7 +664,7 @@ export function PrivateNotesPanel({
                 className={
                   isArchived
                     ? "border-border opacity-75"
-                    : "border-amber-200/90 bg-white"
+                    : "border-amber-200/90 bg-surface dark:border-amber-800/60"
                 }
               >
                 <CardBody className="pt-5 space-y-3">
@@ -736,7 +736,7 @@ export function PrivateNotesPanel({
                     </div>
                   ) : null}
 
-                  <div className="rounded-lg border border-amber-100 bg-amber-50/20 p-3.5">
+                  <div className="rounded-lg border border-amber-100 bg-amber-50/20 dark:border-amber-900/40 dark:bg-amber-950/20 p-3.5">
                     {note.content.trim() ? (
                       <ClinicalRichText text={note.content} />
                     ) : (

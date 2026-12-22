@@ -193,6 +193,7 @@ export interface PatientDetail {
     updatedAt: Date;
   } | null;
   activeIntakeToken: {
+    token: string;
     expiresAt: Date;
   } | null;
 }
@@ -375,9 +376,13 @@ export async function getPatientById(
           updatedAt: new Date(anamnesisDoc.updatedAt),
         }
       : null,
-    activeIntakeToken: activeIntakeExpiresAt
-      ? { expiresAt: activeIntakeExpiresAt }
-      : null,
+    activeIntakeToken:
+      row.activeIntakeToken && activeIntakeExpiresAt
+        ? {
+            token: row.activeIntakeToken,
+            expiresAt: activeIntakeExpiresAt,
+          }
+        : null,
   };
 }
 

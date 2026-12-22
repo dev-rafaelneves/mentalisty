@@ -3,6 +3,7 @@ import {
   CRP_REGEX,
   formatCentsToBrl,
   formatCpf,
+  formatPhoneBr,
   isValidCpf,
   parseBrlToCents,
 } from "./validators";
@@ -32,6 +33,13 @@ describe("Domain validators & WhatsApp helpers", () => {
     expect(parseBrlToCents("180,00")).toBe(18000);
     expect(parseBrlToCents("R$ 1.250,50")).toBe(125050);
     expect(formatCentsToBrl(18000)).toContain("180,00");
+  });
+
+  it("formats Brazilian phone numbers cleanly", () => {
+    expect(formatPhoneBr("62995602341")).toBe("(62) 99560-2341");
+    expect(formatPhoneBr("+5562995602341")).toBe("(62) 99560-2341");
+    expect(formatPhoneBr("1132224455")).toBe("(11) 3222-4455");
+    expect(formatPhoneBr(null)).toBe("");
   });
 
   it("normalizes Brazilian WhatsApp numbers and builds wa.me URLs", () => {

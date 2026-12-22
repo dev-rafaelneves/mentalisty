@@ -1,3 +1,4 @@
+import { printHtmlDocument } from "@/lib/print-html";
 import type { ProntuarioExportDocument } from "./service";
 import { CLINICAL_RECORD_TYPE_META, formatEvolutionDateBr } from "./validators";
 
@@ -310,19 +311,5 @@ export function renderProntuarioPrintHtml(doc: ProntuarioExportDocument): string
 }
 
 export function openProntuarioPrintWindow(doc: ProntuarioExportDocument): boolean {
-  if (typeof window === "undefined") return false;
-  const popup = window.open("", "_blank", "noopener,noreferrer");
-  if (!popup) return false;
-  popup.document.open();
-  popup.document.write(renderProntuarioPrintHtml(doc));
-  popup.document.close();
-  popup.focus();
-  setTimeout(() => {
-    try {
-      popup.print();
-    } catch {
-      // User can trigger Ctrl+P manually in the opened tab
-    }
-  }, 250);
-  return true;
+  return printHtmlDocument(renderProntuarioPrintHtml(doc));
 }

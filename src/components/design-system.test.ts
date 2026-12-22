@@ -142,4 +142,32 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(drawer).toContain("dark:bg-emerald-950");
     expect(drawer).toContain("dark:bg-red-950");
   });
+
+  it("prevents PatientDetail unmount on reload and uses iframe printing instead of noopener popups", () => {
+    const detailPage = readFileSync(
+      resolve(ROOT, "src/app/(dashboard)/pacientes/detalhe/page.tsx"),
+      "utf-8",
+    );
+    const tabs = readFileSync(
+      resolve(ROOT, "src/components/patient-detail-tabs.tsx"),
+      "utf-8",
+    );
+    const clinicalPrint = readFileSync(
+      resolve(ROOT, "src/modules/clinical/print-prontuario.ts"),
+      "utf-8",
+    );
+    const financePrint = readFileSync(
+      resolve(ROOT, "src/modules/finance/print-documents.ts"),
+      "utf-8",
+    );
+
+    expect(detailPage).toContain("reloadPatientSilently");
+    expect(detailPage).toContain("activeIntakeToken={patient.activeIntakeToken?.token ?? null}");
+    expect(tabs).toContain("currentIntakeLink");
+    expect(tabs).toContain("formatPhoneBr");
+    expect(clinicalPrint).toContain("printHtmlDocument");
+    expect(clinicalPrint).not.toContain("noopener,noreferrer");
+    expect(financePrint).toContain("printHtmlDocument");
+    expect(financePrint).not.toContain("noopener,noreferrer");
+  });
 });

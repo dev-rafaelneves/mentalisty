@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { Badge, Button, Card, CardBody } from "@/components/ui/primitives";
-import { formatCentsToBrl } from "@/lib/validators";
+import { formatCentsToBrl, formatPhoneBr } from "@/lib/validators";
 import {
   getPendingBalancesByPatient,
   type PatientPendingBalance,
@@ -267,7 +267,9 @@ export default function PatientsPage() {
                         {patient.defaultSessionPriceCents !== null
                           ? ` · ${formatCentsToBrl(patient.defaultSessionPriceCents)}`
                           : ""}
-                        {patient.phoneWhatsapp ? ` · ${patient.phoneWhatsapp}` : ""}
+                        {patient.phoneWhatsapp
+                          ? ` · ${formatPhoneBr(patient.phoneWhatsapp)}`
+                          : ""}
                       </p>
                     </div>
                     <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
