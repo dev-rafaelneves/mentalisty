@@ -3,10 +3,12 @@ import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
+  ExternalLink,
   FileLock2,
   Plus,
   ShieldAlert,
   ShieldCheck,
+  Video,
   Wallet,
 } from "lucide-react";
 import {
@@ -18,20 +20,23 @@ import {
 } from "@/components/ui/primitives";
 import { listRecentAuditLogs } from "@/lib/audit";
 import { requireSessionContext } from "@/lib/session";
-import { formatCentsToBrl } from "@/lib/validators";
 import { getWorkspaceProfileData } from "@/modules/organizations/service";
 import { getPatientMetrics } from "@/modules/patients/service";
+import { getAgendaDashboardSummary } from "@/modules/scheduling/service";
+import { SESSION_STATUS_META } from "@/modules/scheduling/validators";
 
 export default async function DashboardHomePage() {
   const ctx = await requireSessionContext({ redirectOnUnauth: true });
-  const [workspace, recentLogs, patientMetrics] = await Promise.all([
-    getWorkspaceProfileData({
-      userId: ctx.userId,
-      organizationId: ctx.organizationId,
-    }),
-    listRecentAuditLogs(ctx.organizationId, 5),
-    getPatientMetrics(ctx.organizationId),
-  ]);
+  const [workspace, recentLogs, patientMetrics, agendaSummary] =
+    await Promise.all([
+      getWorkspaceProfileData({
+        userId: ctx.userId,
+        organizationId: ctx.organizationId,
+      }),
+      listRecentAuditLogs(ctx.organizationId, 5),
+      getPatientMetrics(ctx.organizationId),
+      getAgendaDashboardSummary(ctx.organizationId),
+    ]);
 
   const firstName = workspace.user.name.split(" ")[0];
 
@@ -52,15 +57,16 @@ export default async function DashboardHomePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/pacientes/novo">
+          <Link href="/agenda">
             <Button size="sm">
-              <Plus className="h-4 w-4" />
-              Novo paciente
+              <CalendarDays className="h-4 w-4" />
+              Abrir agenda
             </Button>
           </Link>
-          <Link href="/configuracoes">
+          <Link href="/pacientes/novo">
             <Button variant="outline" size="sm">
-              Configurações
+              <Plus className="h-4 w-4" />
+              Novo paciente
             </Button>
           </Link>
         </div>
@@ -68,6 +74,27 @@ export default async function DashboardHomePage() {
 
       {/* Operational & Security Status Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardBody className="pt-6 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Agenda da Semana
+              </span>
+              <Badge tone="sage">{agendaSummary.todaySessions.length} hoje</Badge>
+            </div>
+            <p className="font-serif text-2xl font-semibold text-foreground">
+              {agendaSummary.weekTotalCount} sessões
+            </p>
+            <Link
+              href="/agenda"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              Ver semana completa
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </CardBody>
+        </Card>
+
         <Card>
           <CardBody className="pt-6 space-y-2">
             <div className="flex items-center justify-between">
@@ -101,26 +128,7 @@ export default async function DashboardHomePage() {
               {patientMetrics.withLgpdConsent}/{patientMetrics.total}
             </p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Termos LGPD aceitos · {recentLogs.length} eventos recentes na auditoria.
-            </p>
-          </CardBody>
-        </Card>
-
-        <Card>
-          <CardBody className="pt-6 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Padrão de Sessão
-              </span>
-              <Badge tone="sage">{workspace.settings.defaultSessionDurationMin} min</Badge>
-            </div>
-            <p className="font-serif text-2xl font-semibold text-foreground">
-              {formatCentsToBrl(workspace.settings.defaultSessionPriceCents)}
-            </p>
-            <p className="text-xs text-muted-foreground leading-relaxed truncate">
-              {workspace.settings.pixKey
-                ? `Pix: ${workspace.settings.pixKey}`
-                : "Adicione sua chave Pix nas configurações."}
+              Termos LGPD aceitos · {recentLogs.length} eventos na auditoria.
             </p>
           </CardBody>
         </Card>
@@ -159,19 +167,96 @@ export default async function DashboardHomePage() {
         </Card>
       </div>
 
+      {/* Today's Agenda Card */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-foreground">
+                Atendimentos de Hoje
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Acesso rápido às sessões de hoje, teleconsulta e fichas dos pacientes.
+              </p>
+            </div>
+            <Link href={`/agenda?view=day&date=${agendaSummary.todayDateKey}`}>
+              <Button variant="outline" size="sm">
+                Ver agenda do dia
+              </Button>
+            </Link>
+          </div>
+        </CardHeader>
+        <CardBody>
+          {agendaSummary.todaySessions.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4">
+              Nenhum atendimento agendado para hoje.{" "}
+              <Link href="/agenda" className="font-medium text-primary hover:underline">
+                Abrir agenda para agendar →
+              </Link>
+            </p>
+          ) : (
+            <div className="divide-y divide-border">
+              {agendaSummary.todaySessions.map((session) => {
+                const meta = SESSION_STATUS_META[session.status];
+                const name = session.patientSocialName || session.patientName;
+                return (
+                  <div
+                    key={session.id}
+                    className="py-3 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="font-mono text-sm font-semibold text-foreground">
+                        {session.startTime}
+                      </span>
+                      <Link
+                        href={`/pacientes/${session.patientId}`}
+                        className="font-medium text-foreground hover:text-primary truncate"
+                      >
+                        {name}
+                      </Link>
+                      <Badge tone={meta.tone}>{meta.shortLabel}</Badge>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {session.modality === "ONLINE" && session.telehealthUrl ? (
+                        <a
+                          href={session.telehealthUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <Button variant="outline" size="sm">
+                            <Video className="h-3.5 w-3.5" />
+                            Teleconsulta
+                            <ExternalLink className="h-3 w-3" />
+                          </Button>
+                        </a>
+                      ) : null}
+                      <Link href={`/agenda?view=day&date=${session.dateKey}`}>
+                        <Button variant="ghost" size="sm">
+                          Detalhes
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
       {/* MVP Modules Readiness */}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-serif text-xl font-semibold text-foreground">
-                Estrutura do Consultório
+                Progresso do Consultório (MVP)
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Fases 0 e 1 concluídas e validadas. Próximas etapas do MVP:
+                Fases 0, 1 e 2 concluídas e validadas.
               </p>
             </div>
-            <Badge tone="success">Fase 1 · Concluída</Badge>
+            <Badge tone="success">Fase 2 · Concluída</Badge>
           </div>
         </CardHeader>
         <CardBody className="grid gap-3 sm:grid-cols-2">
@@ -179,40 +264,40 @@ export default async function DashboardHomePage() {
             <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold text-foreground">
-                Fase 0 · Fundação, Auth 2FA, Criptografia &amp; Onboarding
+                Fase 0 &amp; 1 · Fundação, Auth 2FA, Pacientes &amp; Anamnese LGPD
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Consultório isolado, CRP, Pix, templates WhatsApp e trilha de auditoria ativos.
+                Criptografia AES-256-GCM, onboarding, fichas, arquivamento CFP e link público.
               </p>
             </div>
           </div>
 
           <Link
-            href="/pacientes"
+            href="/agenda"
             className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 hover:bg-emerald-50/70 transition-colors"
           >
             <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold text-foreground">
-                Fase 1 · Pacientes &amp; Anamnese Pública (LGPD)
+                Fase 2 · Agenda Clínica e Recorrência
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                CRUD completo, pagador vs. beneficiário, arquivamento CFP e link seguro de anamnese.
+                Visões Dia/Semana/Mês, recorrência semanal/quinzenal, falta cobrada vs. isenta e WhatsApp.
               </p>
             </div>
           </Link>
 
           <Link
-            href="/agenda"
+            href="/pacientes"
             className="flex items-start gap-3 rounded-xl border border-border p-4 hover:bg-surface-muted/50 transition-colors"
           >
-            <CalendarDays className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+            <FileLock2 className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold text-foreground">
-                Fase 2 &amp; 3 · Agenda Recorrente &amp; Prontuário CFP
+                Fase 3 · Prontuário Psicológico &amp; Anotações Privadas (CFP)
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Sessões semanais/quinzenais, evoluções traváveis + adendos e anotações privadas.
+                Editor de evolução, travamento imutável com adendos e separação do Registro Documental.
               </p>
             </div>
           </Link>
@@ -233,14 +318,6 @@ export default async function DashboardHomePage() {
           </Link>
         </CardBody>
       </Card>
-
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <FileLock2 className="h-4 w-4 text-primary" />
-        <span>
-          CPFs de pacientes, responsáveis financeiros e respostas da anamnese são cifrados em
-          AES-256-GCM com AAD vinculado ao seu consultório.
-        </span>
-      </div>
     </div>
   );
 }

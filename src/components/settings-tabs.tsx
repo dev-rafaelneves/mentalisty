@@ -38,6 +38,12 @@ const ACTION_LABELS: Record<string, string> = {
   ANAMNESIS_UPDATED: "Anamnese atualizada pelo psicólogo",
   INTAKE_TOKEN_CREATED: "Link público de anamnese gerado",
   INTAKE_SUBMITTED: "Anamnese pública enviada com aceite LGPD",
+  SESSION_CREATED: "Sessão agendada",
+  RECURRENCE_CREATED: "Série recorrente criada",
+  SESSION_UPDATED: "Sessão atualizada",
+  SESSION_STATUS_CHANGED: "Status clínico da sessão alterado",
+  SESSION_RESCHEDULED: "Sessão remarcada",
+  SESSION_CANCELED: "Sessão cancelada",
 };
 
 export function SettingsTabs({

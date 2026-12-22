@@ -1,0 +1,348 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CalendarPlus, Loader2, Repeat, X } from "lucide-react";
+import {
+  AlertBanner,
+  Button,
+  FieldLabel,
+  Input,
+} from "@/components/ui/primitives";
+import { createSessionAction } from "@/modules/scheduling/actions";
+import type { SelectablePatientOption } from "@/modules/scheduling/service";
+
+export function NewSessionModal({
+  open,
+  onClose,
+  initialDate,
+  patients,
+  defaultDurationMin,
+  defaultPriceCents,
+  defaultTelehealthUrl,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initialDate: string;
+  patients: SelectablePatientOption[];
+  defaultDurationMin: number;
+  defaultPriceCents: number;
+  defaultTelehealthUrl: string | null;
+}) {
+  const router = useRouter();
+  const formatCents = (cents: number) =>
+    (cents / 100).toFixed(2).replace(".", ",");
+
+  const firstPatient = patients[0] ?? null;
+
+  const [patientId, setPatientId] = useState(firstPatient?.id ?? "");
+  const [date, setDate] = useState(initialDate);
+  const [startTime, setStartTime] = useState("09:00");
+  const [durationMin, setDurationMin] = useState(String(defaultDurationMin));
+  const [modality, setModality] = useState<"ONLINE" | "IN_PERSON">(
+    firstPatient?.defaultModality ?? "ONLINE",
+  );
+  const [telehealthUrl, setTelehealthUrl] = useState(
+    firstPatient?.telehealthUrl ?? defaultTelehealthUrl ?? "",
+  );
+  const [priceBrl, setPriceBrl] = useState(
+    formatCents(firstPatient?.defaultSessionPriceCents ?? defaultPriceCents),
+  );
+  const [recurrence, setRecurrence] = useState<"NONE" | "WEEKLY" | "BIWEEKLY">(
+    "NONE",
+  );
+  const [endMode, setEndMode] = useState<"COUNT" | "DATE">("COUNT");
+  const [occurrencesCount, setOccurrencesCount] = useState("8");
+  const [endsOn, setEndsOn] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) return null;
+
+  function handlePatientSelect(nextId: string) {
+    setPatientId(nextId);
+    const chosen = patients.find((p) => p.id === nextId);
+    if (!chosen) return;
+    setModality(chosen.defaultModality);
+    setTelehealthUrl(chosen.telehealthUrl ?? defaultTelehealthUrl ?? "");
+    setPriceBrl(
+      formatCents(chosen.defaultSessionPriceCents ?? defaultPriceCents),
+    );
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const res = await createSessionAction({
+        patientId,
+        date,
+        startTime,
+        durationMin: Number(durationMin),
+        modality,
+        telehealthUrl,
+        priceBrl,
+        recurrence,
+        occurrencesCount:
+          recurrence !== "NONE" && endMode === "COUNT"
+            ? Number(occurrencesCount)
+            : undefined,
+        endsOn:
+          recurrence !== "NONE" && endMode === "DATE" ? endsOn : undefined,
+      });
+
+      if (!res.ok) {
+        setError(res.error || "Não foi possível criar o agendamento.");
+        setSubmitting(false);
+        return;
+      }
+
+      router.refresh();
+      onClose();
+    } catch {
+      setError("Erro inesperado ao agendar sessão.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="new-session-title"
+    >
+      <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-border bg-surface shadow-xl">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4">
+          <div className="flex items-center gap-2">
+            <CalendarPlus className="h-5 w-5 text-primary" />
+            <h2
+              id="new-session-title"
+              className="font-serif text-xl font-semibold text-foreground"
+            >
+              Nova sessão
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar modal"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="p-6">
+          {patients.length === 0 ? (
+            <div className="space-y-4 text-center py-6">
+              <p className="text-sm text-muted-foreground">
+                Você ainda não possui pacientes ativos cadastrados para agendar
+                uma sessão.
+              </p>
+              <Link href="/pacientes/novo">
+                <Button>Cadastrar primeiro paciente</Button>
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {error ? <AlertBanner tone="danger">{error}</AlertBanner> : null}
+
+              <div>
+                <FieldLabel htmlFor="ns_patientId">Paciente *</FieldLabel>
+                <select
+                  id="ns_patientId"
+                  required
+                  value={patientId}
+                  onChange={(e) => handlePatientSelect(e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+                >
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.socialName ? `${p.socialName} (${p.fullName})` : p.fullName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <FieldLabel htmlFor="ns_date">Data *</FieldLabel>
+                  <Input
+                    id="ns_date"
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel htmlFor="ns_startTime">Horário *</FieldLabel>
+                  <Input
+                    id="ns_startTime"
+                    type="time"
+                    required
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel htmlFor="ns_durationMin">Duração (min) *</FieldLabel>
+                  <Input
+                    id="ns_durationMin"
+                    type="number"
+                    min={15}
+                    max={240}
+                    required
+                    value={durationMin}
+                    onChange={(e) => setDurationMin(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <FieldLabel htmlFor="ns_modality">Modalidade *</FieldLabel>
+                  <select
+                    id="ns_modality"
+                    value={modality}
+                    onChange={(e) =>
+                      setModality(e.target.value as "ONLINE" | "IN_PERSON")
+                    }
+                    className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+                  >
+                    <option value="ONLINE">Online (Teleconsulta)</option>
+                    <option value="IN_PERSON">Presencial</option>
+                  </select>
+                </div>
+                <div>
+                  <FieldLabel htmlFor="ns_priceBrl">Valor da sessão (R$) *</FieldLabel>
+                  <Input
+                    id="ns_priceBrl"
+                    required
+                    value={priceBrl}
+                    onChange={(e) => setPriceBrl(e.target.value)}
+                    placeholder="180,00"
+                  />
+                </div>
+              </div>
+
+              {modality === "ONLINE" ? (
+                <div>
+                  <FieldLabel htmlFor="ns_telehealthUrl">
+                    Link de teleconsulta (Meet / Zoom / Teams)
+                  </FieldLabel>
+                  <Input
+                    id="ns_telehealthUrl"
+                    type="url"
+                    value={telehealthUrl}
+                    onChange={(e) => setTelehealthUrl(e.target.value)}
+                    placeholder="https://meet.google.com/..."
+                  />
+                </div>
+              ) : null}
+
+              {/* Recurrence block */}
+              <div className="rounded-xl border border-border bg-surface-muted/40 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Repeat className="h-4 w-4 text-primary" />
+                  Recorrência
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { key: "NONE", label: "Avulsa" },
+                      { key: "WEEKLY", label: "Semanal" },
+                      { key: "BIWEEKLY", label: "Quinzenal" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setRecurrence(opt.key)}
+                      className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                        recurrence === opt.key
+                          ? "border-primary bg-accent text-accent-foreground"
+                          : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {recurrence !== "NONE" ? (
+                  <div className="grid gap-3 sm:grid-cols-2 pt-1">
+                    <div>
+                      <FieldLabel htmlFor="ns_endMode">Encerrar série por</FieldLabel>
+                      <select
+                        id="ns_endMode"
+                        value={endMode}
+                        onChange={(e) =>
+                          setEndMode(e.target.value as "COUNT" | "DATE")
+                        }
+                        className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
+                      >
+                        <option value="COUNT">Quantidade de sessões</option>
+                        <option value="DATE">Data final</option>
+                      </select>
+                    </div>
+                    {endMode === "COUNT" ? (
+                      <div>
+                        <FieldLabel htmlFor="ns_occurrences">
+                          Quantidade (2 a 52)
+                        </FieldLabel>
+                        <Input
+                          id="ns_occurrences"
+                          type="number"
+                          min={2}
+                          max={52}
+                          required
+                          value={occurrencesCount}
+                          onChange={(e) => setOccurrencesCount(e.target.value)}
+                        />
+                      </div>
+                    ) : (
+                      <div>
+                        <FieldLabel htmlFor="ns_endsOn">Data final *</FieldLabel>
+                        <Input
+                          id="ns_endsOn"
+                          type="date"
+                          required
+                          min={date}
+                          value={endsOn}
+                          onChange={(e) => setEndsOn(e.target.value)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={onClose}>
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : null}
+                  {submitting
+                    ? "Agendando..."
+                    : recurrence === "NONE"
+                      ? "Agendar sessão"
+                      : "Criar série na agenda"}
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

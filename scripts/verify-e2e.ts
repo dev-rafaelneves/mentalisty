@@ -17,6 +17,11 @@ import {
   createPatient,
   createPatientIntakeToken,
 } from "@/modules/patients/service";
+import {
+  DEFAULT_TIMEZONE,
+  formatDateKeyInTz,
+} from "@/modules/scheduling/date-utils";
+import { createSessionOrSeries } from "@/modules/scheduling/service";
 
 const PORT = 3107;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -115,6 +120,24 @@ async function main() {
     bundle.db,
   );
 
+  // Seed a weekly recurring session starting today so Phase 2 Agenda views are verified live
+  const todayDateKey = formatDateKeyInTz(new Date(), DEFAULT_TIMEZONE);
+  await createSessionOrSeries(
+    { userId: signUp.user.id, organizationId: org.organizationId },
+    {
+      patientId,
+      date: todayDateKey,
+      startTime: "14:00",
+      durationMin: 50,
+      modality: "ONLINE",
+      telehealthUrl: "https://meet.google.com/clara-joana-e2e",
+      priceBrl: "200,00",
+      recurrence: "WEEKLY",
+      occurrencesCount: 4,
+    },
+    bundle.db,
+  );
+
   // Close seeded PGlite handle before spawning Next.js server on the same data directory
   await closeDb();
 
@@ -141,7 +164,7 @@ async function main() {
       status: string;
       phase: number;
     };
-    assert(health.status === "ok" && health.phase === 1, "Health check failed");
+    assert(health.status === "ok" && health.phase === 2, "Health check failed");
 
     // 3. Public GET /anamnese/[valid-token] renders form with CRP & organization name (no cookies!)
     const intakePageRes = await fetch(
@@ -276,7 +299,7 @@ async function main() {
       `Expected 404 for malformed UUID, got ${badUuidRes.status}`,
     );
 
-    // 11. Authenticated /painel displays live patient & LGPD counts
+    // 11. Authenticated /painel displays live patient, LGPD & today's agenda counts
     const painelRes = await fetch(`${BASE_URL}/painel`, {
       headers: { cookie: cookieHeader },
     });
@@ -285,11 +308,48 @@ async function main() {
       painelRes.status === 200 &&
         painelHtml.includes("Consultório Clara E2E") &&
         painelHtml.includes("1/1") &&
-        painelHtml.includes("1 anamneses"),
-      "Dashboard /painel missing live patient/LGPD metrics",
+        painelHtml.includes("1 anamneses") &&
+        painelHtml.includes("Atendimentos de Hoje") &&
+        painelHtml.includes("14:00"),
+      "Dashboard /painel missing live patient, LGPD, or today's agenda metrics",
     );
 
-    console.log("ALL 11 FULL-LIFECYCLE PHASE 0 + PHASE 1 E2E CHECKS PASSED!");
+    // 12. Phase 2 Agenda views (week, day, month) render the recurring session cleanly
+    const agendaWeekHtml = (
+      await (
+        await fetch(`${BASE_URL}/agenda?view=week&date=${todayDateKey}`, {
+          headers: { cookie: cookieHeader },
+        })
+      ).text()
+    ).replace(/<!--\s*-->/g, "");
+    assert(
+      agendaWeekHtml.includes("14:00") && agendaWeekHtml.includes("Jo"),
+      "Agenda week view missing seeded recurring session",
+    );
+
+    const agendaDayHtml = (
+      await (
+        await fetch(`${BASE_URL}/agenda?view=day&date=${todayDateKey}`, {
+          headers: { cookie: cookieHeader },
+        })
+      ).text()
+    ).replace(/<!--\s*-->/g, "");
+    assert(
+      agendaDayHtml.includes("14:00–14:50") && agendaDayHtml.includes("Jo"),
+      "Agenda day view missing seeded session time range",
+    );
+
+    const agendaMonthRes = await fetch(
+      `${BASE_URL}/agenda?view=month&date=${todayDateKey}`,
+      { headers: { cookie: cookieHeader } },
+    );
+    const agendaMonthHtml = (await agendaMonthRes.text()).replace(/<!--\s*-->/g, "");
+    assert(
+      agendaMonthRes.status === 200 && agendaMonthHtml.includes("14:00"),
+      "Agenda month view failed to render recurring sessions",
+    );
+
+    console.log("ALL 14 FULL-LIFECYCLE PHASE 0 + 1 + 2 E2E CHECKS PASSED!");
   } finally {
     srv.kill();
     await new Promise((r) => setTimeout(r, 400));

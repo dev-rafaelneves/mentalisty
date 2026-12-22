@@ -27,14 +27,14 @@ Plano incremental focado em colocar um **MVP sólido, seguro e utilizável no ar
 
 ---
 
-## Fase 2: Agenda Clínica e Recorrência
+## Fase 2: Agenda Clínica e Recorrência ✅
 **Objetivo:** Fluxo diário de agenda fluido no desktop e no celular.
-- [ ] Visualizações de Agenda: **Semana** (padrão desktop), **Mês** e **Dia** (padrão mobile).
-- [ ] Criação de sessões avulsas e recorrentes (**Semanal** e **Quinzenal**), com edição/cancelamento *"esta sessão"* vs. *"esta e as próximas"*.
-- [ ] Drawer de ação rápida da sessão:
-  - Mudança de status clínico (`Agendada`, `Confirmada`, `Realizada`, `Falta cobrada`, `Falta não cobrada`, `Cancelada`, `Remarcada`).
+- [x] Visualizações de Agenda: **Semana** (padrão desktop), **Mês** e **Dia** (padrão mobile).
+- [x] Criação de sessões avulsas e recorrentes (**Semanal** e **Quinzenal**), com detecção de conflitos e edição/cancelamento *"esta sessão"* vs. *"esta e as próximas"*.
+- [x] Drawer de ação rápida da sessão:
+  - Mudança de status clínico (`Agendada`, `Confirmada`, `Realizada`, `Falta cobrada`, `Falta não cobrada`, `Cancelada`, `Remarcada` com vínculo histórico).
   - Botão de abrir link da teleconsulta (Meet/Zoom/Teams).
-  - Botão de lembrete/confirmação no WhatsApp (`wa.me`) usando template configurado.
+  - Botão de lembrete/confirmação no WhatsApp (`wa.me`) usando template configurado com registro de envio.
   - Atalho direto para escrever a evolução daquela sessão.
 
 ---
