@@ -7,7 +7,6 @@ import {
   CalendarDays,
   CheckCircle2,
   ExternalLink,
-  FileLock2,
   Loader2,
   MailCheck,
   MailWarning,
@@ -24,6 +23,10 @@ import {
   CardHeader,
 } from "@/components/ui/primitives";
 import { listRecentAuditLogs } from "@/lib/audit";
+import {
+  getClinicalDashboardMetrics,
+  type ClinicalDashboardMetrics,
+} from "@/modules/clinical/service";
 import {
   getPatientMetrics,
   type PatientMetrics,
@@ -55,6 +58,12 @@ export default function DashboardHomePage() {
     todaySessions: [],
     weekTotalCount: 0,
   });
+  const [clinicalMetrics, setClinicalMetrics] =
+    useState<ClinicalDashboardMetrics>({
+      finalizedEvolutionsCount: 0,
+      draftEvolutionsCount: 0,
+      privateNotesCount: 0,
+    });
 
   useEffect(() => {
     if (!workspace) return;
@@ -64,12 +73,17 @@ export default function DashboardHomePage() {
       listRecentAuditLogs(workspace.organization.id, 10),
       getPatientMetrics(workspace.organization.id),
       getAgendaDashboardSummary(workspace.organization.id),
+      getClinicalDashboardMetrics({
+        userId: workspace.user.id,
+        organizationId: workspace.organization.id,
+      }),
     ])
-      .then(([logs, metrics, agenda]) => {
+      .then(([logs, metrics, agenda, clinical]) => {
         if (!active) return;
         setRecentLogsCount(logs.length);
         setPatientMetrics(metrics);
         setAgendaSummary(agenda);
+        setClinicalMetrics(clinical);
       })
       .finally(() => {
         if (active) setLoadingData(false);
@@ -164,15 +178,21 @@ export default function DashboardHomePage() {
           <CardBody className="pt-6 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Sigilo &amp; LGPD
+                Prontuário CFP
               </span>
-              <Badge tone="success">Firestore Rules</Badge>
+              <Badge tone="success">
+                {clinicalMetrics.privateNotesCount} privadas
+              </Badge>
             </div>
             <p className="font-serif text-2xl font-semibold text-foreground">
-              {patientMetrics.withLgpdConsent}/{patientMetrics.total}
+              {loadingData
+                ? "..."
+                : `${clinicalMetrics.finalizedEvolutionsCount} finalizadas`}
             </p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Termos LGPD aceitos · {recentLogsCount} eventos na auditoria.
+              {clinicalMetrics.draftEvolutionsCount} rascunho(s) ·{" "}
+              {patientMetrics.withLgpdConsent}/{patientMetrics.total} LGPD ·{" "}
+              {recentLogsCount} logs.
             </p>
           </CardBody>
         </Card>
@@ -308,10 +328,10 @@ export default function DashboardHomePage() {
                 Progresso do Consultório (MVP)
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Fases 0, 1 e 2 ativas 100% no Firebase Spark.
+                Fases 0, 1, 2 e 3 ativas 100% no Firebase Spark.
               </p>
             </div>
-            <Badge tone="success">Fase 2 · Concluída</Badge>
+            <Badge tone="success">Fase 3 · Concluída</Badge>
           </div>
         </CardHeader>
         <CardBody className="grid gap-3 sm:grid-cols-2">
@@ -344,15 +364,15 @@ export default function DashboardHomePage() {
 
           <Link
             href="/pacientes"
-            className="flex items-start gap-3 rounded-xl border border-border p-4 hover:bg-surface-muted/50 transition-colors"
+            className="flex items-start gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 hover:bg-emerald-50/70 transition-colors"
           >
-            <FileLock2 className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold text-foreground">
                 Fase 3 · Prontuário Psicológico &amp; Anotações Privadas (CFP)
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Editor de evolução, travamento imutável com adendos e separação do Registro Documental.
+                Autosave de rascunhos, travamento imutável com SHA-256/CRP, adendos e Registro Documental separado.
               </p>
             </div>
           </Link>

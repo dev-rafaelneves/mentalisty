@@ -4,10 +4,17 @@ import {
   doc,
   getDoc as fsGetDoc,
   getDocs,
+  query,
   setDoc as fsSetDoc,
+  where,
   type Firestore,
 } from "firebase/firestore";
 import { getFirebaseClientDb } from "./client";
+
+export interface CollectionEqualityFilter {
+  field: string;
+  value: string | number | boolean | null;
+}
 
 export interface MentalistyStore {
   readonly driver: "firestore-client" | "memory";
@@ -20,6 +27,7 @@ export interface MentalistyStore {
   deleteDoc(docPath: string): Promise<void>;
   listCollection<T extends Record<string, unknown>>(
     collectionPath: string,
+    filters?: CollectionEqualityFilter[],
   ): Promise<Array<T & { id: string }>>;
 }
 
@@ -81,8 +89,18 @@ export class ClientFirestoreStore implements MentalistyStore {
 
   async listCollection<T extends Record<string, unknown>>(
     collectionPath: string,
+    filters?: CollectionEqualityFilter[],
   ): Promise<Array<T & { id: string }>> {
-    const snap = await getDocs(collection(this.db, normalizePath(collectionPath)));
+    const colRef = collection(this.db, normalizePath(collectionPath));
+    const snap =
+      filters && filters.length > 0
+        ? await getDocs(
+            query(
+              colRef,
+              ...filters.map((f) => where(f.field, "==", f.value)),
+            ),
+          )
+        : await getDocs(colRef);
     return snap.docs.map((d) => ({
       ...(d.data() as T),
       id: d.id,
@@ -130,6 +148,7 @@ export class MemoryDocumentStore implements MentalistyStore {
 
   async listCollection<T extends Record<string, unknown>>(
     collectionPath: string,
+    filters?: CollectionEqualityFilter[],
   ): Promise<Array<T & { id: string }>> {
     const prefix = `${normalizePath(collectionPath)}/`;
     const results: Array<T & { id: string }> = [];
@@ -138,6 +157,13 @@ export class MemoryDocumentStore implements MentalistyStore {
       if (!fullPath.startsWith(prefix)) continue;
       const remainder = fullPath.slice(prefix.length);
       if (!remainder || remainder.includes("/")) continue;
+      if (
+        filters &&
+        filters.length > 0 &&
+        !filters.every((f) => value[f.field] === f.value)
+      ) {
+        continue;
+      }
       results.push({
         ...(structuredClone(value) as T),
         id: remainder,

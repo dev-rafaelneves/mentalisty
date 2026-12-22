@@ -337,7 +337,7 @@ export function SessionDrawer({
             </a>
 
             <Link
-              href={`/pacientes/detalhe?id=${session.patientId}&sessionId=${session.id}`}
+              href={`/pacientes/detalhe?id=${session.patientId}&sessionId=${session.id}&tab=prontuario`}
             >
               <Button type="button" variant="outline" size="sm" className="w-full">
                 <FilePenLine className="h-4 w-4" />

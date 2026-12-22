@@ -24,8 +24,9 @@ flowchart TD
     Orgs --> Anamneses["anamneses/{patientId}"]
     Orgs --> RecRules["recurrence_rules/{ruleId}"]
     Orgs --> Sessions["sessions/{sessionId}"]
-    Orgs --> Evolutions["clinical_evolutions/{evoId} (Fase 3)"]
-    Orgs --> PrivateNotes["private_notes/{noteId} (Fase 3)"]
+    Orgs --> Evolutions["clinical_evolutions/{evoId}"]
+    Evolutions --> Addendums["addendums/{addendumId} (append-only)"]
+    Orgs --> PrivateNotes["private_notes/{noteId} (sigilo autor)"]
     Orgs --> Packages["billing_packages/{pkgId} (Fase 4)"]
     Orgs --> Finance["financial_entries/{entryId} (Fase 4)"]
 ```
@@ -95,8 +96,17 @@ Todas protegidas por `isOrgMember(orgId)` nas Security Rules:
 #### `organizations/{orgId}/audit_logs/{logId}` *(Append-only imutável nas Rules)*
 - `id`, `organizationId`, `actorUserId`, `action`, `resourceType`, `resourceId`, `metadata` (sanitizado — nunca contém texto clínico, senhas, CPF ou tokens), `createdAt`, `createdAtMs`.
 
-#### Coleções planejadas para Fases 3 e 4 (regras e índices já preparados)
-- **Fase 3:** `organizations/{orgId}/clinical_evolutions/{evoId}` (+ subcoleção `addendums/{addendumId}`) e `organizations/{orgId}/private_notes/{noteId}` — fisicamente separadas e bloqueadas contra exclusão física nas Rules.
+#### `organizations/{orgId}/clinical_evolutions/{evoId}` *(Imutável após FINALIZED · Sem delete)*
+- `id`, `organizationId`, `patientId`, `sessionId`, `authorUserId`, `authorNameSnapshot`, `authorCrpSnapshot`.
+- `evolutionDate` (`YYYY-MM-DD`), `recordType` (`SESSION_EVOLUTION` | `INITIAL_EVALUATION` | `REFERRAL` | `DISCHARGE_SUMMARY` | `OTHER`), `title`, `procedures`, `content`.
+- `status` (`DRAFT` | `FINALIZED`), `finalizedAt`, `contentSha256` (hash SHA-256 canônico para verificação de integridade), `createdAt`, `updatedAt`.
+- Subcoleção **`addendums/{addendumId}`** *(Append-only imutável nas Rules — somente em evoluções `FINALIZED`)*: `id`, `organizationId`, `evolutionId`, `patientId`, `authorUserId`, `authorNameSnapshot`, `authorCrpSnapshot`, `content`, `contentSha256`, `createdAt`.
+
+#### `organizations/{orgId}/private_notes/{noteId}` *(Registro Documental — sigilo exclusivo do autor · Sem delete)*
+- `id`, `organizationId`, `patientId`, `sessionId`, `authorUserId` (validado nas Rules em `get`, `list`, `create` e `update`).
+- `noteDate` (`YYYY-MM-DD`), `title`, `content`, `tags` (array de etiquetas temáticas), `archivedAt` (arquivamento suave sem exclusão física), `createdAt`, `updatedAt`.
+
+#### Coleções planejadas para Fase 4 (regras e índices já preparados)
 - **Fase 4:** `organizations/{orgId}/billing_packages/{pkgId}` e `organizations/{orgId}/financial_entries/{entryId}`.
 
 ---

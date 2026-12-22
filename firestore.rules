@@ -92,15 +92,55 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Phase 3 clinical records & private notes (physically separated collections)
+      // Phase 3 clinical records & private notes (physically separated collections — CFP Res. 01/2009)
       match /clinical_evolutions/{evoId} {
-        allow read, create, update: if isOrgMember(orgId);
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.authorUserId == request.auth.uid
+          && request.resource.data.status == 'DRAFT';
+        // Only DRAFT evolutions can be edited or transitioned to FINALIZED.
+        // Once FINALIZED, the original record is permanently immutable at the database level.
+        allow update: if isOrgMember(orgId)
+          && resource.data.status == 'DRAFT'
+          && request.resource.data.organizationId == resource.data.organizationId
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.authorUserId == resource.data.authorUserId
+          && (
+            request.resource.data.status == 'DRAFT'
+            || (
+              request.resource.data.status == 'FINALIZED'
+              && request.resource.data.finalizedAt != null
+              && request.resource.data.contentSha256 != null
+            )
+          );
         allow delete: if false;
+
+        // Chronological append-only addendums allowed only on FINALIZED evolutions
+        match /addendums/{addendumId} {
+          allow read: if isOrgMember(orgId);
+          allow create: if isOrgMember(orgId)
+            && request.resource.data.organizationId == orgId
+            && request.resource.data.evolutionId == evoId
+            && request.resource.data.authorUserId == request.auth.uid
+            && get(/databases/$(database)/documents/organizations/$(orgId)/clinical_evolutions/$(evoId)).data.status == 'FINALIZED';
+          allow update, delete: if false;
+        }
       }
 
       match /private_notes/{noteId} {
-        allow read, create, update: if isOrgMember(orgId)
+        allow get: if isOrgMember(orgId)
           && (resource == null || resource.data.authorUserId == request.auth.uid);
+        allow list: if isOrgMember(orgId)
+          && resource.data.authorUserId == request.auth.uid;
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.authorUserId == request.auth.uid;
+        allow update: if isOrgMember(orgId)
+          && resource.data.authorUserId == request.auth.uid
+          && request.resource.data.organizationId == resource.data.organizationId
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.authorUserId == resource.data.authorUserId;
         allow delete: if false;
       }
 

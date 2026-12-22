@@ -8,6 +8,8 @@ import {
   ClipboardList,
   Copy,
   ExternalLink,
+  FileCheck2,
+  FileLock2,
   Link2,
   Loader2,
   MessageCircle,
@@ -30,8 +32,15 @@ import {
   PatientForm,
   type PatientFormDefaults,
 } from "@/components/patient-form";
+import { ProntuarioPanel } from "@/components/clinical/prontuario-panel";
+import { PrivateNotesPanel } from "@/components/clinical/private-notes-panel";
 import type { AnamnesisQuestionItem } from "@/lib/firebase/types";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import type {
+  ClinicalEvolutionItem,
+  ClinicalSessionOption,
+  PrivateNoteItem,
+} from "@/modules/clinical/service";
 import {
   createPatientIntakeToken,
   savePatientAnamnesisByPsychologist,
@@ -46,10 +55,18 @@ const STATUS_META = {
   ARCHIVED: { label: "Arquivado (CFP)", tone: "neutral" as const },
 };
 
+export type PatientDetailTabKey =
+  | "prontuario"
+  | "privadas"
+  | "anamnese"
+  | "cadastro";
+
 export function PatientDetailTabs({
   userId,
   organizationId,
   patientId,
+  initialTab = "prontuario",
+  initialSessionId = null,
   status,
   fullName,
   socialName,
@@ -61,11 +78,20 @@ export function PatientDetailTabs({
   anamnesisQuestions,
   anamnesis,
   activeIntakeExpiresAt,
-  onReload,
+  evolutions,
+  privateNotes,
+  clinicalSessions,
+  showArchivedNotes,
+  onToggleShowArchivedNotes,
+  onTabOpened,
+  onReloadPatient,
+  onReloadClinical,
 }: {
   userId: string;
   organizationId: string;
   patientId: string;
+  initialTab?: PatientDetailTabKey;
+  initialSessionId?: string | null;
   status: "ACTIVE" | "PAUSED" | "ARCHIVED";
   fullName: string;
   socialName: string | null;
@@ -82,8 +108,16 @@ export function PatientDetailTabs({
     updatedAt: string;
   } | null;
   activeIntakeExpiresAt: string | null;
-  onReload: () => Promise<void>;
+  evolutions: ClinicalEvolutionItem[];
+  privateNotes: PrivateNoteItem[];
+  clinicalSessions: ClinicalSessionOption[];
+  showArchivedNotes: boolean;
+  onToggleShowArchivedNotes: (next: boolean) => void;
+  onTabOpened?: (tab: PatientDetailTabKey) => void;
+  onReloadPatient: () => Promise<void>;
+  onReloadClinical: () => Promise<void>;
 }) {
+  const [activeTab, setActiveTab] = useState<PatientDetailTabKey>(initialTab);
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
@@ -117,7 +151,7 @@ export function PatientDetailTabs({
           ? "Paciente arquivado (prontuário preservado conforme Res. CFP 01/2009)."
           : "Status do paciente atualizado.",
       );
-      await onReload();
+      await onReloadPatient();
     } finally {
       setStatusBusy(false);
     }
@@ -147,7 +181,7 @@ export function PatientDetailTabs({
         expiresAt: result.expiresAt.toISOString(),
         whatsappUrl: buildWhatsAppUrl(phoneWhatsapp ?? "", msg),
       });
-      await onReload();
+      await onReloadPatient();
     } catch (err) {
       setLinkError(
         err instanceof Error ? err.message : "Não foi possível gerar o link.",
@@ -176,7 +210,7 @@ export function PatientDetailTabs({
         parsed.data,
       );
       setAnamnesisNotice("Anamnese salva com segurança no consultório.");
-      await onReload();
+      await onReloadPatient();
     } catch (err) {
       setAnamnesisError(
         err instanceof Error ? err.message : "Erro ao salvar anamnese.",
@@ -187,6 +221,13 @@ export function PatientDetailTabs({
   }
 
   const statusInfo = STATUS_META[status];
+  const finalizedEvolutionsCount = evolutions.filter(
+    (e) => e.status === "FINALIZED",
+  ).length;
+  const draftEvolutionsCount = evolutions.length - finalizedEvolutionsCount;
+  const activePrivateNotesCount = privateNotes.filter(
+    (n) => !n.archivedAt,
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -369,8 +410,37 @@ export function PatientDetailTabs({
         </CardBody>
       </Card>
 
-      <Tabs.Root defaultValue="anamnese" className="space-y-6">
+      <Tabs.Root
+        value={activeTab}
+        onValueChange={(next) => {
+          const tab = next as PatientDetailTabKey;
+          setActiveTab(tab);
+          onTabOpened?.(tab);
+        }}
+        className="space-y-6"
+      >
         <Tabs.List className="inline-flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-1">
+          <Tabs.Trigger
+            value="prontuario"
+            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+          >
+            <FileCheck2 className="h-4 w-4" />
+            Prontuário Psicológico
+            <Badge tone={finalizedEvolutionsCount > 0 ? "success" : "neutral"}>
+              {finalizedEvolutionsCount}
+              {draftEvolutionsCount > 0 ? ` + ${draftEvolutionsCount} rasc.` : ""}
+            </Badge>
+          </Tabs.Trigger>
+
+          <Tabs.Trigger
+            value="privadas"
+            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-amber-100 data-[state=active]:text-amber-950 cursor-pointer"
+          >
+            <FileLock2 className="h-4 w-4" />
+            Anotações Privadas
+            <Badge tone="warning">{activePrivateNotesCount}</Badge>
+          </Tabs.Trigger>
+
           <Tabs.Trigger
             value="anamnese"
             className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
@@ -383,6 +453,7 @@ export function PatientDetailTabs({
               </Badge>
             ) : null}
           </Tabs.Trigger>
+
           <Tabs.Trigger
             value="cadastro"
             className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
@@ -391,6 +462,33 @@ export function PatientDetailTabs({
             Ficha Cadastral &amp; Receita Saúde
           </Tabs.Trigger>
         </Tabs.List>
+
+        <Tabs.Content value="prontuario">
+          <ProntuarioPanel
+            userId={userId}
+            organizationId={organizationId}
+            patientId={patientId}
+            initialSessionId={initialSessionId}
+            evolutions={evolutions}
+            sessions={clinicalSessions}
+            anamnesisQuestions={anamnesisQuestions}
+            anamnesisAnswers={anamnesis?.answers ?? null}
+            onReload={onReloadClinical}
+          />
+        </Tabs.Content>
+
+        <Tabs.Content value="privadas">
+          <PrivateNotesPanel
+            userId={userId}
+            organizationId={organizationId}
+            patientId={patientId}
+            notes={privateNotes}
+            sessions={clinicalSessions}
+            showArchived={showArchivedNotes}
+            onToggleShowArchived={onToggleShowArchivedNotes}
+            onReload={onReloadClinical}
+          />
+        </Tabs.Content>
 
         <Tabs.Content value="anamnese">
           <Card>
@@ -472,7 +570,7 @@ export function PatientDetailTabs({
             submitLabel="Salvar alterações da ficha"
             onSave={async (input) => {
               await updatePatient({ userId, organizationId }, patientId, input);
-              await onReload();
+              await onReloadPatient();
             }}
           />
         </Tabs.Content>

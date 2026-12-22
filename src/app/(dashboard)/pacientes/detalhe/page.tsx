@@ -1,25 +1,89 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
-import { PatientDetailTabs } from "@/components/patient-detail-tabs";
+import {
+  PatientDetailTabs,
+  type PatientDetailTabKey,
+} from "@/components/patient-detail-tabs";
 import { Button, Card, CardBody } from "@/components/ui/primitives";
+import { auditLog } from "@/lib/audit";
+import {
+  listPatientClinicalEvolutions,
+  listPatientPrivateNotes,
+  listPatientSessionsForClinical,
+  type ClinicalEvolutionItem,
+  type ClinicalSessionOption,
+  type PrivateNoteItem,
+} from "@/modules/clinical/service";
 import {
   getPatientById,
   type PatientDetail,
 } from "@/modules/patients/service";
 
+function resolveInitialTab(
+  tabParam: string | null,
+  sessionIdParam: string | null,
+): PatientDetailTabKey {
+  if (
+    tabParam === "prontuario" ||
+    tabParam === "privadas" ||
+    tabParam === "anamnese" ||
+    tabParam === "cadastro"
+  ) {
+    return tabParam;
+  }
+  if (sessionIdParam) return "prontuario";
+  return "prontuario";
+}
+
 function PatientDetailContent() {
   const { workspace } = useAuth();
   const searchParams = useSearchParams();
   const patientId = searchParams.get("id") ?? "";
+  const sessionIdParam = searchParams.get("sessionId");
+  const tabParam = searchParams.get("tab");
 
   const [patient, setPatient] = useState<PatientDetail | null>(null);
+  const [evolutions, setEvolutions] = useState<ClinicalEvolutionItem[]>([]);
+  const [privateNotes, setPrivateNotes] = useState<PrivateNoteItem[]>([]);
+  const [clinicalSessions, setClinicalSessions] = useState<
+    ClinicalSessionOption[]
+  >([]);
+  const [showArchivedNotes, setShowArchivedNotes] = useState(false);
+
   const [notFound, setNotFound] = useState(false);
   const [loading, setLoading] = useState(true);
+  const auditedTabsRef = useRef<Set<PatientDetailTabKey>>(new Set());
+
+  const initialTab = resolveInitialTab(tabParam, sessionIdParam);
+
+  const loadClinicalData = useCallback(
+    async (options?: { includeArchived?: boolean; auditRecordRead?: boolean }) => {
+      if (!workspace || !patientId) return;
+      const ctx = {
+        userId: workspace.user.id,
+        organizationId: workspace.organization.id,
+      };
+      const [evos, notes, sessions] = await Promise.all([
+        listPatientClinicalEvolutions(ctx, patientId, {
+          auditRead: options?.auditRecordRead ?? false,
+        }),
+        listPatientPrivateNotes(ctx, patientId, {
+          includeArchived: options?.includeArchived ?? showArchivedNotes,
+          auditRead: false,
+        }),
+        listPatientSessionsForClinical(workspace.organization.id, patientId),
+      ]);
+      setEvolutions(evos);
+      setPrivateNotes(notes);
+      setClinicalSessions(sessions);
+    },
+    [workspace, patientId, showArchivedNotes],
+  );
 
   const loadPatient = useCallback(async () => {
     if (!workspace || !patientId) {
@@ -29,26 +93,87 @@ function PatientDetailContent() {
     }
     setLoading(true);
     setNotFound(false);
+    auditedTabsRef.current = new Set();
+
     try {
-      const detail = await getPatientById(
-        {
-          userId: workspace.user.id,
-          organizationId: workspace.organization.id,
-        },
-        patientId,
-        { auditAnamnesisRead: true },
-      );
+      const ctx = {
+        userId: workspace.user.id,
+        organizationId: workspace.organization.id,
+      };
+      const detail = await getPatientById(ctx, patientId, {
+        auditAnamnesisRead: initialTab === "anamnese",
+      });
       setPatient(detail);
+
+      const [evos, notes, sessions] = await Promise.all([
+        listPatientClinicalEvolutions(ctx, patientId, {
+          auditRead: initialTab === "prontuario",
+        }),
+        listPatientPrivateNotes(ctx, patientId, {
+          includeArchived: showArchivedNotes,
+          auditRead: initialTab === "privadas",
+        }),
+        listPatientSessionsForClinical(workspace.organization.id, patientId),
+      ]);
+      setEvolutions(evos);
+      setPrivateNotes(notes);
+      setClinicalSessions(sessions);
+      auditedTabsRef.current.add(initialTab);
     } catch {
       setNotFound(true);
     } finally {
       setLoading(false);
     }
-  }, [workspace, patientId]);
+  }, [workspace, patientId, initialTab, showArchivedNotes]);
 
   useEffect(() => {
-    loadPatient();
+    void loadPatient();
   }, [loadPatient]);
+
+  const handleToggleArchivedNotes = useCallback(
+    (next: boolean) => {
+      setShowArchivedNotes(next);
+      void loadClinicalData({ includeArchived: next, auditRecordRead: false });
+    },
+    [loadClinicalData],
+  );
+
+  const handleTabOpened = useCallback(
+    (tab: PatientDetailTabKey) => {
+      if (!workspace || !patientId) return;
+      if (auditedTabsRef.current.has(tab)) return;
+      auditedTabsRef.current.add(tab);
+
+      if (tab === "prontuario") {
+        void auditLog({
+          organizationId: workspace.organization.id,
+          actorUserId: workspace.user.id,
+          action: "CLINICAL_RECORD_VIEWED",
+          resourceType: "patient",
+          resourceId: patientId,
+          metadata: { evolutionsCount: evolutions.length },
+        });
+      } else if (tab === "privadas") {
+        void auditLog({
+          organizationId: workspace.organization.id,
+          actorUserId: workspace.user.id,
+          action: "PRIVATE_NOTE_VIEWED",
+          resourceType: "patient",
+          resourceId: patientId,
+          metadata: { notesCount: privateNotes.length },
+        });
+      } else if (tab === "anamnese") {
+        void auditLog({
+          organizationId: workspace.organization.id,
+          actorUserId: workspace.user.id,
+          action: "ANAMNESIS_VIEWED",
+          resourceType: "patient",
+          resourceId: patientId,
+        });
+      }
+    },
+    [workspace, patientId, evolutions.length, privateNotes.length],
+  );
 
   if (!workspace) return null;
 
@@ -56,7 +181,7 @@ function PatientDetailContent() {
     return (
       <div className="py-16 flex items-center justify-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin text-primary" />
-        Carregando ficha do paciente...
+        Carregando ficha clínica do paciente...
       </div>
     );
   }
@@ -98,10 +223,12 @@ function PatientDetailContent() {
       </Link>
 
       <PatientDetailTabs
-        key={`${patient.id}-${patient.updatedAt.toISOString()}`}
+        key={patient.id}
         userId={workspace.user.id}
         organizationId={workspace.organization.id}
         patientId={patient.id}
+        initialTab={initialTab}
+        initialSessionId={sessionIdParam}
         status={patient.status}
         fullName={patient.fullName}
         socialName={patient.socialName}
@@ -123,7 +250,19 @@ function PatientDetailContent() {
               }
             : null
         }
-        onReload={loadPatient}
+        evolutions={evolutions}
+        privateNotes={privateNotes}
+        clinicalSessions={clinicalSessions}
+        showArchivedNotes={showArchivedNotes}
+        onToggleShowArchivedNotes={handleToggleArchivedNotes}
+        onTabOpened={handleTabOpened}
+        onReloadPatient={loadPatient}
+        onReloadClinical={() =>
+          loadClinicalData({
+            includeArchived: showArchivedNotes,
+            auditRecordRead: false,
+          })
+        }
         formDefaults={{
           fullName: patient.fullName,
           socialName: patient.socialName ?? "",

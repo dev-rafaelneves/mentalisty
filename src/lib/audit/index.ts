@@ -24,7 +24,11 @@ export type AuditAction =
   | "SESSION_CANCELED"
   | "CLINICAL_RECORD_VIEWED"
   | "PRIVATE_NOTE_VIEWED"
+  | "PRIVATE_NOTE_CREATED"
+  | "PRIVATE_NOTE_UPDATED"
+  | "PRIVATE_NOTE_ARCHIVED"
   | "EVOLUTION_CREATED"
+  | "EVOLUTION_UPDATED"
   | "EVOLUTION_FINALIZED"
   | "EVOLUTION_ADDENDUM_ADDED"
   | "PRONTUARIO_EXPORTED"
@@ -37,6 +41,10 @@ const FORBIDDEN_METADATA_KEYS = new Set([
   "plaintext",
   "clinicalcontent",
   "privatenote",
+  "procedures",
+  "addendum",
+  "note",
+  "text",
   "answers",
   "password",
   "secret",

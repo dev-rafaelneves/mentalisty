@@ -274,3 +274,60 @@ export interface SessionDoc extends Record<string, unknown> {
   createdAt: string;
   updatedAt: string;
 }
+
+export type ClinicalRecordType =
+  | "SESSION_EVOLUTION"
+  | "INITIAL_EVALUATION"
+  | "REFERRAL"
+  | "DISCHARGE_SUMMARY"
+  | "OTHER";
+
+export type ClinicalEvolutionStatus = "DRAFT" | "FINALIZED";
+
+export interface ClinicalEvolutionDoc extends Record<string, unknown> {
+  id: string;
+  organizationId: string;
+  patientId: string;
+  sessionId: string | null;
+  authorUserId: string;
+  authorNameSnapshot: string;
+  authorCrpSnapshot: string | null;
+  evolutionDate: string; // YYYY-MM-DD
+  recordType: ClinicalRecordType;
+  title: string;
+  procedures: string | null;
+  content: string;
+  status: ClinicalEvolutionStatus;
+  finalizedAt: string | null;
+  contentSha256: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClinicalEvolutionAddendumDoc extends Record<string, unknown> {
+  id: string;
+  organizationId: string;
+  evolutionId: string;
+  patientId: string;
+  authorUserId: string;
+  authorNameSnapshot: string;
+  authorCrpSnapshot: string;
+  content: string;
+  contentSha256: string;
+  createdAt: string;
+}
+
+export interface PrivateNoteDoc extends Record<string, unknown> {
+  id: string;
+  organizationId: string;
+  patientId: string;
+  sessionId: string | null;
+  authorUserId: string;
+  noteDate: string; // YYYY-MM-DD
+  title: string;
+  content: string;
+  tags: string[];
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

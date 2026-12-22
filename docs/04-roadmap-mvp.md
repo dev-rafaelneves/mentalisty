@@ -38,15 +38,16 @@ Plano incremental focado em colocar um **MVP sólido, seguro e utilizável no ar
 
 ---
 
-## Fase 3: Prontuário Psicológico e Anotações Privadas (CFP)
+## Fase 3: Prontuário Psicológico e Anotações Privadas (CFP) ✅
 **Objetivo:** Entregar o diferencial de confiança clínica e conformidade CFP.
-- [ ] Interface clínica por paciente com separação visual clara em duas abas:
+- [x] Interface clínica por paciente com separação visual e física clara em duas abas:
   - **Prontuário Psicológico** (`organizations/{orgId}/clinical_evolutions` — CFP Res. 01/2009).
-  - **Anotações Privadas** (`organizations/{orgId}/private_notes` — sigilo exclusivo do autor).
-- [ ] Editor limpo com autosave em `DRAFT`.
-- [ ] Fluxo de **Finalizar Evolução** (trava edição nas Rules e na UI, grava `finalizedAt`, `authorCrpSnapshot` e hash `SHA-256` via Web Crypto).
-- [ ] Fluxo de **Adicionar Adendo** em evoluções finalizadas.
-- [ ] Registro automático em `audit_logs` nas ações de leitura, criação, finalização e exportação.
+  - **Anotações Privadas** (`organizations/{orgId}/private_notes` — sigilo exclusivo do autor nas Security Rules).
+- [x] Editor limpo com barra de formatação básica (sem `dangerouslySetInnerHTML`), pré-visualização, vínculo com sessões da Agenda e autosave debounced em `DRAFT`.
+- [x] Fluxo de **Finalizar Evolução** (trava edição definitivamente na UI e nas Firestore Rules, grava `finalizedAt`, `authorCrpSnapshot` e hash `contentSha256` verificável via Web Crypto).
+- [x] Fluxo de **Adicionar Adendo** cronológico e imutável (`addendums/{addendumId}`) em evoluções finalizadas.
+- [x] Exportação / impressão limpa do Prontuário Psicológico (PDF via navegador) contendo somente evoluções finalizadas + adendos e **excluindo fisicamente Anotações Privadas e rascunhos**.
+- [x] Registro automático em `audit_logs` nas ações de leitura, criação, edição, finalização, adendo e exportação (sem jamais vazar conteúdo clínico nos logs).
 
 ---
 

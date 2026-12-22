@@ -25,7 +25,7 @@ src/
 │   ├── (dashboard)/              # Layout autenticado (sidebar desktop + bottom nav mobile)
 │   │   ├── painel/               # Visão geral, atendimentos de hoje e indicadores LGPD
 │   │   ├── agenda/               # Calendário Dia/Semana/Mês + recorrência + drawer rápido
-│   │   ├── pacientes/            # Lista, /novo e /detalhe?id=... (ficha + anamnese)
+│   │   ├── pacientes/            # Lista, /novo e /detalhe?id=... (Prontuário CFP, Anotações Privadas, Anamnese, Ficha)
 │   │   ├── financeiro/           # (Fase 4: cobranças, pacotes, Receita Saúde)
 │   │   └── configuracoes/        # Perfil CRP, Pix, templates WhatsApp, Segurança, Auditoria
 │   └── onboarding/               # Configuração inicial obrigatória do consultório
@@ -38,7 +38,7 @@ src/
 │   ├── organizations/            # Provisionamento do consultório, onboarding, configurações, planos
 │   ├── patients/                 # CRUD pacientes, arquivamento CFP, anamnese, links públicos e auto-sync
 │   ├── scheduling/               # Sessões, expansão semanal/quinzenal, conflitos, remarcação
-│   ├── clinical/                 # (Fase 3) Prontuário CFP, travamento, adendos, anotações privadas
+│   ├── clinical/                 # Prontuário CFP, travamento SHA-256, adendos imutáveis, anotações privadas e exportação PDF
 │   └── finance/                  # (Fase 4) Cobrança por sessão/pacote, Receita Saúde, PDFs
 └── lib/
     ├── firebase/                 # client.ts, store.ts (ClientFirestoreStore + MemoryDocumentStore), types.ts
@@ -60,9 +60,11 @@ Sem servidor intermediário no plano Spark, a barreira de autorização real res
 2. **Isolamento por Consultório (`isOrgMember(orgId)`):**
    - Um usuário só acessa documentos dentro de `organizations/{orgId}/...` se existir `organizations/{orgId}/members/{request.auth.uid}` ou se for `ownerUserId` da organização.
    - Um psicólogo **nunca** consegue ler ou gravar dados de outro tenant, mesmo manipulando o JavaScript do navegador.
-3. **Guarda Mínima CFP (Sem exclusão física):**
-   - As coleções `patients`, `anamneses`, `sessions`, `clinical_evolutions` e `private_notes` têm `allow delete: if false;` nas Security Rules.
-   - Pacientes são arquivados (`status = "ARCHIVED"`, `archivedAt`) — nunca apagados.
+3. **Guarda Mínima CFP (Sem exclusão física) e Imutabilidade Pós-Finalização:**
+   - As coleções `patients`, `anamneses`, `sessions`, `clinical_evolutions`, `addendums` e `private_notes` têm `allow delete: if false;` nas Security Rules.
+   - Em `clinical_evolutions/{evoId}`, `allow update` só é permitido enquanto `resource.data.status == 'DRAFT'`. Uma vez finalizada (`status == 'FINALIZED'`, com `finalizedAt`, `authorCrpSnapshot` e `contentSha256`), a evolução torna-se **permanentemente imutável no servidor do Firestore**.
+   - Retificações entram apenas na subcoleção `clinical_evolutions/{evoId}/addendums/{addendumId}` (append-only: `allow update, delete: if false`), aceita apenas quando a evolução pai já está `FINALIZED`.
+   - Em `private_notes/{noteId}` (Registro Documental), `allow get`, `allow list`, `allow create` e `allow update` exigem `resource.data.authorUserId == request.auth.uid`, isolando o sigilo exclusivo do psicólogo autor mesmo em futuras clínicas multi-profissionais.
 4. **Trilha de Auditoria Imutável (`audit_logs`):**
    - `allow create: if isOrgMember(orgId) && request.resource.data.actorUserId == request.auth.uid;`
    - `allow update, delete: if false;` — impossível alterar ou apagar registros de auditoria pelo cliente.
