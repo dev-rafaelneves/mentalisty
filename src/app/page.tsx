@@ -125,8 +125,19 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-border/80 py-6 text-center text-xs text-muted-foreground">
-        Mentalisty · Dados protegidos sob LGPD e Resoluções CFP nº 01/2009 e nº 06/2019
+      <footer className="border-t border-border/80 py-6 text-center text-xs text-muted-foreground space-y-2 px-4">
+        <p>
+          Mentalisty · Dados protegidos sob LGPD e Resoluções CFP nº 01/2009 e nº 06/2019
+        </p>
+        <div className="flex items-center justify-center gap-4">
+          <Link href="/privacidade" className="hover:text-foreground underline-offset-2 hover:underline">
+            Política de Privacidade (LGPD)
+          </Link>
+          <span>·</span>
+          <Link href="/termos" className="hover:text-foreground underline-offset-2 hover:underline">
+            Termos de Uso
+          </Link>
+        </div>
       </footer>
     </div>
   );

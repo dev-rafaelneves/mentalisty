@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
+import { PwaInstallBanner } from "@/components/pwa-install-banner";
 import { Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
@@ -108,6 +109,15 @@ export function DashboardShell({
             <LogOut className="h-4 w-4" />
             Sair da conta
           </Button>
+          <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-muted-foreground">
+            <Link href="/privacidade" className="hover:text-foreground">
+              Privacidade
+            </Link>
+            <span>·</span>
+            <Link href="/termos" className="hover:text-foreground">
+              Termos
+            </Link>
+          </div>
         </div>
       </aside>
 
@@ -129,6 +139,7 @@ export function DashboardShell({
       {/* Main Content */}
       <main className="flex-1 lg:pl-68 pb-20 lg:pb-10">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+          <PwaInstallBanner />
           {children}
         </div>
       </main>

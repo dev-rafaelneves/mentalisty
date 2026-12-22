@@ -1,7 +1,8 @@
 "use client";
 
 import * as Tabs from "@radix-ui/react-tabs";
-import { History, Settings2, ShieldCheck } from "lucide-react";
+import { FileJson2, History, Settings2, ShieldCheck } from "lucide-react";
+import { BackupPanel } from "@/components/backup-panel";
 import { SecurityPanel } from "@/components/security-panel";
 import {
   Badge,
@@ -43,15 +44,45 @@ const ACTION_LABELS: Record<string, string> = {
   SESSION_STATUS_CHANGED: "Status clínico da sessão alterado",
   SESSION_RESCHEDULED: "Sessão remarcada",
   SESSION_CANCELED: "Sessão cancelada",
+  CLINICAL_RECORD_VIEWED: "Prontuário Psicológico visualizado",
+  EVOLUTION_CREATED: "Rascunho de evolução criado",
+  EVOLUTION_UPDATED: "Rascunho de evolução salvo",
+  EVOLUTION_FINALIZED: "Evolução finalizada e travada (CFP / SHA-256)",
+  EVOLUTION_ADDENDUM_ADDED: "Adendo cronológico adicionado",
+  PRONTUARIO_EXPORTED: "Prontuário Psicológico exportado (PDF)",
+  PRIVATE_NOTE_VIEWED: "Anotações Privadas visualizadas",
+  PRIVATE_NOTE_CREATED: "Anotação Privada criada",
+  PRIVATE_NOTE_UPDATED: "Anotação Privada atualizada",
+  PRIVATE_NOTE_ARCHIVED: "Anotação Privada arquivada/restaurada",
+  PACKAGE_CREATED: "Pacote/mensalidade criado",
+  PACKAGE_UPDATED: "Status de pacote atualizado",
+  FINANCIAL_ENTRY_CREATED: "Lançamento financeiro criado",
+  FINANCIAL_ENTRY_PAID: "Pagamento registrado",
+  FINANCIAL_ENTRY_STATUS_CHANGED: "Status financeiro atualizado",
+  RECEITA_SAUDE_MARKED: "Marcação Receita Saúde atualizada",
+  RECEITA_SAUDE_EXPORTED: "Relatório Receita Saúde exportado (CSV)",
+  RECEIPT_GENERATED: "Recibo simples gerado (PDF)",
+  ATTENDANCE_DECLARATION_GENERATED: "Declaração de Comparecimento gerada (PDF · CFP)",
+  WORKSPACE_BACKUP_EXPORTED: "Backup completo do consultório exportado (JSON)",
 };
 
 export function SettingsTabs({
+  userId,
+  organizationId,
+  organizationSlug,
+  emailVerified,
   defaults,
   onSaveSettings,
+  onReloadAuditLogs,
   auditEntries,
 }: {
+  userId: string;
+  organizationId: string;
+  organizationSlug: string;
+  emailVerified: boolean;
   defaults: WorkspaceFormDefaults;
   onSaveSettings: (input: OnboardingInput) => Promise<void>;
+  onReloadAuditLogs: () => Promise<void>;
   auditEntries: AuditLogItem[];
 }) {
   return (
@@ -70,6 +101,13 @@ export function SettingsTabs({
         >
           <ShieldCheck className="h-4 w-4" />
           Segurança
+        </Tabs.Trigger>
+        <Tabs.Trigger
+          value="backup"
+          className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+        >
+          <FileJson2 className="h-4 w-4" />
+          Backup &amp; LGPD
         </Tabs.Trigger>
         <Tabs.Trigger
           value="auditoria"
@@ -93,6 +131,18 @@ export function SettingsTabs({
         <SecurityPanel />
       </Tabs.Content>
 
+      <Tabs.Content value="backup">
+        <BackupPanel
+          userId={userId}
+          organizationId={organizationId}
+          organizationSlug={organizationSlug}
+          emailVerified={emailVerified}
+          hasCrp={Boolean(defaults.crpNumber.trim())}
+          hasPixKey={Boolean(defaults.pixKey.trim())}
+          onBackupCompleted={onReloadAuditLogs}
+        />
+      </Tabs.Content>
+
       <Tabs.Content value="auditoria">
         <Card>
           <CardHeader>
@@ -103,7 +153,7 @@ export function SettingsTabs({
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Registro imutável (append-only protegido por Firestore Rules) sem expor
-                  conteúdo clínico.
+                  conteúdo clínico ou CPFs.
                 </p>
               </div>
               <Badge tone="sage">{auditEntries.length} eventos recentes</Badge>

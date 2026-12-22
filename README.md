@@ -31,8 +31,9 @@ O foco do MVP é entregar **gestão essencial completa, simples e segura**, roda
 1. **[PRD — Especificação do Produto](./docs/01-prd.md)** — Visão, personas, escopo detalhado por módulo do MVP, fluxos principais, regras de negócio e o que fica para a Fase 2+.
 2. **[Arquitetura, Segurança e Conformidade CFP/LGPD](./docs/02-arquitetura-seguranca.md)** — Stack 100% Spark (Next.js Static Export + Firebase Hosting + Cloud Firestore + Security Rules multi-tenant), fluxo `public_intakes/{token}`, verificação de e-mail e trilha de auditoria imutável.
 3. **[Modelagem de Dados (Cloud Firestore)](./docs/03-modelagem-dados.md)** — Hierarquia de coleções/subcoleções multi-tenant, documentos, índices compostos (`firestore.indexes.json`), regras (`firestore.rules`) e invariantes.
-4. **[Roadmap de Implementação](./docs/04-roadmap-mvp.md)** — Plano faseado do MVP (Fases 0, 1, 2, 3 e 4 concluídas 100% no Spark) até o beta fechado e evolução pós-validação.
+4. **[Roadmap de Implementação](./docs/04-roadmap-mvp.md)** — Plano faseado do MVP (Fases 0 a 5 concluídas 100% no Spark — pronto para Beta Fechado) e evolução pós-validação.
 5. **[Guia de Deploy e Operação (Firebase Spark)](./docs/05-deploy-operacao.md)** — Dev local, `.env.local`, build estático (`out/`) e publicação direta no Firebase Hosting + Firestore Rules sem plano Blaze.
+6. **[Playbook de Lançamento — Beta Fechado](./docs/06-guia-beta-fechado.md)** — Roteiro de onboarding assistido em 10 minutos, métricas de validação e critérios de evolução.
 
 ---
 
@@ -47,7 +48,7 @@ npm run dev
 
 ### Scripts Principais
 - `npm run dev` — Servidor de desenvolvimento Next.js conectando diretamente ao Firebase (`Auth` + `Firestore` ou Emulators)
-- `npm test` — Suite Vitest (validadores, auditoria sanitizada e testes de integração completos das Fases 0, 1, 2, 3 e 4)
+- `npm test` — Suite Vitest (auditoria de Security Rules/Hosting, validadores, auditoria sanitizada, backup JSON e testes de integração/E2E das Fases 0 a 5)
 - `npm run typecheck` — Verificação estrita TypeScript (`tsc --noEmit`)
 - `npm run lint` — ESLint (`next/core-web-vitals` + TypeScript)
 - `npm run build` — Gera o bundle estático pronto para o Firebase Hosting na pasta `out/`

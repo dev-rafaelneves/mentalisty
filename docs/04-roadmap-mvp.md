@@ -62,11 +62,12 @@ Plano incremental focado em colocar um **MVP sólido, seguro e utilizável no ar
 
 ---
 
-## Fase 5: Hardening, Testes e Lançamento do Beta Fechado
-- [ ] Suite automatizada de testes das Firestore Security Rules no Emulator (isolamento multi-tenant, bloqueio de delete e `public_intakes`).
-- [ ] Testes E2E de todos os fluxos clínicos, financeiros e PDFs.
-- [ ] Exportação de backup local em JSON pelo psicólogo + Política de Privacidade pública e Termos de Uso.
-- [ ] Onboarding assistido dos primeiros 5 a 15 psicólogos no **Beta Fechado**.
+## Fase 5: Hardening, Testes e Lançamento do Beta Fechado ✅
+- [x] Suite automatizada de auditoria das `firestore.rules` e `firebase.json` (isolamento multi-tenant, bloqueio de delete CFP, imutabilidade pós-finalização, `private_notes` restrita ao autor e `public_intakes` uso único).
+- [x] Testes E2E de ponta a ponta (Fases 0 a 5) cobrindo cadastro, link LGPD, agenda recorrente, prontuário/adendos, anotações privadas, financeiro, Receita Saúde CSV, PDFs e backup JSON sem vazamento em logs.
+- [x] **Backup & Portabilidade em JSON** (com verificação de integridade SHA-256 e opção de incluir/excluir Anotações Privadas) + Checklist de Prontidão em *Configurações*.
+- [x] **Política de Privacidade pública (`/privacidade`)** e **Termos de Uso (`/termos`)** linkados na landing, cadastro, anamnese pública e painel + aviso discreto de instalação PWA.
+- [x] Playbook de onboarding assistido dos primeiros 5 a 15 psicólogos no **Beta Fechado** ([docs/06-guia-beta-fechado.md](./06-guia-beta-fechado.md)).
 
 ---
 

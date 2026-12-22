@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import {
   AlertBanner,
@@ -364,7 +365,15 @@ export function PublicIntakeForm({
             <p>
               Os registros clínicos são protegidos por sigilo profissional, observando a guarda
               mínima legal de 5 anos estabelecida pela Resolução CFP nº 01/2009 e os direitos
-              garantidos pela Lei Geral de Proteção de Dados (LGPD).
+              garantidos pela Lei Geral de Proteção de Dados (LGPD). Consulte a{" "}
+              <Link
+                href="/privacidade"
+                target="_blank"
+                className="font-medium text-primary underline"
+              >
+                Política de Privacidade completa
+              </Link>
+              .
             </p>
           </div>
 

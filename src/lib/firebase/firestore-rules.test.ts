@@ -1,0 +1,149 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const ROOT = process.cwd();
+const rulesText = readFileSync(resolve(ROOT, "firestore.rules"), "utf-8").replace(
+  /\r\n/g,
+  "\n",
+);
+const firebaseJson = JSON.parse(
+  readFileSync(resolve(ROOT, "firebase.json"), "utf-8"),
+) as {
+  hosting?: {
+    public?: string;
+    cleanUrls?: boolean;
+    headers?: Array<{
+      source: string;
+      headers: Array<{ key: string; value: string }>;
+    }>;
+  };
+};
+
+function extractMatchBlock(source: string, matchHeader: string): string {
+  const startIdx = source.indexOf(matchHeader);
+  expect(startIdx, `Missing rule block: ${matchHeader}`).toBeGreaterThan(-1);
+  const openBrace = source.indexOf("{", startIdx + matchHeader.length);
+  let depth = 0;
+  for (let i = openBrace; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    if (source[i] === "}") {
+      depth--;
+      if (depth === 0) {
+        return source.slice(startIdx, i + 1);
+      }
+    }
+  }
+  throw new Error(`Unclosed brace for ${matchHeader}`);
+}
+
+describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audit", () => {
+  it("enforces default deny-all fallback and strict multi-tenant membership helper", () => {
+    expect(rulesText).toContain("rules_version = '2';");
+    expect(rulesText).toContain("function isOrgMember(orgId)");
+    expect(rulesText).toContain(
+      "exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))",
+    );
+
+    const fallback = extractMatchBlock(rulesText, "match /{document=**}");
+    expect(fallback).toContain("allow read, write: if false;");
+  });
+
+  it("blocks physical deletes on all clinical, patient, financial, and audit collections (CFP 5-year retention)", () => {
+    const protectedBlocks = [
+      "match /users/{uid}",
+      "match /psychologist_profiles/{uid}",
+      "match /organizations/{orgId}",
+      "match /patients/{patientId}",
+      "match /anamneses/{patientId}",
+      "match /recurrence_rules/{ruleId}",
+      "match /sessions/{sessionId}",
+      "match /clinical_evolutions/{evoId}",
+      "match /addendums/{addendumId}",
+      "match /private_notes/{noteId}",
+      "match /billing_packages/{pkgId}",
+      "match /financial_entries/{entryId}",
+      "match /audit_logs/{logId}",
+    ];
+
+    for (const header of protectedBlocks) {
+      const block = extractMatchBlock(rulesText, header);
+      expect(
+        block,
+        `Expected no physical delete in ${header}`,
+      ).toMatch(/allow\s+(?:update,\s*)?delete:\s*if\s+false;/);
+    }
+  });
+
+  it("enforces CFP immutability on finalized clinical_evolutions and append-only addendums", () => {
+    const evoBlock = extractMatchBlock(
+      rulesText,
+      "match /clinical_evolutions/{evoId}",
+    );
+    expect(evoBlock).toContain("request.resource.data.status == 'DRAFT'");
+    expect(evoBlock).toContain("resource.data.status == 'DRAFT'");
+    expect(evoBlock).toContain("request.resource.data.status == 'FINALIZED'");
+    expect(evoBlock).toContain("request.resource.data.finalizedAt != null");
+    expect(evoBlock).toContain("request.resource.data.contentSha256 != null");
+
+    const addBlock = extractMatchBlock(rulesText, "match /addendums/{addendumId}");
+    expect(addBlock).toContain(".data.status == 'FINALIZED'");
+    expect(addBlock).toContain("allow update, delete: if false;");
+  });
+
+  it("enforces exclusive author UID access on private_notes (Registro Documental)", () => {
+    const noteBlock = extractMatchBlock(
+      rulesText,
+      "match /private_notes/{noteId}",
+    );
+    expect(noteBlock).toContain(
+      "allow list: if isOrgMember(orgId)\n          && resource.data.authorUserId == request.auth.uid;",
+    );
+    expect(noteBlock).toContain("resource.data.authorUserId == request.auth.uid");
+    expect(noteBlock).toContain(
+      "request.resource.data.authorUserId == request.auth.uid",
+    );
+  });
+
+  it("locks public_intakes against enumeration and requires single-use LGPD consent", () => {
+    const intakeBlock = extractMatchBlock(
+      rulesText,
+      "match /public_intakes/{token}",
+    );
+    expect(intakeBlock).toContain("allow list: if false;");
+    expect(intakeBlock).toContain("resource.data.usedAt == null");
+    expect(intakeBlock).toContain(
+      "resource.data.expiresAtMs > request.time.toMillis()",
+    );
+    expect(intakeBlock).toContain(
+      "request.resource.data.lgpdConsentAccepted == true",
+    );
+  });
+
+  it("enforces Firebase Hosting static Spark config and HTTP security headers", () => {
+    expect(firebaseJson.hosting?.public).toBe("out");
+    expect(firebaseJson.hosting?.cleanUrls).toBe(true);
+
+    const allHeaders = firebaseJson.hosting?.headers ?? [];
+    const globalRule = allHeaders.find((h) => h.source === "**");
+    expect(globalRule).toBeDefined();
+    const headerMap = new Map(
+      (globalRule?.headers ?? []).map((h) => [h.key, h.value]),
+    );
+    expect(headerMap.get("X-Frame-Options")).toBe("DENY");
+    expect(headerMap.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(headerMap.get("Referrer-Policy")).toBe(
+      "strict-origin-when-cross-origin",
+    );
+
+    const anamneseRule = allHeaders.find((h) =>
+      h.source.includes("anamnese"),
+    );
+    expect(anamneseRule).toBeDefined();
+    expect(
+      anamneseRule?.headers.some(
+        (h) => h.key === "Cache-Control" && h.value.includes("no-store"),
+      ),
+    ).toBe(true);
+  });
+});

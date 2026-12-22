@@ -157,6 +157,18 @@ export default function SignUpPage() {
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {loading ? "Criando consultório..." : "Criar minha conta"}
           </Button>
+
+          <p className="text-[11px] text-center text-muted-foreground leading-relaxed">
+            Ao criar sua conta, você concorda com nossos{" "}
+            <Link href="/termos" className="text-primary hover:underline">
+              Termos de Uso
+            </Link>{" "}
+            e nossa{" "}
+            <Link href="/privacidade" className="text-primary hover:underline">
+              Política de Privacidade (LGPD)
+            </Link>
+            .
+          </p>
         </form>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">

@@ -9,10 +9,30 @@ export default function manifest(): MetadataRoute.Manifest {
     description:
       "Agenda, prontuário psicológico (CFP/LGPD) e controle financeiro pensado para psicólogos autônomos.",
     start_url: "/painel",
+    scope: "/",
     display: "standalone",
+    orientation: "portrait-primary",
     background_color: "#f8f7f4",
     theme_color: "#2d5a4c",
     lang: "pt-BR",
+    categories: ["medical", "productivity", "business"],
+    shortcuts: [
+      {
+        name: "Agenda do Dia",
+        short_name: "Agenda",
+        url: "/agenda?view=day",
+      },
+      {
+        name: "Pacientes",
+        short_name: "Pacientes",
+        url: "/pacientes",
+      },
+      {
+        name: "Financeiro",
+        short_name: "Financeiro",
+        url: "/financeiro",
+      },
+    ],
     icons: [
       {
         src: "/icon.svg",

@@ -49,7 +49,12 @@ export default function SettingsPage() {
       </div>
 
       <SettingsTabs
+        userId={workspace.user.id}
+        organizationId={workspace.organization.id}
+        organizationSlug={workspace.organization.slug ?? "consultorio"}
+        emailVerified={workspace.user.emailVerified}
         auditEntries={auditEntries}
+        onReloadAuditLogs={loadLogs}
         onSaveSettings={async (input) => {
           await saveOnboardingAndSettings(
             {
