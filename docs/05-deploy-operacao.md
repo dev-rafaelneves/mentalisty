@@ -43,16 +43,19 @@ npm run dev
 O arquivo `apphosting.yaml` já está configurado na raiz do repositório (`https://github.com/dev-rafaelneves/mentalisty.git`).
 
 ### 3.1. Cadastrar Secrets no Google Cloud Secret Manager (obrigatório antes do 1º rollout)
-Gere duas chaves fortes localmente:
+Gere as duas chaves criptográficas do servidor localmente:
 ```bash
 node -e "console.log('ENCRYPTION_MASTER_KEY_V1=' + require('crypto').randomBytes(32).toString('hex'))"
 node -e "console.log('SESSION_SIGNING_SECRET=' + require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Cadastre os secrets para o Firebase App Hosting:
+Cadastre os secrets no Firebase App Hosting (chaves do servidor + identificadores do Web App para não deixá-los no repositório):
 ```bash
 firebase apphosting:secrets:set ENCRYPTION_MASTER_KEY_V1 --project mentalisty
 firebase apphosting:secrets:set SESSION_SIGNING_SECRET --project mentalisty
+firebase apphosting:secrets:set NEXT_PUBLIC_FIREBASE_API_KEY --project mentalisty
+firebase apphosting:secrets:set NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID --project mentalisty
+firebase apphosting:secrets:set NEXT_PUBLIC_FIREBASE_APP_ID --project mentalisty
 ```
 
 ### 3.2. Conectar o Repositório GitHub ao App Hosting
