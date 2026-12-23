@@ -61,7 +61,7 @@ export function ClinicalRichText({
     blocks.push(
       <ul
         key={`ul-${blockKey++}`}
-        className="list-disc pl-5 space-y-1 text-sm text-foreground/95 leading-relaxed"
+        className="list-disc pl-5 space-y-1.5 text-sm text-foreground/95 leading-[1.7] marker:text-primary/65"
       >
         {currentItems.map((item, idx) => (
           <li key={idx}>{renderInlineSegments(item)}</li>
@@ -83,18 +83,18 @@ export function ClinicalRichText({
       blocks.push(
         <h4
           key={`h-${blockKey++}`}
-          className="font-serif text-base font-semibold text-foreground pt-1"
+          className="font-serif text-[15px] font-semibold text-foreground pt-1.5"
         >
           {renderInlineSegments(trimmed.slice(3))}
         </h4>,
       );
     } else if (trimmed === "") {
-      blocks.push(<div key={`sp-${blockKey++}`} className="h-1.5" />);
+      blocks.push(<div key={`sp-${blockKey++}`} className="h-2" />);
     } else {
       blocks.push(
         <p
           key={`p-${blockKey++}`}
-          className="text-sm text-foreground/95 leading-relaxed whitespace-pre-wrap"
+          className="text-sm text-foreground/95 leading-[1.7] whitespace-pre-wrap"
         >
           {renderInlineSegments(rawLine)}
         </p>,
@@ -112,11 +112,13 @@ export function ClinicalFormattingToolbar({
   value,
   onChange,
   disabled,
+  tone = "official",
 }: {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   value: string;
   onChange: (nextValue: string) => void;
   disabled?: boolean;
+  tone?: "official" | "private";
 }) {
   function applyFormat(
     prefix: string,
@@ -126,7 +128,9 @@ export function ClinicalFormattingToolbar({
   ) {
     const el = textareaRef.current;
     if (!el) {
-      onChange(`${value}${value.endsWith("\n") || !value ? "" : "\n"}${prefix}${placeholder}${suffix}`);
+      onChange(
+        `${value}${value.endsWith("\n") || !value ? "" : "\n"}${prefix}${placeholder}${suffix}`,
+      );
       return;
     }
 
@@ -149,48 +153,66 @@ export function ClinicalFormattingToolbar({
     });
   }
 
+  const charCount = value.trim().length;
+  const barClasses =
+    tone === "private"
+      ? "border-amber-300/70 bg-amber-50/55 dark:border-amber-800/60 dark:bg-amber-950/30"
+      : "border-border bg-surface-muted/55";
+
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded-t-lg border border-b-0 border-border bg-surface-muted/60 px-2 py-1.5">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => applyFormat("**", "**", "texto em negrito")}
-        title="Negrito"
-        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50 cursor-pointer"
-      >
-        <Bold className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Negrito</span>
-      </button>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => applyFormat("*", "*", "texto em itálico")}
-        title="Itálico"
-        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50 cursor-pointer"
-      >
-        <Italic className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Itálico</span>
-      </button>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => applyFormat("## ", "", "Subtítulo", true)}
-        title="Subtítulo"
-        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50 cursor-pointer"
-      >
-        <Heading2 className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Subtítulo</span>
-      </button>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => applyFormat("- ", "", "Item da lista", true)}
-        title="Lista com marcadores"
-        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50 cursor-pointer"
-      >
-        <List className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Lista</span>
-      </button>
+    <div
+      className={`flex flex-wrap items-center justify-between gap-2 rounded-t-2xl border border-b-0 px-2.5 py-1.5 ${barClasses}`}
+    >
+      <div className="flex flex-wrap items-center gap-0.5">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => applyFormat("**", "**", "texto em negrito")}
+          title="Negrito"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50 transition-colors cursor-pointer"
+        >
+          <Bold className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Negrito</span>
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => applyFormat("*", "*", "texto em itálico")}
+          title="Itálico"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50 transition-colors cursor-pointer"
+        >
+          <Italic className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Itálico</span>
+        </button>
+        <span
+          aria-hidden="true"
+          className="mx-1 h-4 w-px bg-border/80 hidden sm:inline-block"
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => applyFormat("## ", "", "Subtítulo", true)}
+          title="Subtítulo"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50 transition-colors cursor-pointer"
+        >
+          <Heading2 className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Subtítulo</span>
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => applyFormat("- ", "", "Item da lista", true)}
+          title="Lista com marcadores"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-surface hover:text-foreground disabled:opacity-50 transition-colors cursor-pointer"
+        >
+          <List className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Lista</span>
+        </button>
+      </div>
+
+      <span className="font-mono text-[11px] text-muted-foreground/80 tabular-nums px-1">
+        {charCount} {charCount === 1 ? "caractere" : "caracteres"}
+      </span>
     </div>
   );
 }

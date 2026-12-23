@@ -53,11 +53,11 @@ Direção criativa aprovada: **Editorial Sereno & Sofisticado** (papel *linen* q
 
 ---
 
-## Etapa V6 — Prontuário Psicológico & Anotações Privadas (`/pacientes/detalhe`)
+## Etapa V6 — Prontuário Psicológico & Anotações Privadas (`/pacientes/detalhe`) ✅
 **Escopo:** O coração clínico do Mentalisty — foco absoluto na escrita confortável (inclusive à noite no modo escuro).
-- [ ] Elevar cabeçalho do paciente e abas (`Prontuário Psicológico`, `Anotações Privadas`, `Anamnese Inicial`, `Ficha Cadastral`).
-- [ ] Polir o **Editor de Evolução** (`ProntuarioPanel`): sensação de caderno clínico limpo e sem distrações, barra de formatação discreta, selo de travamento imutável SHA-256/CRP mais refinado e linha do tempo editorial com adendos destacados.
-- [ ] Refinar contraste visual entre **Prontuário Oficial** (eucalipto) e **Anotações Privadas** (`PrivateNotesPanel`, tom âmbar/terracota cálido inconfundível tanto no claro quanto no escuro).
+- [x] Elevar cabeçalho do paciente e abas (`Prontuário Psicológico`, `Anotações Privadas`, `Anamnese Inicial`, `Ficha Cadastral`).
+- [x] Polir o **Editor de Evolução** (`ProntuarioPanel`): sensação de caderno clínico limpo e sem distrações, barra de formatação discreta, selo de travamento imutável SHA-256/CRP mais refinado e linha do tempo editorial com adendos destacados.
+- [x] Refinar contraste visual entre **Prontuário Oficial** (eucalipto) e **Anotações Privadas** (`PrivateNotesPanel`, tom âmbar/terracota cálido inconfundível tanto no claro quanto no escuro).
 
 ---
 

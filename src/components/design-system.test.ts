@@ -212,4 +212,32 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(intakeForm).toContain("formatProfessionalAndOrg");
     expect(patientsService).toContain("resolvePsychologistDisplayName");
   });
+
+  it("delivers Etapa V6 clinical notebook editor, editorial timeline, and warm amber/terracotta PrivateNotesPanel", () => {
+    const prontuario = readFileSync(
+      resolve(ROOT, "src/components/clinical/prontuario-panel.tsx"),
+      "utf-8",
+    );
+    const privateNotes = readFileSync(
+      resolve(ROOT, "src/components/clinical/private-notes-panel.tsx"),
+      "utf-8",
+    );
+    const clinicalText = readFileSync(
+      resolve(ROOT, "src/components/clinical/clinical-text.tsx"),
+      "utf-8",
+    );
+
+    expect(prontuario).toContain("border-l-primary");
+    expect(prontuario).toContain("Caderno Clínico");
+    expect(prontuario).toContain("border-l-terracotta");
+    expect(prontuario).toContain("dark:bg-emerald-950");
+
+    expect(privateNotes).toContain("border-l-terracotta");
+    expect(privateNotes).toContain("Caderno Privado");
+    expect(privateNotes).toContain("dark:bg-amber-950");
+    expect(privateNotes).toContain('tone="private"');
+
+    expect(clinicalText).toContain("caracteres");
+    expect(clinicalText).toContain('tone?: "official" | "private"');
+  });
 });

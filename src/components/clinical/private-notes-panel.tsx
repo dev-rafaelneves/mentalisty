@@ -19,7 +19,6 @@ import {
   Button,
   Card,
   CardBody,
-  CardHeader,
   FieldLabel,
   Input,
   Textarea,
@@ -315,21 +314,24 @@ export function PrivateNotesPanel({
 
   return (
     <div className="space-y-5">
-      {/* Unmistakable Private Zone Banner */}
-      <Card className="border-amber-300/80 bg-amber-50/35 dark:border-amber-800/60 dark:bg-amber-950/25">
-        <CardBody className="pt-5 space-y-3">
+      {/* Unmistakable Warm Amber / Terracotta Private Zone Banner */}
+      <Card className="overflow-hidden border-amber-300/90 border-l-4 border-l-terracotta dark:border-amber-800/70 dark:border-l-terracotta">
+        <div className="bg-gradient-to-br from-amber-50/85 via-surface to-orange-50/45 dark:from-amber-950/35 dark:via-surface dark:to-orange-950/20 px-5 py-5 sm:px-6">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
-                  <FileLock2 className="h-5 w-5 text-amber-800 dark:text-amber-300" />
-                  Anotações Privadas (Registro Documental)
-                </h2>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+                  Registro Documental Privado
+                </span>
                 <Badge tone="warning">Sigilo Exclusivo · Não Exportável</Badge>
               </div>
-              <p className="text-xs text-amber-950/85 dark:text-amber-200/85 max-w-2xl leading-relaxed">
+              <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground inline-flex items-center gap-2">
+                <FileLock2 className="h-5 w-5 text-terracotta shrink-0" />
+                Anotações Privadas
+              </h2>
+              <p className="text-xs sm:text-sm text-amber-950/85 dark:text-amber-100/80 max-w-2xl leading-relaxed">
                 Espaço reservado exclusivamente à sua conta (coleção separada{" "}
-                <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 py-0.5 font-mono text-[11px]">
+                <code className="rounded bg-amber-100/90 dark:bg-amber-900/50 px-1.5 py-0.5 font-mono text-[11px] text-amber-950 dark:text-amber-200">
                   private_notes
                 </code>{" "}
                 protegida pelo seu UID nas Firestore Rules). Ideal para
@@ -344,7 +346,7 @@ export function PrivateNotesPanel({
               variant="primary"
               size="sm"
               onClick={openNewNote}
-              className="shrink-0"
+              className="shrink-0 bg-terracotta hover:bg-terracotta/90 text-white"
             >
               <Plus className="h-4 w-4" />
               Nova anotação privada
@@ -352,23 +354,28 @@ export function PrivateNotesPanel({
           </div>
 
           {notice ? (
-            <AlertBanner tone="success">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4" />
-                {notice}
-              </span>
-            </AlertBanner>
+            <div className="mt-4">
+              <AlertBanner tone="success">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4" />
+                  {notice}
+                </span>
+              </AlertBanner>
+            </div>
           ) : null}
-        </CardBody>
+        </div>
       </Card>
 
-      {/* Private Note Editor */}
+      {/* Warm Private Notebook Editor */}
       {editorOpen ? (
-        <Card className="border-amber-400/70 shadow-sm">
-          <CardHeader>
+        <Card className="overflow-hidden rounded-3xl border-amber-400/75 dark:border-amber-700/65 shadow-[var(--shadow-elevated)]">
+          <div className="bg-amber-50/60 dark:bg-amber-950/30 border-b border-amber-200/80 dark:border-amber-800/60 px-5 py-4 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="font-serif text-lg font-semibold text-foreground">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+                  Caderno Privado · Acesso exclusivo
+                </p>
+                <h3 className="font-serif text-lg sm:text-xl font-semibold text-foreground mt-0.5">
                   {draft.noteId
                     ? "Editando anotação privada"
                     : "Nova anotação privada"}
@@ -392,14 +399,14 @@ export function PrivateNotesPanel({
                 ) : null}
               </div>
             </div>
-          </CardHeader>
+          </div>
 
-          <CardBody className="space-y-4">
+          <CardBody className="pt-5 space-y-5">
             {editorError ? (
               <AlertBanner tone="danger">{editorError}</AlertBanner>
             ) : null}
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3.5 sm:grid-cols-3">
               <div>
                 <FieldLabel htmlFor="pn_date">Data *</FieldLabel>
                 <Input
@@ -408,6 +415,7 @@ export function PrivateNotesPanel({
                   required
                   value={draft.noteDate}
                   onChange={(e) => updateField("noteDate", e.target.value)}
+                  className="font-mono"
                 />
               </div>
 
@@ -429,7 +437,7 @@ export function PrivateNotesPanel({
                   id="pn_session"
                   value={draft.sessionId}
                   onChange={(e) => updateField("sessionId", e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
+                  className="flex h-10 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
                 >
                   <option value="">Sem sessão vinculada</option>
                   {sessions.map((s) => (
@@ -456,8 +464,8 @@ export function PrivateNotesPanel({
                       onClick={() => toggleTag(tag)}
                       className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                         selected
-                          ? "border-amber-500 bg-amber-100 text-amber-950 dark:bg-amber-900/50 dark:text-amber-200"
-                          : "border-border bg-surface text-muted-foreground hover:bg-surface-muted"
+                          ? "border-amber-500 bg-amber-100 text-amber-950 dark:border-amber-600 dark:bg-amber-900/55 dark:text-amber-200"
+                          : "border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground"
                       }`}
                     >
                       <Tag className="h-3 w-3" />
@@ -477,7 +485,7 @@ export function PrivateNotesPanel({
                     }
                   }}
                   placeholder="Adicionar etiqueta personalizada..."
-                  className="h-8 text-xs"
+                  className="h-9 text-xs"
                 />
                 <Button
                   type="button"
@@ -491,22 +499,40 @@ export function PrivateNotesPanel({
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <FieldLabel htmlFor="pn_content" className="mb-0">
                   Anotações de sigilo exclusivo
                 </FieldLabel>
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode((p) => !p)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  {previewMode ? "Voltar ao editor" : "Pré-visualizar"}
-                </button>
+                <div className="inline-flex rounded-xl border border-border bg-surface-muted/60 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode(false)}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                      !previewMode
+                        ? "bg-surface text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Pencil className="h-3 w-3" />
+                    Escrever
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode(true)}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                      previewMode
+                        ? "bg-surface text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Eye className="h-3 w-3" />
+                    Pré-visualizar
+                  </button>
+                </div>
               </div>
 
               {previewMode ? (
-                <div className="min-h-[160px] rounded-lg border border-border bg-surface-muted/30 p-4">
+                <div className="min-h-[200px] rounded-2xl border border-amber-200/80 bg-amber-50/25 dark:border-amber-900/50 dark:bg-amber-950/20 p-5">
                   {draft.content.trim() ? (
                     <ClinicalRichText text={draft.content} />
                   ) : (
@@ -521,21 +547,22 @@ export function PrivateNotesPanel({
                     textareaRef={textareaRef}
                     value={draft.content}
                     onChange={(next) => updateField("content", next)}
+                    tone="private"
                   />
                   <Textarea
                     ref={textareaRef}
                     id="pn_content"
-                    rows={7}
+                    rows={8}
                     value={draft.content}
                     onChange={(e) => updateField("content", e.target.value)}
-                    className="rounded-t-none font-sans leading-relaxed"
+                    className="rounded-t-none rounded-b-2xl border-amber-300/70 dark:border-amber-800/60 font-sans text-[15px] leading-[1.75] px-4 py-3.5"
                     placeholder="Escreva livremente suas hipóteses, falas literais, reflexões clínicas e pontos a retomar na próxima sessão..."
                   />
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/80">
               <Button
                 type="button"
                 variant="ghost"
@@ -558,6 +585,7 @@ export function PrivateNotesPanel({
                   await persistNote(draft, { isManual: true });
                   setNotice("Anotação privada salva com segurança.");
                 }}
+                className="bg-terracotta hover:bg-terracotta/90 text-white"
               >
                 Salvar anotação
               </Button>
@@ -569,12 +597,12 @@ export function PrivateNotesPanel({
       {/* Search & Tag Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar em anotações privadas..."
-            className="pl-9"
+            className="pl-10"
           />
         </div>
 
@@ -583,6 +611,7 @@ export function PrivateNotesPanel({
             type="checkbox"
             checked={showArchived}
             onChange={(e) => onToggleShowArchived(e.target.checked)}
+            className="h-4 w-4 rounded border-border accent-primary"
           />
           Mostrar arquivadas
         </label>
@@ -593,9 +622,9 @@ export function PrivateNotesPanel({
           <button
             type="button"
             onClick={() => setActiveTagFilter(null)}
-            className={`rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer ${
+            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
               !activeTagFilter
-                ? "bg-amber-900 text-white"
+                ? "bg-terracotta text-white"
                 : "bg-surface-muted text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -608,10 +637,10 @@ export function PrivateNotesPanel({
               onClick={() =>
                 setActiveTagFilter((curr) => (curr === tag ? null : tag))
               }
-              className={`rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer ${
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 activeTagFilter === tag
-                  ? "bg-amber-900 text-white"
-                  : "bg-amber-100/80 text-amber-950 hover:bg-amber-200/80"
+                  ? "bg-terracotta text-white"
+                  : "bg-amber-100/80 text-amber-950 hover:bg-amber-200/80 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/70"
               }`}
             >
               {tag}
@@ -622,9 +651,9 @@ export function PrivateNotesPanel({
 
       {/* Private Notes List */}
       {filteredNotes.length === 0 ? (
-        <Card>
-          <CardBody className="py-10 text-center space-y-3">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-100 text-amber-900">
+        <Card className="border-amber-200/70 dark:border-amber-900/50">
+          <CardBody className="py-12 text-center space-y-3">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
               <FileLock2 className="h-5 w-5" />
             </div>
             <div>
@@ -651,7 +680,7 @@ export function PrivateNotesPanel({
           </CardBody>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {filteredNotes.map((note) => {
             const linkedSession = note.sessionId
               ? sessionMap.get(note.sessionId)
@@ -664,14 +693,14 @@ export function PrivateNotesPanel({
                 className={
                   isArchived
                     ? "border-border opacity-75"
-                    : "border-amber-200/90 bg-surface dark:border-amber-800/60"
+                    : "border-amber-200/90 border-l-4 border-l-terracotta/85 bg-surface dark:border-amber-800/60 dark:border-l-terracotta"
                 }
               >
                 <CardBody className="pt-5 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-foreground">
+                        <span className="font-mono text-xs font-semibold text-foreground tabular-nums">
                           {formatEvolutionDateBr(note.noteDate)}
                         </span>
                         <Badge tone="warning">Sigilo exclusivo</Badge>
@@ -680,12 +709,15 @@ export function PrivateNotesPanel({
                         ) : null}
                         {linkedSession ? (
                           <Badge tone="neutral">
-                            Sessão {formatEvolutionDateBr(linkedSession.dateKey)}{" "}
-                            às {linkedSession.startTime}
+                            Sessão{" "}
+                            <span className="font-mono">
+                              {formatEvolutionDateBr(linkedSession.dateKey)}{" "}
+                              {linkedSession.startTime}
+                            </span>
                           </Badge>
                         ) : null}
                       </div>
-                      <h3 className="font-serif text-base font-semibold text-foreground">
+                      <h3 className="font-serif text-base sm:text-lg font-semibold text-foreground">
                         {note.title}
                       </h3>
                     </div>
@@ -727,7 +759,7 @@ export function PrivateNotesPanel({
                       {note.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="inline-flex items-center gap-1 rounded-full bg-amber-100/80 px-2.5 py-0.5 text-[11px] font-medium text-amber-950"
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-100/80 dark:bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-medium text-amber-950 dark:text-amber-200"
                         >
                           <Tag className="h-2.5 w-2.5" />
                           {tag}
@@ -736,7 +768,7 @@ export function PrivateNotesPanel({
                     </div>
                   ) : null}
 
-                  <div className="rounded-lg border border-amber-100 bg-amber-50/20 dark:border-amber-900/40 dark:bg-amber-950/20 p-3.5">
+                  <div className="rounded-2xl border border-amber-100 bg-amber-50/25 dark:border-amber-900/40 dark:bg-amber-950/20 px-4 py-3.5">
                     {note.content.trim() ? (
                       <ClinicalRichText text={note.content} />
                     ) : (
@@ -748,10 +780,12 @@ export function PrivateNotesPanel({
 
                   <p className="text-[11px] text-muted-foreground">
                     Atualizada em{" "}
-                    {new Date(note.updatedAt).toLocaleString("pt-BR", {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    })}
+                    <span className="font-mono">
+                      {new Date(note.updatedAt).toLocaleString("pt-BR", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })}
+                    </span>
                     .
                   </p>
                 </CardBody>

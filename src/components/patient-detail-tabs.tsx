@@ -526,10 +526,10 @@ export function PatientDetailTabs({
         }}
         className="space-y-6"
       >
-        <Tabs.List className="flex w-full items-center gap-1 overflow-x-auto rounded-2xl border border-border bg-surface p-1.5 shadow-2xs">
+        <Tabs.List className="flex w-full items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-surface p-1.5 shadow-2xs">
           <Tabs.Trigger
             value="prontuario"
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-2xs cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
           >
             <FileCheck2 className="h-4 w-4 shrink-0" />
             <span>Prontuário</span>
@@ -541,7 +541,7 @@ export function PatientDetailTabs({
 
           <Tabs.Trigger
             value="privadas"
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-amber-100 data-[state=active]:text-amber-950 dark:data-[state=active]:bg-amber-950/60 dark:data-[state=active]:text-amber-200 cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-amber-100 data-[state=active]:text-amber-950 data-[state=active]:ring-1 data-[state=active]:ring-amber-400/50 dark:data-[state=active]:bg-amber-950/60 dark:data-[state=active]:text-amber-200 dark:data-[state=active]:ring-amber-700/60 cursor-pointer"
           >
             <FileLock2 className="h-4 w-4 shrink-0" />
             <span>Anotações Privadas</span>
@@ -550,7 +550,7 @@ export function PatientDetailTabs({
 
           <Tabs.Trigger
             value="anamnese"
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-2xs cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
           >
             <ClipboardList className="h-4 w-4 shrink-0" />
             <span>Anamnese</span>
@@ -561,7 +561,7 @@ export function PatientDetailTabs({
 
           <Tabs.Trigger
             value="cadastro"
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-2xs cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
           >
             <UserRound className="h-4 w-4 shrink-0" />
             <span>Ficha &amp; Receita Saúde</span>
@@ -596,11 +596,14 @@ export function PatientDetailTabs({
         </Tabs.Content>
 
         <Tabs.Content value="anamnese">
-          <Card>
-            <CardHeader>
+          <Card className="overflow-hidden">
+            <CardHeader className="bg-editorial-atmosphere border-b border-border/70">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-serif text-xl font-semibold text-foreground">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+                    Entrevista Inicial
+                  </p>
+                  <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground mt-0.5">
                     Anamnese Inicial
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">
