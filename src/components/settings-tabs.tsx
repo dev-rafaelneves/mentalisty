@@ -33,6 +33,8 @@ const ACTION_LABELS: Record<string, string> = {
   WORKSPACE_PROVISIONED: "Consultório provisionado",
   ONBOARDING_COMPLETED: "Onboarding profissional concluído",
   SETTINGS_UPDATED: "Configurações atualizadas",
+  ANAMNESIS_TEMPLATES_UPDATED: "Modelos de Anamnese atualizados",
+  EVOLUTION_TEMPLATES_UPDATED: "Modelos de Evolução atualizados",
   PASSWORD_CHANGED: "Senha alterada",
   EMAIL_VERIFICATION_SENT: "E-mail de confirmação reenviado",
   PATIENT_CREATED: "Paciente cadastrado",

@@ -5,6 +5,8 @@ import {
   DEFAULT_BILLING_TEMPLATE,
   DEFAULT_REMINDER_TEMPLATE,
   PLAN_CATALOG,
+  type AnamnesisTemplateDoc,
+  type EvolutionTemplateDoc,
   type OrganizationDoc,
   type OrganizationMemberDoc,
   type OrganizationSettingsDoc,
@@ -13,6 +15,12 @@ import {
   type UserDoc,
 } from "@/lib/firebase/types";
 import { createUuid, generateRandomToken } from "@/lib/id";
+import {
+  buildDefaultAnamnesisTemplates,
+  buildDefaultEvolutionTemplates,
+  resolveOrganizationAnamnesisTemplates,
+  resolveOrganizationEvolutionTemplates,
+} from "@/modules/templates/presets";
 import {
   formatCpf,
   looksLikeEmailHandle,
@@ -133,6 +141,8 @@ async function ensureOrganizationDefaults(
     `organizations/${organizationId}/settings/default`,
   );
   if (!existingSettings) {
+    const defaultAnamnesisTemplates = buildDefaultAnamnesisTemplates(now);
+    const defaultEvolutionTemplates = buildDefaultEvolutionTemplates(now);
     await store.setDoc<OrganizationSettingsDoc>(
       `organizations/${organizationId}/settings/default`,
       {
@@ -146,7 +156,10 @@ async function ensureOrganizationDefaults(
         pixRecipientName: null,
         whatsappReminderTemplate: DEFAULT_REMINDER_TEMPLATE,
         whatsappBillingTemplate: DEFAULT_BILLING_TEMPLATE,
-        defaultAnamnesisSchema: DEFAULT_ANAMNESIS_SCHEMA,
+        defaultAnamnesisSchema:
+          defaultAnamnesisTemplates[0]?.questions ?? DEFAULT_ANAMNESIS_SCHEMA,
+        anamnesisTemplates: defaultAnamnesisTemplates,
+        evolutionTemplates: defaultEvolutionTemplates,
         onboardingCompletedAt: null,
         createdAt: now,
         updatedAt: now,
@@ -203,6 +216,8 @@ export interface WorkspaceProfileData {
     pixRecipientName: string | null;
     whatsappReminderTemplate: string;
     whatsappBillingTemplate: string;
+    anamnesisTemplates: AnamnesisTemplateDoc[];
+    evolutionTemplates: EvolutionTemplateDoc[];
     onboardingCompletedAt: Date | null;
   };
   subscription: {
@@ -271,6 +286,8 @@ export async function getWorkspaceProfileData(
       pixRecipientName: settingsDoc.pixRecipientName,
       whatsappReminderTemplate: settingsDoc.whatsappReminderTemplate,
       whatsappBillingTemplate: settingsDoc.whatsappBillingTemplate,
+      anamnesisTemplates: resolveOrganizationAnamnesisTemplates(settingsDoc),
+      evolutionTemplates: resolveOrganizationEvolutionTemplates(settingsDoc),
       onboardingCompletedAt: settingsDoc.onboardingCompletedAt
         ? new Date(settingsDoc.onboardingCompletedAt)
         : null,
@@ -373,6 +390,8 @@ export async function saveOnboardingAndSettings(
       whatsappBillingTemplate: input.whatsappBillingTemplate,
       defaultAnamnesisSchema:
         existingSettings?.defaultAnamnesisSchema ?? DEFAULT_ANAMNESIS_SCHEMA,
+      anamnesisTemplates: resolveOrganizationAnamnesisTemplates(existingSettings),
+      evolutionTemplates: resolveOrganizationEvolutionTemplates(existingSettings),
       onboardingCompletedAt: completedAt,
       createdAt: existingSettings?.createdAt ?? now,
       updatedAt: now,

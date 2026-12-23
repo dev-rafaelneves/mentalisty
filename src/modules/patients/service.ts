@@ -2,7 +2,7 @@ import { auditLog } from "@/lib/audit";
 import { getStore, type MentalistyStore } from "@/lib/firebase/store";
 import {
   type AnamnesisQuestionItem,
-  DEFAULT_ANAMNESIS_SCHEMA,
+  type AnamnesisTemplateDoc,
   type OrganizationDoc,
   type OrganizationSettingsDoc,
   type PatientAnamnesisDoc,
@@ -12,6 +12,11 @@ import {
   type UserDoc,
 } from "@/lib/firebase/types";
 import { createUuid, generateRandomToken } from "@/lib/id";
+import {
+  findAnamnesisTemplateById,
+  pickDefaultAnamnesisTemplate,
+  resolveOrganizationAnamnesisTemplates,
+} from "@/modules/templates/presets";
 import {
   formatCpf,
   normalizeDigits,
@@ -187,7 +192,11 @@ export interface PatientDetail {
   createdAt: Date;
   updatedAt: Date;
   anamnesisQuestions: AnamnesisQuestionItem[];
+  anamnesisTemplates: AnamnesisTemplateDoc[];
   anamnesis: {
+    templateId: string | null;
+    templateName: string | null;
+    questionsSnapshot: AnamnesisQuestionItem[] | null;
     answers: Record<string, string>;
     filledBy: "PATIENT_LINK" | "PSYCHOLOGIST";
     submittedAt: Date | null;
@@ -256,6 +265,9 @@ export async function syncSubmittedIntakeForPatient(
     {
       patientId: patientDoc.id,
       organizationId: ctx.organizationId,
+      templateId: intakeDoc.templateId ?? null,
+      templateName: intakeDoc.templateName ?? null,
+      questionsSnapshot: intakeDoc.anamnesisQuestions,
       answers: sub.answers,
       filledBy: "PATIENT_LINK",
       submittedAt: intakeDoc.usedAt,
@@ -337,6 +349,14 @@ export async function getPatientById(
       ? new Date(row.activeIntakeExpiresAt)
       : null;
 
+  const orgTemplates = resolveOrganizationAnamnesisTemplates(orgSettingsDoc);
+  const defaultTemplate = pickDefaultAnamnesisTemplate(orgTemplates);
+  // Historical CFP integrity: prefer the patient's own questionsSnapshot when already filled
+  const resolvedAnamnesisQuestions =
+    anamnesisDoc?.questionsSnapshot && anamnesisDoc.questionsSnapshot.length > 0
+      ? anamnesisDoc.questionsSnapshot
+      : defaultTemplate.questions;
+
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -364,11 +384,13 @@ export async function getPatientById(
     archivedAt: row.archivedAt ? new Date(row.archivedAt) : null,
     createdAt: new Date(row.createdAt),
     updatedAt: new Date(row.updatedAt),
-    anamnesisQuestions: orgSettingsDoc?.defaultAnamnesisSchema?.length
-      ? orgSettingsDoc.defaultAnamnesisSchema
-      : DEFAULT_ANAMNESIS_SCHEMA,
+    anamnesisQuestions: resolvedAnamnesisQuestions,
+    anamnesisTemplates: orgTemplates,
     anamnesis: anamnesisDoc
       ? {
+          templateId: anamnesisDoc.templateId ?? null,
+          templateName: anamnesisDoc.templateName ?? null,
+          questionsSnapshot: anamnesisDoc.questionsSnapshot ?? null,
           answers: anamnesisDoc.answers,
           filledBy: anamnesisDoc.filledBy,
           submittedAt: anamnesisDoc.submittedAt
@@ -582,8 +604,28 @@ export async function savePatientAnamnesisByPsychologist(
   ctx: TenantActorContext,
   patientId: string,
   answers: Record<string, string>,
-  store: MentalistyStore = getStore(),
+  storeOrOptions:
+    | MentalistyStore
+    | {
+        templateId?: string | null;
+        templateName?: string | null;
+        questionsSnapshot?: AnamnesisQuestionItem[];
+      } = getStore(),
+  explicitStore?: MentalistyStore,
 ): Promise<void> {
+  const isStore =
+    typeof (storeOrOptions as MentalistyStore)?.getDoc === "function";
+  const store = isStore
+    ? (storeOrOptions as MentalistyStore)
+    : (explicitStore ?? getStore());
+  const options = isStore
+    ? undefined
+    : (storeOrOptions as {
+        templateId?: string | null;
+        templateName?: string | null;
+        questionsSnapshot?: AnamnesisQuestionItem[];
+      });
+
   assertValidPatientUuid(patientId);
 
   const existing = await store.getDoc<PatientDoc>(
@@ -594,15 +636,42 @@ export async function savePatientAnamnesisByPsychologist(
   }
 
   const now = new Date().toISOString();
-  const prevAnamnesis = await store.getDoc<PatientAnamnesisDoc>(
-    `organizations/${ctx.organizationId}/anamneses/${patientId}`,
-  );
+  const [prevAnamnesis, settingsDoc] = await Promise.all([
+    store.getDoc<PatientAnamnesisDoc>(
+      `organizations/${ctx.organizationId}/anamneses/${patientId}`,
+    ),
+    store.getDoc<OrganizationSettingsDoc>(
+      `organizations/${ctx.organizationId}/settings/default`,
+    ),
+  ]);
+
+  const orgTemplates = resolveOrganizationAnamnesisTemplates(settingsDoc);
+  const chosenTemplate = options?.templateId
+    ? findAnamnesisTemplateById(orgTemplates, options.templateId)
+    : pickDefaultAnamnesisTemplate(orgTemplates);
+
+  const snapshot =
+    options?.questionsSnapshot && options.questionsSnapshot.length > 0
+      ? options.questionsSnapshot
+      : prevAnamnesis?.questionsSnapshot &&
+          prevAnamnesis.questionsSnapshot.length > 0 &&
+          !options?.templateId
+        ? prevAnamnesis.questionsSnapshot
+        : chosenTemplate.questions;
+
+  const templateId =
+    options?.templateId ?? prevAnamnesis?.templateId ?? chosenTemplate.id;
+  const templateName =
+    options?.templateName ?? prevAnamnesis?.templateName ?? chosenTemplate.name;
 
   await store.setDoc<PatientAnamnesisDoc>(
     `organizations/${ctx.organizationId}/anamneses/${patientId}`,
     {
       patientId,
       organizationId: ctx.organizationId,
+      templateId,
+      templateName,
+      questionsSnapshot: snapshot,
       answers,
       filledBy: prevAnamnesis?.filledBy ?? "PSYCHOLOGIST",
       submittedAt: prevAnamnesis?.submittedAt ?? now,
@@ -638,13 +707,15 @@ export async function savePatientAnamnesisByPsychologist(
 export async function createPatientIntakeToken(
   ctx: TenantActorContext,
   patientId: string,
-  options?: { expiresInDays?: number },
+  options?: { expiresInDays?: number; templateId?: string | null },
   store: MentalistyStore = getStore(),
 ): Promise<{
   rawToken: string;
   expiresAt: Date;
   patientName: string;
   phoneWhatsapp: string | null;
+  templateId: string;
+  templateName: string;
 }> {
   assertValidPatientUuid(patientId);
 
@@ -689,6 +760,12 @@ export async function createPatientIntakeToken(
     organizationName: orgDoc?.name,
   });
 
+  const orgTemplates = resolveOrganizationAnamnesisTemplates(settingsDoc);
+  const selectedTemplate = findAnamnesisTemplateById(
+    orgTemplates,
+    options?.templateId,
+  );
+
   const publicDoc: PublicIntakeDoc = {
     token: rawToken,
     organizationId: ctx.organizationId,
@@ -708,9 +785,9 @@ export async function createPatientIntakeToken(
       payerIsPatient: patientDoc.payerIsPatient,
       payerName: patientDoc.payerName ?? "",
     },
-    anamnesisQuestions: settingsDoc?.defaultAnamnesisSchema?.length
-      ? settingsDoc.defaultAnamnesisSchema
-      : DEFAULT_ANAMNESIS_SCHEMA,
+    templateId: selectedTemplate.id,
+    templateName: selectedTemplate.name,
+    anamnesisQuestions: selectedTemplate.questions,
     expiresAt: expiresAt.toISOString(),
     expiresAtMs: expiresAt.getTime(),
     usedAt: null,
@@ -750,6 +827,8 @@ export async function createPatientIntakeToken(
     expiresAt,
     patientName: patientDoc.socialName || patientDoc.fullName,
     phoneWhatsapp: patientDoc.phoneWhatsapp,
+    templateId: selectedTemplate.id,
+    templateName: selectedTemplate.name,
   };
 }
 
@@ -762,6 +841,7 @@ export type PublicIntakeValidationResult =
       organizationName: string;
       psychologistName: string;
       psychologistCrp: string | null;
+      templateName: string | null;
       expiresAt: Date;
       patientPrefill: PublicIntakeDoc["patientPrefill"];
       anamnesisQuestions: AnamnesisQuestionItem[];
@@ -801,6 +881,7 @@ export async function validatePublicIntakeToken(
       organizationName: doc.organizationName,
     }),
     psychologistCrp: doc.psychologistCrp,
+    templateName: doc.templateName ?? null,
     expiresAt: new Date(doc.expiresAt),
     patientPrefill: doc.patientPrefill,
     anamnesisQuestions: doc.anamnesisQuestions,

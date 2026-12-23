@@ -1060,7 +1060,11 @@ export async function buildProntuarioExport(
 
   let anamnesisExport: Array<{ question: string; answer: string }> | null = null;
   if (options?.includeAnamnesis && anamnesisDoc) {
-    const schema = settingsDoc?.defaultAnamnesisSchema ?? [];
+    // CFP historical integrity: prioritize the patient's own questionsSnapshot
+    const schema =
+      anamnesisDoc.questionsSnapshot && anamnesisDoc.questionsSnapshot.length > 0
+        ? anamnesisDoc.questionsSnapshot
+        : (settingsDoc?.defaultAnamnesisSchema ?? []);
     const pairs: Array<{ question: string; answer: string }> = [];
     for (const q of schema) {
       const ans = anamnesisDoc.answers[q.id]?.trim();

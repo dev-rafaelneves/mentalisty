@@ -1,8 +1,49 @@
+export type AnamnesisQuestionType =
+  | "long_text"
+  | "short_text"
+  | "yes_no"
+  | "single_choice";
+
+export type AnamnesisAudience = "ADULT" | "CHILD_TEEN" | "COUPLE" | "CUSTOM";
+
 export interface AnamnesisQuestionItem {
   id: string;
   label: string;
+  type?: AnamnesisQuestionType;
   placeholder?: string;
   required?: boolean;
+  options?: string[];
+}
+
+export interface AnamnesisTemplateDoc {
+  id: string;
+  name: string;
+  audience: AnamnesisAudience;
+  description?: string | null;
+  isDefault: boolean;
+  questions: AnamnesisQuestionItem[];
+  updatedAt: string;
+}
+
+export type EvolutionApproach =
+  | "SOAP"
+  | "TCC"
+  | "PSICANALISE"
+  | "FENOMENOLOGIA"
+  | "TRIAGEM"
+  | "ENCERRAMENTO"
+  | "CUSTOM";
+
+export interface EvolutionTemplateDoc {
+  id: string;
+  name: string;
+  approach: EvolutionApproach;
+  description?: string | null;
+  defaultRecordType: ClinicalRecordType;
+  defaultProcedures?: string | null;
+  contentTemplate: string;
+  isFavorite?: boolean;
+  updatedAt: string;
 }
 
 export const DEFAULT_REMINDER_TEMPLATE =
@@ -115,6 +156,8 @@ export interface OrganizationSettingsDoc extends Record<string, unknown> {
   whatsappReminderTemplate: string;
   whatsappBillingTemplate: string;
   defaultAnamnesisSchema: AnamnesisQuestionItem[];
+  anamnesisTemplates?: AnamnesisTemplateDoc[];
+  evolutionTemplates?: EvolutionTemplateDoc[];
   onboardingCompletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -178,6 +221,9 @@ export interface PatientDoc extends Record<string, unknown> {
 export interface PatientAnamnesisDoc extends Record<string, unknown> {
   patientId: string;
   organizationId: string;
+  templateId?: string | null;
+  templateName?: string | null;
+  questionsSnapshot?: AnamnesisQuestionItem[];
   answers: Record<string, string>;
   filledBy: "PATIENT_LINK" | "PSYCHOLOGIST";
   submittedAt: string | null;
@@ -220,6 +266,8 @@ export interface PublicIntakeDoc extends Record<string, unknown> {
     payerName: string;
   };
   anamnesisQuestions: AnamnesisQuestionItem[];
+  templateId?: string | null;
+  templateName?: string | null;
   expiresAt: string;
   expiresAtMs: number;
   usedAt: string | null;
