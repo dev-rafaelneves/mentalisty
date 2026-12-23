@@ -28,7 +28,10 @@ import {
   CardHeader,
 } from "@/components/ui/primitives";
 import { listRecentAuditLogs } from "@/lib/audit";
-import { formatCentsToBrl } from "@/lib/validators";
+import {
+  formatCentsToBrl,
+  resolvePsychologistDisplayName,
+} from "@/lib/validators";
 import {
   getClinicalDashboardMetrics,
   type ClinicalDashboardMetrics,
@@ -181,14 +184,12 @@ export default function DashboardHomePage() {
 
   if (!workspace) return null;
 
-  const emailHandle = workspace.user.email.split("@")[0]?.toLowerCase() ?? "";
-  const rawUserName = workspace.user.name.trim();
-  const displayName =
-    rawUserName && rawUserName.toLowerCase() !== emailHandle
-      ? rawUserName
-      : workspace.settings.pixRecipientName?.trim() ||
-        workspace.organization.name.replace(/^Consultório\s+/i, "").trim() ||
-        rawUserName;
+  const displayName = resolvePsychologistDisplayName({
+    userName: workspace.user.name,
+    userEmail: workspace.user.email,
+    pixRecipientName: workspace.settings.pixRecipientName,
+    organizationName: workspace.organization.name,
+  });
   const firstName = displayName.split(/\s+/)[0] || "Psicólogo(a)";
 
   return (

@@ -16,6 +16,7 @@ import {
   formatCpf,
   normalizeDigits,
   parseBrlToCents,
+  resolvePsychologistDisplayName,
 } from "@/lib/validators";
 import {
   LGPD_CURRENT_CONSENT_VERSION,
@@ -681,11 +682,18 @@ export async function createPatientIntakeToken(
   const rawToken = generateRandomToken(32);
 
   // Store only safe prefill metadata — never expose CPF or existing clinical data
+  const resolvedPsychologistName = resolvePsychologistDisplayName({
+    userName: psychUser?.name,
+    userEmail: psychUser?.email,
+    pixRecipientName: settingsDoc?.pixRecipientName,
+    organizationName: orgDoc?.name,
+  });
+
   const publicDoc: PublicIntakeDoc = {
     token: rawToken,
     organizationId: ctx.organizationId,
     organizationName: orgDoc?.name ?? "Consultório",
-    psychologistName: psychUser?.name ?? "Psicólogo(a)",
+    psychologistName: resolvedPsychologistName,
     psychologistCrp: psychProfile?.crpNumber ?? null,
     patientId,
     patientPrefill: {
@@ -788,7 +796,10 @@ export async function validatePublicIntakeToken(
   return {
     state: "valid",
     organizationName: doc.organizationName,
-    psychologistName: doc.psychologistName,
+    psychologistName: resolvePsychologistDisplayName({
+      userName: doc.psychologistName,
+      organizationName: doc.organizationName,
+    }),
     psychologistCrp: doc.psychologistCrp,
     expiresAt: new Date(doc.expiresAt),
     patientPrefill: doc.patientPrefill,

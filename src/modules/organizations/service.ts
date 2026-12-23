@@ -15,9 +15,11 @@ import {
 import { createUuid, generateRandomToken } from "@/lib/id";
 import {
   formatCpf,
+  looksLikeEmailHandle,
   normalizeDigits,
   type OnboardingInput,
   parseBrlToCents,
+  resolvePsychologistDisplayName,
 } from "@/lib/validators";
 
 function slugifyWorkspace(name: string): string {
@@ -304,6 +306,23 @@ export async function saveOnboardingAndSettings(
     name: input.organizationName,
     updatedAt: now,
   });
+
+  // Heal user display name if it was still seeded from an email handle (e.g. "rneves530")
+  const existingUser = await store.getDoc<UserDoc>(`users/${ctx.userId}`);
+  if (existingUser && looksLikeEmailHandle(existingUser.name, existingUser.email)) {
+    const healedName = resolvePsychologistDisplayName({
+      userName: existingUser.name,
+      userEmail: existingUser.email,
+      pixRecipientName: input.pixRecipientName,
+      organizationName: input.organizationName,
+    });
+    if (healedName && healedName !== existingUser.name) {
+      await store.updateDoc<UserDoc>(`users/${ctx.userId}`, {
+        name: healedName,
+        updatedAt: now,
+      });
+    }
+  }
 
   const existingProfile = await store.getDoc<PsychologistProfileDoc>(
     `psychologist_profiles/${ctx.userId}`,

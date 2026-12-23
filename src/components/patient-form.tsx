@@ -13,6 +13,11 @@ import {
   Input,
 } from "@/components/ui/primitives";
 import {
+  formatPhoneBr,
+  maskCpfInput,
+  maskPhoneBrInput,
+} from "@/lib/validators";
+import {
   patientFormSchema,
   type PatientFormInput,
 } from "@/modules/patients/validators";
@@ -52,12 +57,14 @@ export function PatientForm({
   const [birthDate, setBirthDate] = useState(defaults.birthDate);
   const [cpf, setCpf] = useState("");
   const [email, setEmail] = useState(defaults.email);
-  const [phoneWhatsapp, setPhoneWhatsapp] = useState(defaults.phoneWhatsapp);
+  const [phoneWhatsapp, setPhoneWhatsapp] = useState(() =>
+    formatPhoneBr(defaults.phoneWhatsapp),
+  );
   const [emergencyContactName, setEmergencyContactName] = useState(
     defaults.emergencyContactName,
   );
-  const [emergencyContactPhone, setEmergencyContactPhone] = useState(
-    defaults.emergencyContactPhone,
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState(() =>
+    formatPhoneBr(defaults.emergencyContactPhone),
   );
   const [emergencyContactRelation, setEmergencyContactRelation] = useState(
     defaults.emergencyContactRelation,
@@ -215,13 +222,15 @@ export function PatientForm({
             </FieldLabel>
             <Input
               id="cpf"
+              inputMode="numeric"
               value={cpf}
-              onChange={(e) => setCpf(e.target.value)}
+              onChange={(e) => setCpf(maskCpfInput(e.target.value))}
               placeholder={
                 defaults.cpfMasked
                   ? "Deixe em branco para manter o CPF salvo"
                   : "000.000.000-00"
               }
+              className="font-mono"
             />
             {fieldError("cpf") ? (
               <p className="mt-1 text-xs text-danger">{fieldError("cpf")}</p>
@@ -232,9 +241,12 @@ export function PatientForm({
             <FieldLabel htmlFor="phoneWhatsapp">WhatsApp</FieldLabel>
             <Input
               id="phoneWhatsapp"
+              type="tel"
+              inputMode="tel"
               value={phoneWhatsapp}
-              onChange={(e) => setPhoneWhatsapp(e.target.value)}
+              onChange={(e) => setPhoneWhatsapp(maskPhoneBrInput(e.target.value))}
               placeholder="(11) 99999-9999"
+              className="font-mono"
             />
           </div>
 
@@ -286,9 +298,14 @@ export function PatientForm({
             <FieldLabel htmlFor="emergencyContactPhone">Telefone</FieldLabel>
             <Input
               id="emergencyContactPhone"
+              type="tel"
+              inputMode="tel"
               value={emergencyContactPhone}
-              onChange={(e) => setEmergencyContactPhone(e.target.value)}
+              onChange={(e) =>
+                setEmergencyContactPhone(maskPhoneBrInput(e.target.value))
+              }
               placeholder="(11) 98888-7777"
+              className="font-mono"
             />
           </div>
         </CardBody>
@@ -345,13 +362,15 @@ export function PatientForm({
                 </FieldLabel>
                 <Input
                   id="payerCpf"
+                  inputMode="numeric"
                   value={payerCpf}
-                  onChange={(e) => setPayerCpf(e.target.value)}
+                  onChange={(e) => setPayerCpf(maskCpfInput(e.target.value))}
                   placeholder={
                     defaults.payerCpfMasked
                       ? "Deixe em branco para manter o CPF salvo"
                       : "000.000.000-00"
                   }
+                  className="font-mono"
                 />
                 {fieldError("payerCpf") ? (
                   <p className="mt-1 text-xs text-danger">{fieldError("payerCpf")}</p>

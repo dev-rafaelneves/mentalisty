@@ -170,4 +170,26 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(financePrint).toContain("printHtmlDocument");
     expect(financePrint).not.toContain("noopener,noreferrer");
   });
+
+  it("renders editorial public /anamnese intake with live masks and clean professional name", () => {
+    const anamnesePage = readFileSync(
+      resolve(ROOT, "src/app/(public)/anamnese/page.tsx"),
+      "utf-8",
+    );
+    const intakeForm = readFileSync(
+      resolve(ROOT, "src/components/public-intake-form.tsx"),
+      "utf-8",
+    );
+    const patientsService = readFileSync(
+      resolve(ROOT, "src/modules/patients/service.ts"),
+      "utf-8",
+    );
+
+    expect(anamnesePage).toContain("bg-editorial-atmosphere");
+    expect(anamnesePage).toContain("ThemeToggle");
+    expect(intakeForm).toContain("maskCpfInput");
+    expect(intakeForm).toContain("maskPhoneBrInput");
+    expect(intakeForm).toContain("formatProfessionalAndOrg");
+    expect(patientsService).toContain("resolvePsychologistDisplayName");
+  });
 });

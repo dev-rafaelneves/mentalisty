@@ -5,7 +5,11 @@ import {
   formatCpf,
   formatPhoneBr,
   isValidCpf,
+  looksLikeEmailHandle,
+  maskCpfInput,
+  maskPhoneBrInput,
   parseBrlToCents,
+  resolvePsychologistDisplayName,
 } from "./validators";
 import {
   buildWhatsAppUrl,
@@ -35,11 +39,35 @@ describe("Domain validators & WhatsApp helpers", () => {
     expect(formatCentsToBrl(18000)).toContain("180,00");
   });
 
-  it("formats Brazilian phone numbers cleanly", () => {
+  it("formats and masks Brazilian phone numbers and CPF cleanly", () => {
     expect(formatPhoneBr("62995602341")).toBe("(62) 99560-2341");
     expect(formatPhoneBr("+5562995602341")).toBe("(62) 99560-2341");
     expect(formatPhoneBr("1132224455")).toBe("(11) 3222-4455");
     expect(formatPhoneBr(null)).toBe("");
+    expect(maskPhoneBrInput("62995602341")).toBe("(62) 99560-2341");
+    expect(maskCpfInput("52998224725")).toBe("529.982.247-25");
+  });
+
+  it("resolves psychologist display name without leaking email handles", () => {
+    expect(looksLikeEmailHandle("rneves530", "rneves530@gmail.com")).toBe(true);
+    expect(looksLikeEmailHandle("rneves530")).toBe(true);
+    expect(looksLikeEmailHandle("Rafael Neves")).toBe(false);
+
+    expect(
+      resolvePsychologistDisplayName({
+        userName: "rneves530",
+        userEmail: "rneves530@gmail.com",
+        pixRecipientName: "Rafael Neves de Souza",
+        organizationName: "Rafael Neves",
+      }),
+    ).toBe("Rafael Neves de Souza");
+
+    expect(
+      resolvePsychologistDisplayName({
+        userName: "rneves530",
+        organizationName: "Consultório Rafael Neves",
+      }),
+    ).toBe("Rafael Neves");
   });
 
   it("normalizes Brazilian WhatsApp numbers and builds wa.me URLs", () => {

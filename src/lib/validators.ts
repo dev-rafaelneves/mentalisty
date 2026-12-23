@@ -49,6 +49,73 @@ export function formatPhoneBr(raw: string | null | undefined): string {
   return raw;
 }
 
+export function maskCpfInput(raw: string): string {
+  const d = normalizeDigits(raw).slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+
+export function maskPhoneBrInput(raw: string): string {
+  let d = normalizeDigits(raw);
+  if (d.length >= 12 && d.startsWith("55")) {
+    d = d.slice(2);
+  }
+  d = d.slice(0, 11);
+  if (d.length === 0) return "";
+  if (d.length <= 2) return `(${d}`;
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+export function looksLikeEmailHandle(
+  name: string | null | undefined,
+  email?: string | null,
+): boolean {
+  const trimmed = name?.trim() ?? "";
+  if (!trimmed) return true;
+  if (trimmed.includes("@")) return true;
+  const emailPrefix = email?.split("@")[0]?.trim().toLowerCase();
+  if (emailPrefix && trimmed.toLowerCase() === emailPrefix) {
+    return true;
+  }
+  // Single token mixing letters and digits (e.g. "rneves530", "psico_2026")
+  if (!/\s/.test(trimmed) && /[a-z]/i.test(trimmed) && /\d/.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+export function resolvePsychologistDisplayName(params: {
+  userName?: string | null;
+  userEmail?: string | null;
+  pixRecipientName?: string | null;
+  organizationName?: string | null;
+}): string {
+  const rawUser = params.userName?.trim() ?? "";
+  if (rawUser && !looksLikeEmailHandle(rawUser, params.userEmail)) {
+    return rawUser;
+  }
+
+  const pixName = params.pixRecipientName?.trim() ?? "";
+  if (pixName && !looksLikeEmailHandle(pixName, params.userEmail)) {
+    return pixName;
+  }
+
+  const orgClean =
+    params.organizationName
+      ?.trim()
+      .replace(/^Consult[oó]rio\s+(?:de\s+Psicologia\s+)?/i, "")
+      .trim() ?? "";
+  if (orgClean && !looksLikeEmailHandle(orgClean, params.userEmail)) {
+    return orgClean;
+  }
+
+  return rawUser || "Psicólogo(a)";
+}
+
 export function parseBrlToCents(raw: string | number): number {
   if (typeof raw === "number") {
     return Math.round(raw * 100);

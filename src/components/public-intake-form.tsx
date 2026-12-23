@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
+import {
+  CheckCircle2,
+  ClipboardList,
+  HeartHandshake,
+  Loader2,
+  LockKeyhole,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import {
   AlertBanner,
   Button,
@@ -14,6 +22,11 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import type { AnamnesisQuestionItem } from "@/lib/firebase/types";
+import {
+  formatPhoneBr,
+  maskCpfInput,
+  maskPhoneBrInput,
+} from "@/lib/validators";
 import { submitPublicIntake } from "@/modules/patients/service";
 import { publicIntakeSubmissionSchema } from "@/modules/patients/validators";
 
@@ -28,6 +41,26 @@ interface PublicIntakePrefill {
   emergencyContactRelation: string;
   payerIsPatient: boolean;
   payerName: string;
+}
+
+function formatProfessionalAndOrg(
+  psychologistName: string,
+  organizationName: string,
+): { primary: string; orgSuffix: string | null } {
+  const psych = psychologistName.trim();
+  const org = organizationName.trim();
+  if (!org) return { primary: psych, orgSuffix: null };
+
+  const normalizedPsych = psych.toLowerCase();
+  const normalizedOrg = org.toLowerCase();
+  const strippedOrg = normalizedOrg
+    .replace(/^consult[oó]rio\s+(?:de\s+psicologia\s+)?/i, "")
+    .trim();
+
+  if (normalizedPsych === normalizedOrg || normalizedPsych === strippedOrg) {
+    return { primary: psych, orgSuffix: null };
+  }
+  return { primary: psych, orgSuffix: org };
 }
 
 export function PublicIntakeForm({
@@ -50,15 +83,17 @@ export function PublicIntakeForm({
   const [birthDate, setBirthDate] = useState(prefill.birthDate);
   const [cpf, setCpf] = useState("");
   const [email, setEmail] = useState(prefill.email);
-  const [phoneWhatsapp, setPhoneWhatsapp] = useState(prefill.phoneWhatsapp);
+  const [phoneWhatsapp, setPhoneWhatsapp] = useState(() =>
+    formatPhoneBr(prefill.phoneWhatsapp),
+  );
   const [emergencyContactName, setEmergencyContactName] = useState(
     prefill.emergencyContactName,
   );
   const [emergencyContactRelation, setEmergencyContactRelation] = useState(
     prefill.emergencyContactRelation,
   );
-  const [emergencyContactPhone, setEmergencyContactPhone] = useState(
-    prefill.emergencyContactPhone,
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState(() =>
+    formatPhoneBr(prefill.emergencyContactPhone),
   );
   const [payerIsPatient, setPayerIsPatient] = useState(prefill.payerIsPatient);
   const [payerName, setPayerName] = useState(prefill.payerName);
@@ -74,6 +109,8 @@ export function PublicIntakeForm({
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  const entity = formatProfessionalAndOrg(psychologistName, organizationName);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -98,8 +135,11 @@ export function PublicIntakeForm({
     });
 
     if (!parsed.success) {
-      setError("Verifique os campos obrigatórios antes de enviar.");
+      setError("Verifique os campos obrigatórios destacados antes de enviar.");
       setFieldErrors(parsed.error.flatten().fieldErrors);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       return;
     }
 
@@ -107,6 +147,9 @@ export function PublicIntakeForm({
     try {
       await submitPublicIntake(token, parsed.data);
       setSubmitted(true);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -119,18 +162,19 @@ export function PublicIntakeForm({
 
   if (submitted) {
     return (
-      <Card>
-        <CardBody className="py-12 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
+      <Card className="overflow-hidden">
+        <CardBody className="bg-editorial-atmosphere py-14 text-center space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
             <CheckCircle2 className="h-7 w-7" />
           </div>
-          <h2 className="font-serif text-2xl font-semibold text-foreground">
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">
             Cadastro e anamnese enviados com segurança!
           </h2>
           <p className="mx-auto max-w-md text-sm text-muted-foreground leading-relaxed">
             Suas informações foram encaminhadas exclusivamente para{" "}
-            <strong className="text-foreground">{psychologistName}</strong> ({organizationName}).
-            Por segurança, este link de uso único foi encerrado.
+            <strong className="text-foreground">{entity.primary}</strong>
+            {entity.orgSuffix ? ` (${entity.orgSuffix})` : ""}. Por segurança,
+            este link de uso único foi encerrado.
           </p>
         </CardBody>
       </Card>
@@ -145,15 +189,33 @@ export function PublicIntakeForm({
         </AlertBanner>
       ) : null}
 
+      {/* Section 1 */}
       <Card>
         <CardHeader>
-          <h2 className="font-serif text-xl font-semibold text-foreground">
-            1. Seus dados cadastrais
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Estes dados ficam sob sigilo profissional com {psychologistName}
-            {psychologistCrp ? ` (CRP ${psychologistCrp})` : ""}.
-          </p>
+          <div className="flex items-start gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground font-mono text-xs font-semibold ring-1 ring-primary/15">
+              01
+            </span>
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
+                <UserRound className="h-4 w-4 text-primary" />
+                Seus dados cadastrais
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Estes dados ficam sob sigilo profissional com{" "}
+                <strong className="text-foreground/90">
+                  {entity.primary}
+                </strong>
+                {psychologistCrp ? (
+                  <span className="font-mono text-xs">
+                    {" "}
+                    (CRP {psychologistCrp})
+                  </span>
+                ) : null}
+                .
+              </p>
+            </div>
+          </div>
         </CardHeader>
         <CardBody className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -161,16 +223,21 @@ export function PublicIntakeForm({
             <Input
               id="fullName"
               required
+              autoComplete="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
             />
             {fieldErrors.fullName?.[0] ? (
-              <p className="mt-1 text-xs text-danger">{fieldErrors.fullName[0]}</p>
+              <p className="mt-1 text-xs text-danger">
+                {fieldErrors.fullName[0]}
+              </p>
             ) : null}
           </div>
 
           <div>
-            <FieldLabel htmlFor="socialName">Como prefere ser chamado(a)</FieldLabel>
+            <FieldLabel htmlFor="socialName">
+              Como prefere ser chamado(a)
+            </FieldLabel>
             <Input
               id="socialName"
               value={socialName}
@@ -190,12 +257,16 @@ export function PublicIntakeForm({
           </div>
 
           <div>
-            <FieldLabel htmlFor="cpf">CPF (para recibo / Receita Saúde)</FieldLabel>
+            <FieldLabel htmlFor="cpf">
+              CPF (para recibo / Receita Saúde)
+            </FieldLabel>
             <Input
               id="cpf"
+              inputMode="numeric"
               value={cpf}
-              onChange={(e) => setCpf(e.target.value)}
+              onChange={(e) => setCpf(maskCpfInput(e.target.value))}
               placeholder="000.000.000-00"
+              className="font-mono"
             />
             {fieldErrors.cpf?.[0] ? (
               <p className="mt-1 text-xs text-danger">{fieldErrors.cpf[0]}</p>
@@ -206,10 +277,16 @@ export function PublicIntakeForm({
             <FieldLabel htmlFor="phoneWhatsapp">WhatsApp *</FieldLabel>
             <Input
               id="phoneWhatsapp"
+              type="tel"
+              inputMode="tel"
               required
+              autoComplete="tel"
               value={phoneWhatsapp}
-              onChange={(e) => setPhoneWhatsapp(e.target.value)}
+              onChange={(e) =>
+                setPhoneWhatsapp(maskPhoneBrInput(e.target.value))
+              }
               placeholder="(11) 99999-9999"
+              className="font-mono"
             />
             {fieldErrors.phoneWhatsapp?.[0] ? (
               <p className="mt-1 text-xs text-danger">
@@ -223,6 +300,7 @@ export function PublicIntakeForm({
             <Input
               id="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="seu@email.com"
@@ -231,11 +309,24 @@ export function PublicIntakeForm({
         </CardBody>
       </Card>
 
+      {/* Section 2 */}
       <Card>
         <CardHeader>
-          <h2 className="font-serif text-xl font-semibold text-foreground">
-            2. Contato de emergência &amp; Responsável financeiro
-          </h2>
+          <div className="flex items-start gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground font-mono text-xs font-semibold ring-1 ring-primary/15">
+              02
+            </span>
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
+                <HeartHandshake className="h-4 w-4 text-primary" />
+                Contato de emergência &amp; Responsável financeiro
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Utilizado apenas em situações de urgência ou para emissão de
+                recibos fiscais.
+              </p>
+            </div>
+          </div>
         </CardHeader>
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -247,10 +338,13 @@ export function PublicIntakeForm({
                 id="emergencyContactName"
                 value={emergencyContactName}
                 onChange={(e) => setEmergencyContactName(e.target.value)}
+                placeholder="Nome da pessoa"
               />
             </div>
             <div>
-              <FieldLabel htmlFor="emergencyContactRelation">Vínculo</FieldLabel>
+              <FieldLabel htmlFor="emergencyContactRelation">
+                Vínculo
+              </FieldLabel>
               <Input
                 id="emergencyContactRelation"
                 value={emergencyContactRelation}
@@ -262,13 +356,19 @@ export function PublicIntakeForm({
               <FieldLabel htmlFor="emergencyContactPhone">Telefone</FieldLabel>
               <Input
                 id="emergencyContactPhone"
+                type="tel"
+                inputMode="tel"
                 value={emergencyContactPhone}
-                onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                onChange={(e) =>
+                  setEmergencyContactPhone(maskPhoneBrInput(e.target.value))
+                }
+                placeholder="(11) 99999-9999"
+                className="font-mono"
               />
             </div>
           </div>
 
-          <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-muted/40 p-3.5 cursor-pointer">
+          <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-muted/40 p-3.5 cursor-pointer hover:bg-surface-muted/60 transition-colors">
             <input
               type="checkbox"
               checked={payerIsPatient}
@@ -283,7 +383,9 @@ export function PublicIntakeForm({
           {!payerIsPatient ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <FieldLabel htmlFor="payerName">Nome do responsável financeiro *</FieldLabel>
+                <FieldLabel htmlFor="payerName">
+                  Nome do responsável financeiro *
+                </FieldLabel>
                 <Input
                   id="payerName"
                   required={!payerIsPatient}
@@ -292,15 +394,21 @@ export function PublicIntakeForm({
                 />
               </div>
               <div>
-                <FieldLabel htmlFor="payerCpf">CPF do responsável financeiro</FieldLabel>
+                <FieldLabel htmlFor="payerCpf">
+                  CPF do responsável financeiro
+                </FieldLabel>
                 <Input
                   id="payerCpf"
+                  inputMode="numeric"
                   value={payerCpf}
-                  onChange={(e) => setPayerCpf(e.target.value)}
+                  onChange={(e) => setPayerCpf(maskCpfInput(e.target.value))}
                   placeholder="000.000.000-00"
+                  className="font-mono"
                 />
                 {fieldErrors.payerCpf?.[0] ? (
-                  <p className="mt-1 text-xs text-danger">{fieldErrors.payerCpf[0]}</p>
+                  <p className="mt-1 text-xs text-danger">
+                    {fieldErrors.payerCpf[0]}
+                  </p>
                 ) : null}
               </div>
             </div>
@@ -308,14 +416,24 @@ export function PublicIntakeForm({
         </CardBody>
       </Card>
 
+      {/* Section 3 */}
       <Card>
         <CardHeader>
-          <h2 className="font-serif text-xl font-semibold text-foreground">
-            3. Anamnese Inicial
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Responda com tranquilidade — somente seu psicólogo terá acesso às respostas.
-          </p>
+          <div className="flex items-start gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground font-mono text-xs font-semibold ring-1 ring-primary/15">
+              03
+            </span>
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
+                <ClipboardList className="h-4 w-4 text-primary" />
+                Anamnese Inicial
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Responda com tranquilidade — somente seu psicólogo terá acesso
+                às respostas.
+              </p>
+            </div>
+          </div>
         </CardHeader>
         <CardBody className="space-y-4">
           {questions.map((question) => (
@@ -334,42 +452,56 @@ export function PublicIntakeForm({
                     [question.id]: e.target.value,
                   }))
                 }
-                placeholder={question.placeholder || "Escreva sua resposta aqui..."}
+                placeholder={
+                  question.placeholder || "Escreva sua resposta aqui..."
+                }
               />
             </div>
           ))}
         </CardBody>
       </Card>
 
-      <Card>
+      {/* Section 4 */}
+      <Card className="border-primary/25">
         <CardHeader>
-          <div className="flex items-center gap-2 text-primary mb-1">
-            <ShieldCheck className="h-4 w-4" />
-            <span className="text-xs font-semibold uppercase tracking-wide">
-              LGPD (Lei 13.709/2018) &amp; Sigilo Profissional (CFP)
+          <div className="flex items-start gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground font-mono text-xs font-semibold">
+              04
             </span>
+            <div>
+              <div className="flex items-center gap-1.5 text-primary mb-0.5">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em]">
+                  LGPD (Lei 13.709/2018) &amp; Sigilo Profissional (CFP)
+                </span>
+              </div>
+              <h2 className="font-serif text-xl font-semibold text-foreground">
+                Termo de Privacidade e Consentimento
+              </h2>
+            </div>
           </div>
-          <h2 className="font-serif text-lg font-semibold text-foreground">
-            4. Termo de Privacidade e Consentimento
-          </h2>
         </CardHeader>
         <CardBody className="space-y-4">
-          <div className="rounded-xl border border-border bg-surface-muted/50 p-4 text-xs text-muted-foreground leading-relaxed space-y-2">
+          <div className="rounded-2xl border border-border bg-surface-muted/45 p-4 text-xs sm:text-sm text-muted-foreground leading-relaxed space-y-2.5">
             <p>
-              Autorizo o tratamento dos meus dados pessoais e dados sensíveis de saúde por{" "}
-              <strong className="text-foreground">{psychologistName}</strong> ({organizationName}),
-              utilizando a plataforma Mentalisty como operadora de tecnologia, exclusivamente para
-              finalidade de prestação de serviços psicológicos, registro de prontuário e cumprimento
-              de obrigações legais e fiscais (Receita Saúde).
+              Autorizo o tratamento dos meus dados pessoais e dados sensíveis de
+              saúde por{" "}
+              <strong className="text-foreground">{entity.primary}</strong>
+              {entity.orgSuffix ? ` (${entity.orgSuffix})` : ""}, utilizando a
+              plataforma Mentalisty como operadora de tecnologia, exclusivamente
+              para finalidade de prestação de serviços psicológicos, registro de
+              prontuário e cumprimento de obrigações legais e fiscais (Receita
+              Saúde).
             </p>
             <p>
-              Os registros clínicos são protegidos por sigilo profissional, observando a guarda
-              mínima legal de 5 anos estabelecida pela Resolução CFP nº 01/2009 e os direitos
-              garantidos pela Lei Geral de Proteção de Dados (LGPD). Consulte a{" "}
+              Os registros clínicos são protegidos por sigilo profissional,
+              observando a guarda mínima legal de 5 anos estabelecida pela
+              Resolução CFP nº 01/2009 e os direitos garantidos pela Lei Geral
+              de Proteção de Dados (LGPD). Consulte a{" "}
               <Link
                 href="/privacidade"
                 target="_blank"
-                className="font-medium text-primary underline"
+                className="font-medium text-primary underline underline-offset-2"
               >
                 Política de Privacidade completa
               </Link>
@@ -377,17 +509,17 @@ export function PublicIntakeForm({
             </p>
           </div>
 
-          <label className="flex items-start gap-3 cursor-pointer">
+          <label className="flex items-start gap-3 rounded-xl border border-border/80 bg-surface p-3.5 cursor-pointer hover:bg-surface-muted/40 transition-colors">
             <input
               id="lgpdConsentAccepted"
               type="checkbox"
               checked={lgpdConsentAccepted}
               onChange={(e) => setLgpdConsentAccepted(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+              className="mt-0.5 h-4 w-4 rounded border-border accent-primary shrink-0"
             />
-            <span className="text-sm font-medium text-foreground">
-              Li e concordo com o Termo de Privacidade, Sigilo Profissional e tratamento de dados
-              sensíveis (LGPD v1.0). *
+            <span className="text-sm font-medium text-foreground leading-snug">
+              Li e concordo com o Termo de Privacidade, Sigilo Profissional e
+              tratamento de dados sensíveis (LGPD v1.0). *
             </span>
           </label>
 

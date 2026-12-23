@@ -8,6 +8,7 @@ import type {
   FinancialEntrySourceType,
   FinancialEntryStatus,
   OrganizationDoc,
+  OrganizationSettingsDoc,
   PatientDoc,
   PaymentMethod,
   PsychologistProfileDoc,
@@ -15,7 +16,11 @@ import type {
   UserDoc,
 } from "@/lib/firebase/types";
 import { createUuid } from "@/lib/id";
-import { formatCpf, parseBrlToCents } from "@/lib/validators";
+import {
+  formatCpf,
+  parseBrlToCents,
+  resolvePsychologistDisplayName,
+} from "@/lib/validators";
 import {
   DEFAULT_TIMEZONE,
   formatDateKeyInTz,
@@ -1242,8 +1247,11 @@ export async function buildPaymentReceiptDocument(
     );
   }
 
-  const [orgDoc, userDoc, profileDoc, patientDoc] = await Promise.all([
+  const [orgDoc, settingsDoc, userDoc, profileDoc, patientDoc] = await Promise.all([
     store.getDoc<OrganizationDoc>(`organizations/${ctx.organizationId}`),
+    store.getDoc<OrganizationSettingsDoc>(
+      `organizations/${ctx.organizationId}/settings/default`,
+    ),
     store.getDoc<UserDoc>(`users/${ctx.userId}`),
     store.getDoc<PsychologistProfileDoc>(`psychologist_profiles/${ctx.userId}`),
     store.getDoc<PatientDoc>(
@@ -1276,7 +1284,12 @@ export async function buildPaymentReceiptDocument(
     receiptCode: `REC-${entry.id.slice(0, 8).toUpperCase()}`,
     issuedAt: new Date().toISOString(),
     organizationName: orgDoc?.name ?? "Consultório de Psicologia",
-    psychologistName: userDoc?.name ?? "Psicólogo(a)",
+    psychologistName: resolvePsychologistDisplayName({
+      userName: userDoc?.name,
+      userEmail: userDoc?.email,
+      pixRecipientName: settingsDoc?.pixRecipientName,
+      organizationName: orgDoc?.name,
+    }),
     psychologistCrp: profileDoc?.crpNumber ?? "CRP não informado",
     psychologistCpfFormatted: profileDoc?.cpfDigits
       ? formatCpf(profileDoc.cpfDigits)
@@ -1314,8 +1327,11 @@ export async function buildAttendanceDeclarationDocument(
     );
   }
 
-  const [orgDoc, userDoc, profileDoc, patientDoc] = await Promise.all([
+  const [orgDoc, settingsDoc, userDoc, profileDoc, patientDoc] = await Promise.all([
     store.getDoc<OrganizationDoc>(`organizations/${ctx.organizationId}`),
+    store.getDoc<OrganizationSettingsDoc>(
+      `organizations/${ctx.organizationId}/settings/default`,
+    ),
     store.getDoc<UserDoc>(`users/${ctx.userId}`),
     store.getDoc<PsychologistProfileDoc>(`psychologist_profiles/${ctx.userId}`),
     store.getDoc<PatientDoc>(
@@ -1343,7 +1359,12 @@ export async function buildAttendanceDeclarationDocument(
   return {
     issuedAt: new Date().toISOString(),
     organizationName: orgDoc?.name ?? "Consultório de Psicologia",
-    psychologistName: userDoc?.name ?? "Psicólogo(a)",
+    psychologistName: resolvePsychologistDisplayName({
+      userName: userDoc?.name,
+      userEmail: userDoc?.email,
+      pixRecipientName: settingsDoc?.pixRecipientName,
+      organizationName: orgDoc?.name,
+    }),
     psychologistCrp: profileDoc?.crpNumber ?? "CRP não informado",
     patientName: patientDoc?.fullName ?? "Paciente",
     patientSocialName: patientDoc?.socialName ?? null,

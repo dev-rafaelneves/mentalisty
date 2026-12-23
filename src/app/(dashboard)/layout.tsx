@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { AlertBanner } from "@/components/ui/primitives";
+import { resolvePsychologistDisplayName } from "@/lib/validators";
 
 export default function DashboardLayout({
   children,
@@ -55,14 +56,12 @@ export default function DashboardLayout({
     return null;
   }
 
-  const emailHandle = workspace.user.email.split("@")[0]?.toLowerCase() ?? "";
-  const rawUserName = workspace.user.name.trim();
-  const resolvedDisplayName =
-    rawUserName && rawUserName.toLowerCase() !== emailHandle
-      ? rawUserName
-      : workspace.settings.pixRecipientName?.trim() ||
-        workspace.organization.name.replace(/^Consultório\s+/i, "").trim() ||
-        rawUserName;
+  const resolvedDisplayName = resolvePsychologistDisplayName({
+    userName: workspace.user.name,
+    userEmail: workspace.user.email,
+    pixRecipientName: workspace.settings.pixRecipientName,
+    organizationName: workspace.organization.name,
+  });
 
   return (
     <DashboardShell

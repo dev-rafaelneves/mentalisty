@@ -14,6 +14,7 @@ import type {
   UserDoc,
 } from "@/lib/firebase/types";
 import { createUuid, sha256Hex } from "@/lib/id";
+import { resolvePsychologistDisplayName } from "@/lib/validators";
 import {
   DEFAULT_TIMEZONE,
   formatDateKeyInTz,
@@ -125,15 +126,25 @@ async function assertOptionalSessionForPatient(
 }
 
 async function resolveAuthorSnapshot(
+  organizationId: string,
   userId: string,
   store: MentalistyStore,
 ): Promise<{ name: string; crp: string }> {
-  const [userDoc, profileDoc] = await Promise.all([
+  const [userDoc, profileDoc, orgDoc, settingsDoc] = await Promise.all([
     store.getDoc<UserDoc>(`users/${userId}`),
     store.getDoc<PsychologistProfileDoc>(`psychologist_profiles/${userId}`),
+    store.getDoc<OrganizationDoc>(`organizations/${organizationId}`),
+    store.getDoc<OrganizationSettingsDoc>(
+      `organizations/${organizationId}/settings/default`,
+    ),
   ]);
   return {
-    name: userDoc?.name?.trim() || "Psicólogo(a)",
+    name: resolvePsychologistDisplayName({
+      userName: userDoc?.name,
+      userEmail: userDoc?.email,
+      pixRecipientName: settingsDoc?.pixRecipientName,
+      organizationName: orgDoc?.name,
+    }),
     crp: profileDoc?.crpNumber?.trim() || "CRP não informado",
   };
 }
@@ -432,7 +443,11 @@ export async function createClinicalEvolutionDraft(
     store,
   );
 
-  const author = await resolveAuthorSnapshot(ctx.userId, store);
+  const author = await resolveAuthorSnapshot(
+    ctx.organizationId,
+    ctx.userId,
+    store,
+  );
   const nowIso = new Date().toISOString();
   const id = createUuid();
 
@@ -592,7 +607,11 @@ export async function finalizeClinicalEvolution(
     );
   }
 
-  const author = await resolveAuthorSnapshot(ctx.userId, store);
+  const author = await resolveAuthorSnapshot(
+    ctx.organizationId,
+    ctx.userId,
+    store,
+  );
   const finalizedAt = new Date().toISOString();
   const canonical = buildEvolutionCanonicalString({
     organizationId: existing.organizationId,
@@ -675,7 +694,11 @@ export async function addClinicalEvolutionAddendum(
     );
   }
 
-  const author = await resolveAuthorSnapshot(ctx.userId, store);
+  const author = await resolveAuthorSnapshot(
+    ctx.organizationId,
+    ctx.userId,
+    store,
+  );
   const id = createUuid();
   const createdAt = new Date().toISOString();
   const cleanContent = input.content.trim();
@@ -1019,7 +1042,7 @@ export async function buildProntuarioExport(
             `organizations/${ctx.organizationId}/anamneses/${patientId}`,
           )
         : Promise.resolve(null),
-      resolveAuthorSnapshot(ctx.userId, store),
+      resolveAuthorSnapshot(ctx.organizationId, ctx.userId, store),
       listPatientClinicalEvolutions(ctx, patientId, { auditRead: false }, store),
     ]);
 
