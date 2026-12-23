@@ -45,11 +45,11 @@ Direção criativa aprovada: **Editorial Sereno & Sofisticado** (papel *linen* q
 
 ---
 
-## Etapa V5 — Pacientes & Fluxo Público LGPD (`/pacientes`, `/pacientes/novo`, `/anamnese`)
+## Etapa V5 — Pacientes & Fluxo Público LGPD (`/pacientes`, `/pacientes/novo`, `/anamnese`) ✅
 **Escopo:** Lista limpa de pacientes e experiência impecável para o paciente no celular.
-- [ ] Elevar `/pacientes` (cards de métricas refinados, barra de busca/filtros elegante, linhas com avatar de iniciais, badges LGPD/Anamnese e indicador de pendência financeira).
-- [ ] Refinar `/pacientes/novo` e `PatientForm` (seções visuais claras: Dados Pessoais, Emergência, Receita Saúde e Atendimento).
-- [ ] Elevar `/anamnese` (`PublicIntakeForm`): experiência acolhedora e confiável no celular do paciente, com cabeçalho do psicólogo/CRP, progresso visual claro e card de consentimento LGPD editorial.
+- [x] Elevar `/pacientes` (cards de métricas refinados, barra de busca/filtros elegante, linhas com avatar de iniciais, badges LGPD/Anamnese e indicador de pendência financeira).
+- [x] Refinar `/pacientes/novo` e `PatientForm` (seções visuais claras: Dados Pessoais, Emergência, Receita Saúde e Atendimento).
+- [x] Elevar `/anamnese` (`PublicIntakeForm`): experiência acolhedora e confiável no celular do paciente, com cabeçalho do psicólogo/CRP, progresso visual claro e card de consentimento LGPD editorial.
 
 ---
 

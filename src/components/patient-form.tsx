@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Loader2, Shield } from "lucide-react";
+import {
+  Building2,
+  CheckCircle2,
+  HeartHandshake,
+  Loader2,
+  Receipt,
+  Shield,
+  UserRound,
+  Video,
+} from "lucide-react";
 import {
   AlertBanner,
   Badge,
@@ -72,9 +81,9 @@ export function PatientForm({
   const [payerIsPatient, setPayerIsPatient] = useState(defaults.payerIsPatient);
   const [payerName, setPayerName] = useState(defaults.payerName);
   const [payerCpf, setPayerCpf] = useState("");
-  const [billingMode, setBillingMode] = useState<"PER_SESSION" | "PACKAGE_MONTHLY">(
-    defaults.billingMode,
-  );
+  const [billingMode, setBillingMode] = useState<
+    "PER_SESSION" | "PACKAGE_MONTHLY"
+  >(defaults.billingMode);
   const [defaultSessionPriceBrl, setDefaultSessionPriceBrl] = useState(
     defaults.defaultSessionPriceBrl,
   );
@@ -157,20 +166,28 @@ export function PatientForm({
         </AlertBanner>
       ) : null}
 
+      {/* Section 01 — Dados Pessoais & Contato */}
       <Card>
         <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-serif text-xl font-semibold text-foreground">
-                Dados Pessoais &amp; Contato
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Informações cadastrais do paciente protegidas por Firestore Security Rules.
-              </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground font-mono text-xs font-semibold ring-1 ring-primary/15">
+                01
+              </span>
+              <div>
+                <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
+                  <UserRound className="h-4 w-4 text-primary" />
+                  Dados Pessoais &amp; Contato
+                </h2>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  Informações cadastrais protegidas pelas regras isoladas do seu
+                  consultório.
+                </p>
+              </div>
             </div>
             <Badge tone="sage">
               <Shield className="h-3 w-3" />
-              Acesso restrito ao consultório
+              Acesso restrito
             </Badge>
           </div>
         </CardHeader>
@@ -186,7 +203,9 @@ export function PatientForm({
               placeholder="Nome civil completo"
             />
             {fieldError("fullName") ? (
-              <p className="mt-1 text-xs text-danger">{fieldError("fullName")}</p>
+              <p className="mt-1 text-xs text-danger">
+                {fieldError("fullName")}
+              </p>
             ) : null}
           </div>
 
@@ -211,7 +230,9 @@ export function PatientForm({
               onChange={(e) => setBirthDate(e.target.value)}
             />
             {fieldError("birthDate") ? (
-              <p className="mt-1 text-xs text-danger">{fieldError("birthDate")}</p>
+              <p className="mt-1 text-xs text-danger">
+                {fieldError("birthDate")}
+              </p>
             ) : null}
           </div>
 
@@ -244,7 +265,9 @@ export function PatientForm({
               type="tel"
               inputMode="tel"
               value={phoneWhatsapp}
-              onChange={(e) => setPhoneWhatsapp(maskPhoneBrInput(e.target.value))}
+              onChange={(e) =>
+                setPhoneWhatsapp(maskPhoneBrInput(e.target.value))
+              }
               placeholder="(11) 99999-9999"
               className="font-mono"
             />
@@ -266,14 +289,24 @@ export function PatientForm({
         </CardBody>
       </Card>
 
+      {/* Section 02 — Contato de Emergência */}
       <Card>
         <CardHeader>
-          <h2 className="font-serif text-xl font-semibold text-foreground">
-            Contato de Emergência
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Pessoa de confiança para situações excepcionais de cuidado clínico.
-          </p>
+          <div className="flex items-start gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground font-mono text-xs font-semibold ring-1 ring-primary/15">
+              02
+            </span>
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
+                <HeartHandshake className="h-4 w-4 text-primary" />
+                Contato de Emergência
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Pessoa de confiança para situações excepcionais de cuidado
+                clínico.
+              </p>
+            </div>
+          </div>
         </CardHeader>
         <CardBody className="grid gap-4 sm:grid-cols-3">
           <div>
@@ -311,35 +344,46 @@ export function PatientForm({
         </CardBody>
       </Card>
 
+      {/* Section 03 — Atendimento & Receita Saúde */}
       <Card>
         <CardHeader>
-          <h2 className="font-serif text-xl font-semibold text-foreground">
-            Atendimento &amp; Faturamento (Receita Saúde)
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Diferencie pagador e beneficiário quando outra pessoa efetua os pagamentos.
-          </p>
+          <div className="flex items-start gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground font-mono text-xs font-semibold ring-1 ring-primary/15">
+              03
+            </span>
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
+                <Receipt className="h-4 w-4 text-primary" />
+                Atendimento &amp; Faturamento (Receita Saúde)
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Configure a modalidade padrão, valor combinado e o responsável
+                financeiro para recibos e exportação fiscal.
+              </p>
+            </div>
+          </div>
         </CardHeader>
-        <CardBody className="space-y-4">
-          <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-muted/40 p-3.5 cursor-pointer">
+        <CardBody className="space-y-5">
+          <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-muted/40 p-3.5 cursor-pointer hover:bg-surface-muted/60 transition-colors">
             <input
               type="checkbox"
               checked={payerIsPatient}
               onChange={(e) => setPayerIsPatient(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+              className="mt-0.5 h-4 w-4 rounded border-border accent-primary shrink-0"
             />
             <span className="text-sm">
               <strong className="font-medium text-foreground">
                 O próprio paciente é o responsável financeiro
               </strong>
               <span className="block text-xs text-muted-foreground mt-0.5">
-                Desmarque para informar um pagador diferente (exigido no Receita Saúde).
+                Desmarque para informar um pagador diferente (exigido no Receita
+                Saúde).
               </span>
             </span>
           </label>
 
           {!payerIsPatient ? (
-            <div className="grid gap-4 sm:grid-cols-2 rounded-xl border border-border/80 bg-surface p-4">
+            <div className="grid gap-4 sm:grid-cols-2 rounded-2xl border border-border/80 bg-surface-muted/25 p-4">
               <div>
                 <FieldLabel htmlFor="payerName">
                   Nome do responsável financeiro *
@@ -352,13 +396,17 @@ export function PatientForm({
                   placeholder="Nome completo do pagador"
                 />
                 {fieldError("payerName") ? (
-                  <p className="mt-1 text-xs text-danger">{fieldError("payerName")}</p>
+                  <p className="mt-1 text-xs text-danger">
+                    {fieldError("payerName")}
+                  </p>
                 ) : null}
               </div>
               <div>
                 <FieldLabel htmlFor="payerCpf">
                   CPF do pagador{" "}
-                  {defaults.payerCpfMasked ? `— salvo: ${defaults.payerCpfMasked}` : ""}
+                  {defaults.payerCpfMasked
+                    ? `— salvo: ${defaults.payerCpfMasked}`
+                    : ""}
                 </FieldLabel>
                 <Input
                   id="payerCpf"
@@ -373,72 +421,106 @@ export function PatientForm({
                   className="font-mono"
                 />
                 {fieldError("payerCpf") ? (
-                  <p className="mt-1 text-xs text-danger">{fieldError("payerCpf")}</p>
+                  <p className="mt-1 text-xs text-danger">
+                    {fieldError("payerCpf")}
+                  </p>
                 ) : null}
               </div>
             </div>
           ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <FieldLabel htmlFor="billingMode">Modalidade de cobrança</FieldLabel>
-              <select
-                id="billingMode"
-                value={billingMode}
-                onChange={(e) =>
-                  setBillingMode(
-                    e.target.value as "PER_SESSION" | "PACKAGE_MONTHLY",
-                  )
-                }
-                className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-              >
-                <option value="PER_SESSION">Por sessão</option>
-                <option value="PACKAGE_MONTHLY">Pacote / Mensalidade</option>
-              </select>
+              <FieldLabel>Modalidade padrão</FieldLabel>
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface-muted/50 p-1">
+                <button
+                  type="button"
+                  onClick={() => setDefaultModality("ONLINE")}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-all cursor-pointer ${
+                    defaultModality === "ONLINE"
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Video className="h-3.5 w-3.5" />
+                  Online
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDefaultModality("IN_PERSON")}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-all cursor-pointer ${
+                    defaultModality === "IN_PERSON"
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Building2 className="h-3.5 w-3.5" />
+                  Presencial
+                </button>
+              </div>
             </div>
 
+            <div>
+              <FieldLabel>Modalidade de cobrança</FieldLabel>
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface-muted/50 p-1">
+                <button
+                  type="button"
+                  onClick={() => setBillingMode("PER_SESSION")}
+                  className={`rounded-lg px-3 py-2 text-xs font-medium transition-all cursor-pointer ${
+                    billingMode === "PER_SESSION"
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Por sessão
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingMode("PACKAGE_MONTHLY")}
+                  className={`rounded-lg px-3 py-2 text-xs font-medium transition-all cursor-pointer ${
+                    billingMode === "PACKAGE_MONTHLY"
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Pacote / Mensal
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <FieldLabel htmlFor="defaultSessionPriceBrl">
                 Valor acordado (R$, opcional)
               </FieldLabel>
               <Input
                 id="defaultSessionPriceBrl"
+                inputMode="decimal"
                 value={defaultSessionPriceBrl}
                 onChange={(e) => setDefaultSessionPriceBrl(e.target.value)}
                 placeholder="Usa padrão do consultório"
+                className="font-mono"
               />
             </div>
 
             <div>
-              <FieldLabel htmlFor="defaultModality">Modalidade padrão</FieldLabel>
-              <select
-                id="defaultModality"
-                value={defaultModality}
-                onChange={(e) =>
-                  setDefaultModality(e.target.value as "ONLINE" | "IN_PERSON")
-                }
-                className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
-              >
-                <option value="ONLINE">Online (Teleconsulta)</option>
-                <option value="IN_PERSON">Presencial</option>
-              </select>
+              <FieldLabel htmlFor="telehealthUrl">
+                Link fixo de teleconsulta (opcional)
+              </FieldLabel>
+              <Input
+                id="telehealthUrl"
+                type="url"
+                value={telehealthUrl}
+                onChange={(e) => setTelehealthUrl(e.target.value)}
+                placeholder="https://meet.google.com/sala-do-paciente"
+              />
+              {fieldError("telehealthUrl") ? (
+                <p className="mt-1 text-xs text-danger">
+                  {fieldError("telehealthUrl")}
+                </p>
+              ) : null}
             </div>
-          </div>
-
-          <div>
-            <FieldLabel htmlFor="telehealthUrl">
-              Link fixo de teleconsulta do paciente (opcional)
-            </FieldLabel>
-            <Input
-              id="telehealthUrl"
-              type="url"
-              value={telehealthUrl}
-              onChange={(e) => setTelehealthUrl(e.target.value)}
-              placeholder="https://meet.google.com/sala-do-paciente"
-            />
-            {fieldError("telehealthUrl") ? (
-              <p className="mt-1 text-xs text-danger">{fieldError("telehealthUrl")}</p>
-            ) : null}
           </div>
         </CardBody>
       </Card>

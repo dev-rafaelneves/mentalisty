@@ -171,7 +171,19 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(financePrint).not.toContain("noopener,noreferrer");
   });
 
-  it("renders editorial public /anamnese intake with live masks and clean professional name", () => {
+  it("delivers Etapa V5 editorial /pacientes, /pacientes/novo, PatientForm, and /anamnese with live progress and masks", () => {
+    const patientsPage = readFileSync(
+      resolve(ROOT, "src/app/(dashboard)/pacientes/page.tsx"),
+      "utf-8",
+    );
+    const newPatientPage = readFileSync(
+      resolve(ROOT, "src/app/(dashboard)/pacientes/novo/page.tsx"),
+      "utf-8",
+    );
+    const patientForm = readFileSync(
+      resolve(ROOT, "src/components/patient-form.tsx"),
+      "utf-8",
+    );
     const anamnesePage = readFileSync(
       resolve(ROOT, "src/app/(public)/anamnese/page.tsx"),
       "utf-8",
@@ -185,8 +197,16 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
       "utf-8",
     );
 
+    expect(patientsPage).toContain("bg-editorial-atmosphere");
+    expect(patientsPage).toContain("getPatientInitials");
+    expect(patientsPage).toContain("formatPhoneBr");
+    expect(newPatientPage).toContain("bg-editorial-atmosphere");
+    expect(patientForm).toContain("maskCpfInput");
+    expect(patientForm).toContain("maskPhoneBrInput");
+    expect(patientForm).toContain("Modalidade padrão");
     expect(anamnesePage).toContain("bg-editorial-atmosphere");
     expect(anamnesePage).toContain("ThemeToggle");
+    expect(intakeForm).toContain("Progresso do preenchimento");
     expect(intakeForm).toContain("maskCpfInput");
     expect(intakeForm).toContain("maskPhoneBrInput");
     expect(intakeForm).toContain("formatProfessionalAndOrg");

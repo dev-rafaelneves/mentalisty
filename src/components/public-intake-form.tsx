@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Check,
   CheckCircle2,
   ClipboardList,
   HeartHandshake,
@@ -112,6 +113,44 @@ export function PublicIntakeForm({
 
   const entity = formatProfessionalAndOrg(psychologistName, organizationName);
 
+  const progressSteps = useMemo(() => {
+    const step1Done =
+      fullName.trim().length >= 3 && phoneWhatsapp.replace(/\D/g, "").length >= 10;
+    const step2Done =
+      (payerIsPatient || payerName.trim().length >= 2) &&
+      (emergencyContactName.trim().length > 0 ||
+        emergencyContactPhone.trim().length > 0 ||
+        payerIsPatient);
+    const requiredQuestions = questions.filter((q) => q.required);
+    const step3Done =
+      requiredQuestions.length > 0
+        ? requiredQuestions.every((q) => (answers[q.id] ?? "").trim().length > 0)
+        : Object.values(answers).some((v) => v.trim().length > 0);
+    const step4Done = lgpdConsentAccepted;
+
+    return [
+      { id: "dados", label: "Dados", done: step1Done },
+      { id: "emergencia", label: "Emergência", done: step2Done },
+      { id: "anamnese", label: "Anamnese", done: step3Done },
+      { id: "lgpd", label: "Termo LGPD", done: step4Done },
+    ];
+  }, [
+    fullName,
+    phoneWhatsapp,
+    payerIsPatient,
+    payerName,
+    emergencyContactName,
+    emergencyContactPhone,
+    questions,
+    answers,
+    lgpdConsentAccepted,
+  ]);
+
+  const completedStepsCount = progressSteps.filter((s) => s.done).length;
+  const progressPercent = Math.round(
+    (completedStepsCount / progressSteps.length) * 100,
+  );
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -183,6 +222,47 @@ export function PublicIntakeForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Live Visual Progress Bar */}
+      <div className="rounded-2xl border border-border bg-surface p-4 shadow-2xs space-y-3">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-foreground">
+            Progresso do preenchimento
+          </span>
+          <span className="font-mono text-muted-foreground tabular-nums">
+            {completedStepsCount}/{progressSteps.length} etapas · {progressPercent}%
+          </span>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+          <div
+            className="h-full rounded-full bg-primary transition-all duration-300"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {progressSteps.map((step, idx) => (
+            <div
+              key={step.id}
+              className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition-colors ${
+                step.done
+                  ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200"
+                  : "border-border/80 bg-surface-muted/40 text-muted-foreground"
+              }`}
+            >
+              <span
+                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-mono font-semibold ${
+                  step.done
+                    ? "bg-emerald-600 text-white dark:bg-emerald-500"
+                    : "bg-border/80 text-foreground"
+                }`}
+              >
+                {step.done ? <Check className="h-2.5 w-2.5" /> : idx + 1}
+              </span>
+              <span className="truncate font-medium">{step.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {error ? (
         <AlertBanner tone="danger" title="Não foi possível enviar">
           {error}
