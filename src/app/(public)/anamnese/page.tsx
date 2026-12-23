@@ -118,6 +118,7 @@ function PublicAnamnesisContent() {
               organizationName={validation.organizationName}
               psychologistName={validation.psychologistName}
               psychologistCrp={validation.psychologistCrp}
+              templateName={validation.templateName}
               prefill={validation.patientPrefill}
               questions={validation.anamnesisQuestions}
             />

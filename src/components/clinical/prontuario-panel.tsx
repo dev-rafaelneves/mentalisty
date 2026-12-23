@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
   ChevronDown,
@@ -16,6 +17,8 @@ import {
   Plus,
   Printer,
   ShieldCheck,
+  Sparkles,
+  Star,
 } from "lucide-react";
 import {
   AlertBanner,
@@ -34,7 +37,9 @@ import {
 import type {
   AnamnesisQuestionItem,
   ClinicalRecordType,
+  EvolutionTemplateDoc,
 } from "@/lib/firebase/types";
+import { EVOLUTION_APPROACH_META } from "@/modules/templates/presets";
 import { openProntuarioPrintWindow } from "@/modules/clinical/print-prontuario";
 import {
   addClinicalEvolutionAddendum,
@@ -75,6 +80,7 @@ export function ProntuarioPanel({
   sessions,
   anamnesisQuestions,
   anamnesisAnswers,
+  evolutionTemplates = [],
   onReload,
 }: {
   userId: string;
@@ -85,6 +91,7 @@ export function ProntuarioPanel({
   sessions: ClinicalSessionOption[];
   anamnesisQuestions: AnamnesisQuestionItem[];
   anamnesisAnswers: Record<string, string> | null;
+  evolutionTemplates?: EvolutionTemplateDoc[];
   onReload: () => Promise<void>;
 }) {
   const todayKey = useMemo(
@@ -117,6 +124,61 @@ export function ProntuarioPanel({
   const [confirmFinalize, setConfirmFinalize] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const [globalNotice, setGlobalNotice] = useState<string | null>(null);
+  const [pendingTemplate, setPendingTemplate] =
+    useState<EvolutionTemplateDoc | null>(null);
+  const [appliedTemplateName, setAppliedTemplateName] = useState<string | null>(
+    null,
+  );
+
+  const sortedEvolutionTemplates = useMemo(() => {
+    return [...evolutionTemplates].sort(
+      (a, b) => Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite)),
+    );
+  }, [evolutionTemplates]);
+
+  const quickFavoriteTemplates = useMemo(() => {
+    const favs = sortedEvolutionTemplates.filter((t) => t.isFavorite);
+    return favs.length > 0 ? favs.slice(0, 4) : sortedEvolutionTemplates.slice(0, 3);
+  }, [sortedEvolutionTemplates]);
+
+  function applyEvolutionTemplate(
+    tpl: EvolutionTemplateDoc,
+    mode: "replace" | "append",
+  ) {
+    setDraft((prev) => {
+      const nextContent =
+        mode === "append" && prev.content.trim()
+          ? `${prev.content.trimEnd()}\n\n${tpl.contentTemplate}`
+          : tpl.contentTemplate;
+      const nextProcedures = prev.procedures.trim()
+        ? prev.procedures
+        : (tpl.defaultProcedures ?? "");
+      const nextRecordType =
+        !prev.content.trim() && prev.recordType === "SESSION_EVOLUTION"
+          ? tpl.defaultRecordType
+          : prev.recordType;
+
+      return {
+        ...prev,
+        content: nextContent,
+        procedures: nextProcedures,
+        recordType: nextRecordType,
+      };
+    });
+    setAutosaveStatus("dirty");
+    setConfirmFinalize(false);
+    setPendingTemplate(null);
+    setAppliedTemplateName(tpl.name);
+    setPreviewMode(false);
+  }
+
+  function requestApplyTemplate(tpl: EvolutionTemplateDoc) {
+    if (draft.content.trim().length > 0) {
+      setPendingTemplate(tpl);
+      return;
+    }
+    applyEvolutionTemplate(tpl, "replace");
+  }
 
   // Addendums state
   const [openAddendumForId, setOpenAddendumForId] = useState<string | null>(
@@ -284,6 +346,8 @@ export function ProntuarioPanel({
     setGlobalNotice(null);
     setEditorError(null);
     setConfirmFinalize(false);
+    setPendingTemplate(null);
+    setAppliedTemplateName(null);
     setPreviewMode(false);
     setDraft({
       evolutionId: null,
@@ -303,6 +367,8 @@ export function ProntuarioPanel({
     setGlobalNotice(null);
     setEditorError(null);
     setConfirmFinalize(false);
+    setPendingTemplate(null);
+    setAppliedTemplateName(null);
     setPreviewMode(false);
     setDraft({
       evolutionId: evo.id,
@@ -623,6 +689,111 @@ export function ProntuarioPanel({
           <CardBody className="pt-5 space-y-5">
             {editorError ? (
               <AlertBanner tone="danger">{editorError}</AlertBanner>
+            ) : null}
+
+            {/* Quick "Usar modelo" bar (Official Prontuário only) */}
+            {sortedEvolutionTemplates.length > 0 ? (
+              <div className="rounded-2xl border border-border/80 bg-surface-muted/40 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground mr-1">
+                      <Sparkles className="h-3.5 w-3.5 text-primary" />
+                      Usar modelo:
+                    </span>
+                    {quickFavoriteTemplates.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        disabled={finalizing}
+                        onClick={() => requestApplyTemplate(tpl)}
+                        className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground hover:border-primary/40 hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {tpl.isFavorite ? (
+                          <Star
+                            className="h-3 w-3 text-terracotta shrink-0"
+                            fill="currentColor"
+                          />
+                        ) : null}
+                        <span>{tpl.name}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Escolher outro modelo de evolução"
+                      value=""
+                      disabled={finalizing}
+                      onChange={(e) => {
+                        const found = sortedEvolutionTemplates.find(
+                          (t) => t.id === e.target.value,
+                        );
+                        if (found) requestApplyTemplate(found);
+                      }}
+                      className="h-8 rounded-xl border border-border bg-surface px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+                    >
+                      <option value="">Todos os modelos ({sortedEvolutionTemplates.length})...</option>
+                      {sortedEvolutionTemplates.map((tpl) => (
+                        <option key={tpl.id} value={tpl.id}>
+                          {tpl.name} ({EVOLUTION_APPROACH_META[tpl.approach].shortLabel})
+                        </option>
+                      ))}
+                    </select>
+                    <Link
+                      href="/configuracoes"
+                      className="text-[11px] font-medium text-primary hover:underline whitespace-nowrap"
+                    >
+                      Gerenciar
+                    </Link>
+                  </div>
+                </div>
+
+                {appliedTemplateName && !pendingTemplate ? (
+                  <p className="text-[11px] text-emerald-800 dark:text-emerald-300">
+                    Modelo <strong>{appliedTemplateName}</strong> aplicado —
+                    fique à vontade para ajustar livremente antes de finalizar.
+                  </p>
+                ) : null}
+
+                {pendingTemplate ? (
+                  <div className="rounded-xl border border-amber-300/90 bg-amber-50/75 dark:border-amber-800/70 dark:bg-amber-950/35 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <p className="text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
+                      Já existe texto escrito neste rascunho. Como deseja aplicar
+                      o modelo <strong>{pendingTemplate.name}</strong>?
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          applyEvolutionTemplate(pendingTemplate, "append")
+                        }
+                      >
+                        Anexar ao final
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() =>
+                          applyEvolutionTemplate(pendingTemplate, "replace")
+                        }
+                      >
+                        Substituir texto
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setPendingTemplate(null)}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             ) : null}
 
             <div className="grid gap-3.5 sm:grid-cols-3">

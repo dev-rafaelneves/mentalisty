@@ -258,9 +258,13 @@ function PatientDetailContent() {
           patient.activeIntakeToken?.expiresAt.toISOString() ?? null
         }
         anamnesisQuestions={patient.anamnesisQuestions}
+        anamnesisTemplates={patient.anamnesisTemplates}
+        evolutionTemplates={workspace.settings.evolutionTemplates}
         anamnesis={
           patient.anamnesis
             ? {
+                templateId: patient.anamnesis.templateId,
+                templateName: patient.anamnesis.templateName,
                 answers: patient.anamnesis.answers,
                 filledBy: patient.anamnesis.filledBy,
                 submittedAt: patient.anamnesis.submittedAt?.toISOString() ?? null,

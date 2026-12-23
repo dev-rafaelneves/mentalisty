@@ -14,14 +14,15 @@ import {
 } from "lucide-react";
 import {
   AlertBanner,
+  Badge,
   Button,
   Card,
   CardBody,
   CardHeader,
   FieldLabel,
   Input,
-  Textarea,
 } from "@/components/ui/primitives";
+import { AnamnesisQuestionField } from "@/components/templates/anamnesis-question-field";
 import type { AnamnesisQuestionItem } from "@/lib/firebase/types";
 import {
   formatPhoneBr,
@@ -69,6 +70,7 @@ export function PublicIntakeForm({
   organizationName,
   psychologistName,
   psychologistCrp,
+  templateName = null,
   prefill,
   questions,
 }: {
@@ -76,6 +78,7 @@ export function PublicIntakeForm({
   organizationName: string;
   psychologistName: string;
   psychologistCrp: string | null;
+  templateName?: string | null;
   prefill: PublicIntakePrefill;
   questions: AnamnesisQuestionItem[];
 }) {
@@ -155,6 +158,19 @@ export function PublicIntakeForm({
     e.preventDefault();
     setError(null);
     setFieldErrors({});
+
+    const missingRequiredQuestion = questions.find(
+      (q) => q.required && !(answers[q.id] ?? "").trim(),
+    );
+    if (missingRequiredQuestion) {
+      setError(
+        `Por favor, responda à pergunta obrigatória na Anamnese: "${missingRequiredQuestion.label}"`,
+      );
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
 
     const parsed = publicIntakeSubmissionSchema.safeParse({
       fullName,
@@ -504,10 +520,15 @@ export function PublicIntakeForm({
               03
             </span>
             <div>
-              <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
-                <ClipboardList className="h-4 w-4 text-primary" />
-                Anamnese Inicial
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-serif text-xl font-semibold text-foreground inline-flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4 text-primary" />
+                  Anamnese Inicial
+                </h2>
+                {templateName ? (
+                  <Badge tone="sage">{templateName}</Badge>
+                ) : null}
+              </div>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 Responda com tranquilidade — somente seu psicólogo terá acesso
                 às respostas.
@@ -515,28 +536,20 @@ export function PublicIntakeForm({
             </div>
           </div>
         </CardHeader>
-        <CardBody className="space-y-4">
+        <CardBody className="space-y-5">
           {questions.map((question) => (
-            <div key={question.id}>
-              <FieldLabel htmlFor={`ans_${question.id}`}>
-                {question.label}
-                {question.required ? " *" : ""}
-              </FieldLabel>
-              <Textarea
-                id={`ans_${question.id}`}
-                required={question.required}
-                value={answers[question.id] ?? ""}
-                onChange={(e) =>
-                  setAnswers((prev) => ({
-                    ...prev,
-                    [question.id]: e.target.value,
-                  }))
-                }
-                placeholder={
-                  question.placeholder || "Escreva sua resposta aqui..."
-                }
-              />
-            </div>
+            <AnamnesisQuestionField
+              key={question.id}
+              question={question}
+              idPrefix="ans"
+              value={answers[question.id] ?? ""}
+              onChange={(nextVal) =>
+                setAnswers((prev) => ({
+                  ...prev,
+                  [question.id]: nextVal,
+                }))
+              }
+            />
           ))}
         </CardBody>
       </Card>

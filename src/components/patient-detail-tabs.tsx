@@ -27,8 +27,6 @@ import {
   Card,
   CardBody,
   CardHeader,
-  FieldLabel,
-  Textarea,
 } from "@/components/ui/primitives";
 import {
   PatientForm,
@@ -36,9 +34,18 @@ import {
 } from "@/components/patient-form";
 import { ProntuarioPanel } from "@/components/clinical/prontuario-panel";
 import { PrivateNotesPanel } from "@/components/clinical/private-notes-panel";
-import type { AnamnesisQuestionItem } from "@/lib/firebase/types";
+import { AnamnesisQuestionField } from "@/components/templates/anamnesis-question-field";
+import type {
+  AnamnesisQuestionItem,
+  AnamnesisTemplateDoc,
+  EvolutionTemplateDoc,
+} from "@/lib/firebase/types";
 import { formatPhoneBr } from "@/lib/validators";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import {
+  findAnamnesisTemplateById,
+  pickDefaultAnamnesisTemplate,
+} from "@/modules/templates/presets";
 import type {
   ClinicalEvolutionItem,
   ClinicalSessionOption,
@@ -106,6 +113,8 @@ export function PatientDetailTabs({
   archivedAt,
   formDefaults,
   anamnesisQuestions,
+  anamnesisTemplates,
+  evolutionTemplates,
   anamnesis,
   activeIntakeToken,
   activeIntakeExpiresAt,
@@ -132,7 +141,11 @@ export function PatientDetailTabs({
   archivedAt: string | null;
   formDefaults: PatientFormDefaults;
   anamnesisQuestions: AnamnesisQuestionItem[];
+  anamnesisTemplates: AnamnesisTemplateDoc[];
+  evolutionTemplates: EvolutionTemplateDoc[];
   anamnesis: {
+    templateId: string | null;
+    templateName: string | null;
     answers: Record<string, string>;
     filledBy: "PATIENT_LINK" | "PSYCHOLOGIST";
     submittedAt: string | null;
@@ -153,15 +166,41 @@ export function PatientDetailTabs({
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
+  const defaultAnamnesisTemplate = useMemo(
+    () => pickDefaultAnamnesisTemplate(anamnesisTemplates),
+    [anamnesisTemplates],
+  );
+  const [selectedIntakeTemplateId, setSelectedIntakeTemplateId] = useState<string>(
+    defaultAnamnesisTemplate.id,
+  );
+  const [selectedAnamnesisTemplateId, setSelectedAnamnesisTemplateId] =
+    useState<string>(anamnesis?.templateId ?? defaultAnamnesisTemplate.id);
+
   const [generatingLink, setGeneratingLink] = useState(false);
   const [generatedLink, setGeneratedLink] = useState<{
     url: string;
     expiresAt: string;
     whatsappUrl: string;
+    templateName?: string;
     justGenerated?: boolean;
   } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+
+  const activeAnamnesisQuestions = useMemo(() => {
+    if (anamnesis) {
+      return anamnesisQuestions;
+    }
+    return findAnamnesisTemplateById(
+      anamnesisTemplates,
+      selectedAnamnesisTemplateId,
+    ).questions;
+  }, [
+    anamnesis,
+    anamnesisQuestions,
+    anamnesisTemplates,
+    selectedAnamnesisTemplateId,
+  ]);
 
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
@@ -215,7 +254,7 @@ export function PatientDetailTabs({
       const result = await createPatientIntakeToken(
         { userId, organizationId },
         patientId,
-        { expiresInDays: 7 },
+        { expiresInDays: 7, templateId: selectedIntakeTemplateId },
       );
 
       const payload = buildIntakeSharePayload(
@@ -225,7 +264,11 @@ export function PatientDetailTabs({
         phoneWhatsapp,
       );
 
-      setGeneratedLink({ ...payload, justGenerated: true });
+      setGeneratedLink({
+        ...payload,
+        templateName: result.templateName,
+        justGenerated: true,
+      });
       await onReloadPatient();
     } catch (err) {
       setLinkError(
@@ -270,10 +313,25 @@ export function PatientDetailTabs({
 
     setSavingAnamnesis(true);
     try {
+      const chosenTemplate = findAnamnesisTemplateById(
+        anamnesisTemplates,
+        selectedAnamnesisTemplateId,
+      );
       await savePatientAnamnesisByPsychologist(
         { userId, organizationId },
         patientId,
         parsed.data,
+        anamnesis
+          ? {
+              templateId: anamnesis.templateId,
+              templateName: anamnesis.templateName,
+              questionsSnapshot: anamnesisQuestions,
+            }
+          : {
+              templateId: chosenTemplate.id,
+              templateName: chosenTemplate.name,
+              questionsSnapshot: chosenTemplate.questions,
+            },
       );
       setAnamnesisNotice("Anamnese salva com segurança no consultório.");
       await onReloadPatient();
@@ -422,27 +480,44 @@ export function PatientDetailTabs({
                 </p>
               </div>
 
-              <Button
-                type="button"
-                variant={currentIntakeLink ? "outline" : "primary"}
-                size="sm"
-                disabled={generatingLink}
-                onClick={handleGenerateLink}
-                className="shrink-0"
-              >
-                {generatingLink ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : currentIntakeLink ? (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                ) : (
-                  <Link2 className="h-4 w-4" />
-                )}
-                {generatingLink
-                  ? "Gerando..."
-                  : currentIntakeLink
-                    ? "Gerar novo link"
-                    : "Gerar link de anamnese"}
-              </Button>
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                {anamnesisTemplates.length > 1 ? (
+                  <select
+                    aria-label="Modelo de anamnese para o link público"
+                    value={selectedIntakeTemplateId}
+                    onChange={(e) => setSelectedIntakeTemplateId(e.target.value)}
+                    className="h-9 max-w-[220px] rounded-xl border border-border bg-surface px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+                  >
+                    {anamnesisTemplates.map((tpl) => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+
+                <Button
+                  type="button"
+                  variant={currentIntakeLink ? "outline" : "primary"}
+                  size="sm"
+                  disabled={generatingLink}
+                  onClick={handleGenerateLink}
+                  className="shrink-0"
+                >
+                  {generatingLink ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : currentIntakeLink ? (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  ) : (
+                    <Link2 className="h-4 w-4" />
+                  )}
+                  {generatingLink
+                    ? "Gerando..."
+                    : currentIntakeLink
+                      ? "Gerar novo link"
+                      : "Gerar link de anamnese"}
+                </Button>
+              </div>
             </div>
 
             {linkError ? <AlertBanner tone="danger">{linkError}</AlertBanner> : null}
@@ -453,7 +528,7 @@ export function PatientDetailTabs({
                   <p className="text-xs font-medium text-emerald-950 dark:text-emerald-200 inline-flex items-center gap-1.5">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     {generatedLink?.justGenerated
-                      ? "Novo link seguro gerado"
+                      ? `Novo link seguro gerado${generatedLink.templateName ? ` (${generatedLink.templateName})` : ""}`
                       : "Link ativo aguardando resposta do paciente"}{" "}
                     (válido até{" "}
                     <span className="font-mono">
@@ -578,6 +653,7 @@ export function PatientDetailTabs({
             sessions={clinicalSessions}
             anamnesisQuestions={anamnesisQuestions}
             anamnesisAnswers={anamnesis?.answers ?? null}
+            evolutionTemplates={evolutionTemplates}
             onReload={onReloadClinical}
           />
         </Tabs.Content>
@@ -612,19 +688,37 @@ export function PatientDetailTabs({
                           anamnesis.filledBy === "PATIENT_LINK"
                             ? "pelo paciente via link público"
                             : "pelo psicólogo"
-                        } · Atualizada em ${new Date(anamnesis.updatedAt).toLocaleString("pt-BR", {
+                        }${anamnesis.templateName ? ` · Modelo: ${anamnesis.templateName}` : ""} · Atualizada em ${new Date(anamnesis.updatedAt).toLocaleString("pt-BR", {
                           dateStyle: "short",
                           timeStyle: "short",
                         })}.`
-                      : "Ainda não preenchida. Envie o link público acima ou registre diretamente abaixo."}
+                      : "Ainda não preenchida. Envie o link público acima ou escolha um modelo para registrar diretamente abaixo."}
                   </p>
                 </div>
-                <Badge tone="sage">Sigilo Clínico</Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!anamnesis && anamnesisTemplates.length > 1 ? (
+                    <select
+                      aria-label="Escolher modelo de anamnese"
+                      value={selectedAnamnesisTemplateId}
+                      onChange={(e) =>
+                        setSelectedAnamnesisTemplateId(e.target.value)
+                      }
+                      className="h-9 rounded-xl border border-border bg-surface px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
+                    >
+                      {anamnesisTemplates.map((tpl) => (
+                        <option key={tpl.id} value={tpl.id}>
+                          Modelo: {tpl.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <Badge tone="sage">Sigilo Clínico</Badge>
+                </div>
               </div>
             </CardHeader>
 
-            <CardBody>
-              <form onSubmit={handleSaveAnamnesis} className="space-y-4">
+            <CardBody className="pt-5">
+              <form onSubmit={handleSaveAnamnesis} className="space-y-5">
                 {anamnesisError ? (
                   <AlertBanner tone="danger">{anamnesisError}</AlertBanner>
                 ) : null}
@@ -637,26 +731,19 @@ export function PatientDetailTabs({
                   </AlertBanner>
                 ) : null}
 
-                {anamnesisQuestions.map((question) => (
-                  <div key={question.id}>
-                    <FieldLabel htmlFor={`q_${question.id}`}>
-                      {question.label}
-                      {question.required ? " *" : ""}
-                    </FieldLabel>
-                    <Textarea
-                      id={`q_${question.id}`}
-                      value={answers[question.id] ?? ""}
-                      onChange={(e) =>
-                        setAnswers((prev) => ({
-                          ...prev,
-                          [question.id]: e.target.value,
-                        }))
-                      }
-                      placeholder={
-                        question.placeholder || "Registre as observações iniciais..."
-                      }
-                    />
-                  </div>
+                {activeAnamnesisQuestions.map((question) => (
+                  <AnamnesisQuestionField
+                    key={question.id}
+                    question={question}
+                    idPrefix="q"
+                    value={answers[question.id] ?? ""}
+                    onChange={(nextVal) =>
+                      setAnswers((prev) => ({
+                        ...prev,
+                        [question.id]: nextVal,
+                      }))
+                    }
+                  />
                 ))}
 
                 <div className="flex justify-end pt-2">

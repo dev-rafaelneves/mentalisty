@@ -397,4 +397,41 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(fieldRenderer).toContain("single_choice");
     expect(fieldRenderer).toContain("short_text");
   });
+
+  it("delivers v1.1 Fase 3 clinical template selectors, 4-type intake rendering, and safe Prontuario template bar", () => {
+    const patientTabs = readFileSync(
+      resolve(ROOT, "src/components/patient-detail-tabs.tsx"),
+      "utf-8",
+    );
+    const publicIntake = readFileSync(
+      resolve(ROOT, "src/components/public-intake-form.tsx"),
+      "utf-8",
+    );
+    const prontuario = readFileSync(
+      resolve(ROOT, "src/components/clinical/prontuario-panel.tsx"),
+      "utf-8",
+    );
+    const privateNotes = readFileSync(
+      resolve(ROOT, "src/components/clinical/private-notes-panel.tsx"),
+      "utf-8",
+    );
+    const v11Doc = readFileSync(
+      resolve(ROOT, "docs/08-v1.1-modelos-clinicos.md"),
+      "utf-8",
+    );
+
+    expect(patientTabs).toContain("selectedIntakeTemplateId");
+    expect(patientTabs).toContain("selectedAnamnesisTemplateId");
+    expect(patientTabs).toContain("AnamnesisQuestionField");
+
+    expect(publicIntake).toContain("AnamnesisQuestionField");
+    expect(publicIntake).toContain("missingRequiredQuestion");
+
+    expect(prontuario).toContain("Usar modelo:");
+    expect(prontuario).toContain("Anexar ao final");
+    expect(prontuario).toContain("Substituir texto");
+    expect(privateNotes).not.toContain("evolutionTemplates");
+
+    expect(v11Doc).not.toContain("- [ ]");
+  });
 });
