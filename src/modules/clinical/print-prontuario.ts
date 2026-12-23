@@ -1,15 +1,11 @@
+import {
+  escapePrintHtml,
+  PRINT_BASE_CSS,
+  PRINT_BRAND_EMBLEM_SVG,
+} from "@/lib/print-brand";
 import { printHtmlDocument } from "@/lib/print-html";
 import type { ProntuarioExportDocument } from "./service";
 import { CLINICAL_RECORD_TYPE_META, formatEvolutionDateBr } from "./validators";
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 function formatPlainTextToHtml(raw: string): string {
   const lines = raw.split(/\r?\n/);
@@ -17,7 +13,7 @@ function formatPlainTextToHtml(raw: string): string {
   let inList = false;
 
   const formatInline = (line: string) => {
-    const escaped = escapeHtml(line);
+    const escaped = escapePrintHtml(line);
     return escaped
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/\*(.+?)\*/g, "<em>$1</em>");
@@ -73,7 +69,7 @@ export function renderProntuarioPrintHtml(doc: ProntuarioExportDocument): string
           .map(
             (item) => `
           <div class="qa">
-            <div class="q">${escapeHtml(item.question)}</div>
+            <div class="q">${escapePrintHtml(item.question)}</div>
             <div class="a">${formatPlainTextToHtml(item.answer)}</div>
           </div>
         `,
@@ -99,7 +95,7 @@ export function renderProntuarioPrintHtml(doc: ProntuarioExportDocument): string
               evo.addendums.length > 0
                 ? `
                 <div class="addendums">
-                  <div class="addendums-title">Adendos / Retificações</div>
+                  <div class="addendums-title">Adendos / Retificações Cronológicas</div>
                   ${evo.addendums
                     .map((ad) => {
                       const adDate = new Date(ad.createdAt).toLocaleString(
@@ -109,7 +105,7 @@ export function renderProntuarioPrintHtml(doc: ProntuarioExportDocument): string
                       return `
                         <div class="addendum">
                           <div class="addendum-meta">
-                            Adendo em ${escapeHtml(adDate)} · ${escapeHtml(ad.authorNameSnapshot)} (CRP ${escapeHtml(ad.authorCrpSnapshot)}) · SHA-256: ${escapeHtml(ad.contentSha256.slice(0, 12))}
+                            Adendo em <span class="mono">${escapePrintHtml(adDate)}</span> · ${escapePrintHtml(ad.authorNameSnapshot)} (<span class="mono">CRP ${escapePrintHtml(ad.authorCrpSnapshot)}</span>) · <span class="mono">SHA-256: ${escapePrintHtml(ad.contentSha256.slice(0, 12))}</span>
                           </div>
                           <div>${formatPlainTextToHtml(ad.content)}</div>
                         </div>
@@ -123,20 +119,21 @@ export function renderProntuarioPrintHtml(doc: ProntuarioExportDocument): string
             return `
               <article class="evolution">
                 <div class="evo-header">
-                  <div>
-                    <span class="evo-date">${escapeHtml(formatEvolutionDateBr(evo.evolutionDate))}</span>
-                    <span class="evo-type">${escapeHtml(typeLabel)}</span>
+                  <div class="evo-meta-row">
+                    <span class="evo-date mono">${escapePrintHtml(formatEvolutionDateBr(evo.evolutionDate))}</span>
+                    <span class="evo-type">${escapePrintHtml(typeLabel)}</span>
                   </div>
-                  <div class="evo-title">${escapeHtml(evo.title)}</div>
+                  <div class="evo-title">${escapePrintHtml(evo.title)}</div>
                 </div>
                 ${
                   evo.procedures
-                    ? `<div class="procedures"><strong>Procedimentos técnicos:</strong> ${escapeHtml(evo.procedures)}</div>`
+                    ? `<div class="procedures"><strong>Procedimentos técnicos:</strong> ${escapePrintHtml(evo.procedures)}</div>`
                     : ""
                 }
                 <div class="evo-content">${formatPlainTextToHtml(evo.content)}</div>
                 <div class="evo-stamp">
-                  Finalizada em ${escapeHtml(finalizedBr)} · ${escapeHtml(evo.authorNameSnapshot)} (CRP ${escapeHtml(evo.authorCrpSnapshot ?? "não informado")}) · Integridade SHA-256: ${escapeHtml((evo.contentSha256 ?? "").slice(0, 16))}
+                  <span>Finalizada em <span class="mono">${escapePrintHtml(finalizedBr)}</span> · <strong>${escapePrintHtml(evo.authorNameSnapshot)}</strong> (<span class="mono">CRP ${escapePrintHtml(evo.authorCrpSnapshot ?? "não informado")}</span>)</span>
+                  <span class="hash-pill mono">SHA-256: ${escapePrintHtml((evo.contentSha256 ?? "").slice(0, 16))}</span>
                 </div>
                 ${addendumsHtml}
               </article>
@@ -148,164 +145,258 @@ export function renderProntuarioPrintHtml(doc: ProntuarioExportDocument): string
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <title>Prontuário Psicológico — ${escapeHtml(doc.patient.fullName)}</title>
+  <title>Prontuário Psicológico — ${escapePrintHtml(doc.patient.fullName)}</title>
   <style>
-    * { box-sizing: border-box; }
+    ${PRINT_BASE_CSS}
     body {
       font-family: Georgia, "Times New Roman", serif;
-      color: #1f2421;
+      color: var(--ink);
       background: #ffffff;
       margin: 0;
-      padding: 28px 36px;
-      line-height: 1.55;
+      padding: 28px 34px;
+      line-height: 1.62;
       font-size: 13px;
     }
+    .doc-wrap {
+      max-width: 780px;
+      margin: 0 auto;
+    }
     header {
-      border-bottom: 2px solid #2f5d50;
+      border-bottom: 2px solid var(--eucalyptus);
       padding-bottom: 14px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 16px;
+      position: relative;
     }
-    h1 { margin: 0 0 4px; font-size: 20px; color: #1b3a32; }
-    h2 { font-size: 15px; color: #1b3a32; border-bottom: 1px solid #d9dfd9; padding-bottom: 4px; margin: 20px 0 12px; }
-    h4 { font-size: 13px; margin: 8px 0 4px; color: #1f2421; }
+    header::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -2px;
+      width: 68px;
+      height: 2px;
+      background: var(--terracotta);
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: -0.015em;
+      color: var(--eucalyptus-deep);
+      line-height: 1.2;
+    }
+    h2 {
+      font-size: 14.5px;
+      color: var(--eucalyptus-deep);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+      margin: 22px 0 12px;
+      letter-spacing: -0.01em;
+    }
+    h4 { font-size: 13px; margin: 8px 0 4px; color: var(--ink); }
     p { margin: 0 0 6px; }
     ul { margin: 4px 0 8px 18px; padding: 0; }
     .spacer { height: 6px; }
-    .meta { font-family: system-ui, sans-serif; font-size: 11px; color: #4b5563; }
+    .meta {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
     .patient-box {
-      background: #f6f8f6;
-      border: 1px solid #d9dfd9;
-      border-radius: 6px;
-      padding: 12px 14px;
-      margin-bottom: 18px;
-      font-family: system-ui, sans-serif;
+      background: var(--linen);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin-bottom: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       font-size: 12px;
+      line-height: 1.65;
     }
     .notice {
-      font-family: system-ui, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       font-size: 11px;
-      color: #374151;
-      background: #f9fafb;
-      border-left: 3px solid #2f5d50;
-      padding: 8px 12px;
+      color: var(--eucalyptus-deep);
+      background: var(--eucalyptus-soft);
+      border-left: 3px solid var(--eucalyptus);
+      border-radius: 0 8px 8px 0;
+      padding: 9px 13px;
       margin-bottom: 18px;
     }
-    .qa { margin-bottom: 10px; }
-    .q { font-family: system-ui, sans-serif; font-weight: 600; font-size: 12px; margin-bottom: 2px; }
-    .evolution {
-      border: 1px solid #d9dfd9;
-      border-radius: 6px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
+    .qa {
+      margin-bottom: 11px;
+      padding: 9px 12px;
+      border: 1px solid #ebe7df;
+      border-radius: 8px;
+      background: #fdfcfa;
       page-break-inside: avoid;
     }
-    .evo-header { margin-bottom: 8px; }
-    .evo-date { font-family: monospace; font-weight: 700; font-size: 12px; margin-right: 8px; }
-    .evo-type {
-      font-family: system-ui, sans-serif;
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      background: #e9f2ee;
-      color: #1b3a32;
-      padding: 2px 6px;
-      border-radius: 4px;
-    }
-    .evo-title { font-size: 14px; font-weight: 700; margin-top: 4px; }
-    .procedures {
-      font-family: system-ui, sans-serif;
+    .q {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-weight: 600;
       font-size: 11.5px;
-      background: #f9fafb;
-      padding: 6px 8px;
-      border-radius: 4px;
-      margin-bottom: 8px;
-    }
-    .evo-stamp {
-      margin-top: 10px;
-      padding-top: 6px;
-      border-top: 1px dashed #d1d5db;
-      font-family: system-ui, sans-serif;
-      font-size: 10.5px;
-      color: #4b5563;
-    }
-    .addendums {
-      margin-top: 10px;
-      padding: 8px 10px;
-      background: #fffbeb;
-      border: 1px solid #fde68a;
-      border-radius: 4px;
-    }
-    .addendums-title {
-      font-family: system-ui, sans-serif;
-      font-size: 11px;
-      font-weight: 700;
-      color: #92400e;
-      margin-bottom: 6px;
-      text-transform: uppercase;
-    }
-    .addendum { margin-bottom: 8px; }
-    .addendum:last-child { margin-bottom: 0; }
-    .addendum-meta {
-      font-family: system-ui, sans-serif;
-      font-size: 10.5px;
-      color: #78350f;
+      color: var(--eucalyptus-deep);
       margin-bottom: 3px;
     }
-    footer {
-      margin-top: 28px;
-      padding-top: 12px;
-      border-top: 1px solid #d1d5db;
-      font-family: system-ui, sans-serif;
+    .evolution {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--eucalyptus);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      background: #ffffff;
+      page-break-inside: avoid;
+    }
+    .evo-header { margin-bottom: 9px; }
+    .evo-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .evo-date {
+      font-weight: 700;
+      font-size: 11.5px;
+      color: var(--eucalyptus-deep);
+    }
+    .evo-type {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 9.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: var(--eucalyptus-soft);
+      color: var(--eucalyptus-deep);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .evo-title { font-size: 14.5px; font-weight: 700; margin-top: 5px; color: var(--ink); }
+    .procedures {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 11.5px;
+      background: var(--linen);
+      border: 1px solid #e7e2d9;
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin-bottom: 9px;
+      color: var(--ink);
+    }
+    .procedures strong { color: var(--eucalyptus-deep); }
+    .evo-stamp {
+      margin-top: 11px;
+      padding-top: 7px;
+      border-top: 1px dashed var(--border);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       font-size: 10.5px;
-      color: #6b7280;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .hash-pill {
+      font-size: 10px;
+      background: var(--eucalyptus-soft);
+      color: var(--eucalyptus-deep);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .addendums {
+      margin-top: 11px;
+      padding: 10px 12px;
+      background: var(--terracotta-soft);
+      border: 1px solid #e7ccb8;
+      border-left: 3px solid var(--terracotta);
+      border-radius: 8px;
+    }
+    .addendums-title {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: #8c4c2d;
+      margin-bottom: 7px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .addendum {
+      margin-bottom: 8px;
+      background: #ffffff;
+      border: 1px solid #efe0d4;
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .addendum:last-child { margin-bottom: 0; }
+    .addendum-meta {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 10.5px;
+      color: #7c4427;
+      margin-bottom: 4px;
+    }
+    .empty {
+      font-style: italic;
+      color: var(--muted);
+      padding: 12px 0;
+    }
+    footer {
+      margin-top: 26px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      font-size: 10px;
+      color: var(--muted);
       text-align: center;
     }
     @media print {
-      body { padding: 12px 16px; }
+      body { padding: 0; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>Prontuário Psicológico</h1>
-      <div class="meta">${escapeHtml(doc.organizationName)} · Resolução CFP nº 01/2009</div>
+  <div class="doc-wrap">
+    <header>
+      <div class="brand-lockup">
+        ${PRINT_BRAND_EMBLEM_SVG}
+        <div>
+          <div class="brand-text-eyebrow">Mentalisty · Resolução CFP nº 01/2009</div>
+          <h1>Prontuário Psicológico</h1>
+          <div class="meta">${escapePrintHtml(doc.organizationName)}</div>
+        </div>
+      </div>
+      <div class="meta" style="text-align: right;">
+        <div><strong style="color: var(--ink);">${escapePrintHtml(doc.psychologistName)}</strong></div>
+        <div class="mono">CRP ${escapePrintHtml(doc.psychologistCrp)}</div>
+        <div>Emitido em <span class="mono">${escapePrintHtml(exportedBr)}</span></div>
+      </div>
+    </header>
+
+    <div class="patient-box">
+      <div><strong>Paciente:</strong> ${escapePrintHtml(patientDisplay)}</div>
+      ${doc.patient.birthDate ? `<div><strong>Data de nascimento:</strong> <span class="mono">${escapePrintHtml(formatEvolutionDateBr(doc.patient.birthDate))}</span></div>` : ""}
+      <div><strong>Consentimento LGPD:</strong> ${
+        doc.patient.lgpdConsentAt
+          ? `Registrado em <span class="mono">${escapePrintHtml(new Date(doc.patient.lgpdConsentAt).toLocaleDateString("pt-BR"))}</span> (v${escapePrintHtml(doc.patient.lgpdConsentVersion ?? "1.0")})`
+          : "Não registrado via link público"
+      }</div>
     </div>
-    <div class="meta" style="text-align: right;">
-      <div><strong>${escapeHtml(doc.psychologistName)}</strong></div>
-      <div>CRP: ${escapeHtml(doc.psychologistCrp)}</div>
-      <div>Emitido em: ${escapeHtml(exportedBr)}</div>
+
+    <div class="notice">
+      ${escapePrintHtml(doc.privateNotesExcludedNotice)}
     </div>
-  </header>
 
-  <div class="patient-box">
-    <div><strong>Paciente:</strong> ${escapeHtml(patientDisplay)}</div>
-    ${doc.patient.birthDate ? `<div><strong>Data de nascimento:</strong> ${escapeHtml(formatEvolutionDateBr(doc.patient.birthDate))}</div>` : ""}
-    <div><strong>Consentimento LGPD:</strong> ${
-      doc.patient.lgpdConsentAt
-        ? `Registrado em ${escapeHtml(new Date(doc.patient.lgpdConsentAt).toLocaleDateString("pt-BR"))} (v${escapeHtml(doc.patient.lgpdConsentVersion ?? "1.0")})`
-        : "Não registrado via link público"
-    }</div>
+    ${anamnesisSection}
+
+    <section class="section">
+      <h2>Evoluções Clínicas Finalizadas (<span class="mono">${doc.evolutions.length}</span>)</h2>
+      ${evolutionsSection}
+    </section>
+
+    <footer>
+      Documento confidencial de sigilo profissional (Código de Ética Profissional do Psicólogo · CFP e LGPD) · Gerado pelo Mentalisty v1.0.
+    </footer>
   </div>
-
-  <div class="notice">
-    ${escapeHtml(doc.privateNotesExcludedNotice)}
-  </div>
-
-  ${anamnesisSection}
-
-  <section class="section">
-    <h2>Evoluções Clínicas Finalizadas (${doc.evolutions.length})</h2>
-    ${evolutionsSection}
-  </section>
-
-  <footer>
-    Documento confidencial de sigilo profissional (Código de Ética Profissional do Psicólogo e LGPD).
-  </footer>
 </body>
 </html>`;
 }

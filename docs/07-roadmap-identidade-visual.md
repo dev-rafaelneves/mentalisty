@@ -68,7 +68,7 @@ Direção criativa aprovada: **Editorial Sereno & Sofisticado** (papel *linen* q
 
 ---
 
-## Etapa V8 — Documentos PDF Oficiais & Revisão Final de Lançamento (v1.0)
+## Etapa V8 — Documentos PDF Oficiais & Revisão Final de Lançamento (v1.0) ✅
 **Escopo:** Alinhar os documentos emitidos para o paciente/contabilidade à nova identidade e publicar.
-- [ ] Atualizar templates HTML/PDF de **Prontuário Psicológico**, **Recibo Simples** e **Declaração de Comparecimento CFP** com o novo emblema **M + Ψ**, paleta eucalipto/terracota e tipografia editorial refinada.
-- [ ] Revisão final de varredura (zero menções a "Beta", contraste WCAG em Claro e Escuro, responsividade mobile/desktop), `npm test`, `typecheck`, `lint`, `build` e deploy em `https://mentalisty.web.app`.
+- [x] Atualizar templates HTML/PDF de **Prontuário Psicológico**, **Recibo Simples** e **Declaração de Comparecimento CFP** com o novo emblema **M + Ψ**, paleta eucalipto/terracota e tipografia editorial refinada.
+- [x] Revisão final de varredura (zero menções a "Beta", contraste WCAG em Claro e Escuro, responsividade mobile/desktop), `npm test`, `typecheck`, `lint`, `build` e deploy em `https://mentalisty.web.app`.

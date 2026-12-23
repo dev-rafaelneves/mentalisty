@@ -1,3 +1,8 @@
+import { renderProntuarioPrintHtml } from "@/modules/clinical/print-prontuario";
+import {
+  renderAttendanceDeclarationPrintHtml,
+  renderReceiptPrintHtml,
+} from "@/modules/finance/print-documents";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -280,5 +285,74 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(backupPanel).not.toMatch(/beta/i);
     expect(backupPanel).toContain("Checklist de Prontidão do Consultório");
     expect(backupPanel).toContain("dark:bg-amber-950");
+  });
+
+  it("delivers Etapa V8 M+Psi editorial PDF documents and completes v1.0 launch visual roadmap", () => {
+    const prontuarioHtml = renderProntuarioPrintHtml({
+      exportedAt: "2026-12-23T14:00:00.000Z",
+      organizationName: "Consultório Editorial",
+      psychologistName: "Dra. Sofia Lima",
+      psychologistCrp: "06/123456",
+      patient: {
+        id: "11111111-1111-4111-8111-111111111111",
+        fullName: "Paciente Exemplo",
+        socialName: null,
+        birthDate: "1992-05-10",
+        lgpdConsentAt: "2026-12-01T10:00:00.000Z",
+        lgpdConsentVersion: "1.0",
+      },
+      anamnesis: null,
+      evolutions: [],
+      excludedDraftCount: 0,
+      privateNotesExcludedNotice: "Anotações Privadas excluídas.",
+    });
+
+    const receiptHtml = renderReceiptPrintHtml({
+      receiptCode: "REC-00001234",
+      issuedAt: "2026-12-23T14:00:00.000Z",
+      organizationName: "Consultório Editorial",
+      psychologistName: "Dra. Sofia Lima",
+      psychologistCrp: "06/123456",
+      psychologistCpfFormatted: "529.982.247-25",
+      psychologistCnpj: null,
+      payerName: "Paciente Exemplo",
+      payerCpfFormatted: "111.444.777-35",
+      beneficiaryName: "Paciente Exemplo",
+      beneficiaryCpfFormatted: "111.444.777-35",
+      payerDiffersFromBeneficiary: false,
+      description: "Sessão de psicoterapia",
+      amountCents: 20000,
+      paidDate: "2026-12-23",
+      paymentMethodLabel: "Pix",
+    });
+
+    const declHtml = renderAttendanceDeclarationPrintHtml({
+      issuedAt: "2026-12-23T14:00:00.000Z",
+      organizationName: "Consultório Editorial",
+      psychologistName: "Dra. Sofia Lima",
+      psychologistCrp: "06/123456",
+      patientName: "Paciente Exemplo",
+      patientSocialName: null,
+      sessionDateKey: "2026-12-23",
+      startTime: "15:00",
+      endTime: "15:50",
+      modality: "ONLINE",
+    });
+
+    for (const html of [prontuarioHtml, receiptHtml, declHtml]) {
+      expect(html).toContain("<svg");
+      expect(html).toContain("#DF9C6E");
+      expect(html).toContain("#1f4e42");
+      expect(html).toContain("#b86f49");
+      expect(html).toContain("Mentalisty v1.0");
+      expect(html).not.toMatch(/\bbeta\b/i);
+    }
+
+    const roadmap = readFileSync(
+      resolve(ROOT, "docs/07-roadmap-identidade-visual.md"),
+      "utf-8",
+    );
+    expect(roadmap).not.toContain("- [ ]");
+    expect(roadmap).toContain("Etapa V8");
   });
 });

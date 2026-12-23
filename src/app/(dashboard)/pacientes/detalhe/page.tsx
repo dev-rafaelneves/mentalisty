@@ -207,7 +207,7 @@ function PatientDetailContent() {
     return (
       <Card>
         <CardBody className="py-12 text-center space-y-3">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-800">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300">
             <ShieldAlert className="h-6 w-6" />
           </div>
           <h1 className="font-serif text-2xl font-semibold text-foreground">
