@@ -78,8 +78,14 @@ export default function SettingsPage() {
         organizationId={workspace.organization.id}
         organizationSlug={workspace.organization.slug ?? "consultorio"}
         emailVerified={workspace.user.emailVerified}
+        anamnesisTemplates={workspace.settings.anamnesisTemplates}
+        evolutionTemplates={workspace.settings.evolutionTemplates}
         auditEntries={auditEntries}
         onReloadAuditLogs={loadLogs}
+        onTemplatesChanged={async () => {
+          await refreshWorkspace();
+          await loadLogs();
+        }}
         onSaveSettings={async (input) => {
           await saveOnboardingAndSettings(
             {

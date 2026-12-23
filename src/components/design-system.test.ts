@@ -355,4 +355,46 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(roadmap).not.toContain("- [ ]");
     expect(roadmap).toContain("Etapa V8");
   });
+
+  it("delivers v1.1 Fase 2 Modelos Clínicos visual editors in /configuracoes", () => {
+    const settingsTabs = readFileSync(
+      resolve(ROOT, "src/components/settings-tabs.tsx"),
+      "utf-8",
+    );
+    const anamnesisEditor = readFileSync(
+      resolve(
+        ROOT,
+        "src/components/templates/anamnesis-templates-editor.tsx",
+      ),
+      "utf-8",
+    );
+    const evolutionEditor = readFileSync(
+      resolve(
+        ROOT,
+        "src/components/templates/evolution-templates-editor.tsx",
+      ),
+      "utf-8",
+    );
+    const fieldRenderer = readFileSync(
+      resolve(ROOT, "src/components/templates/anamnesis-question-field.tsx"),
+      "utf-8",
+    );
+
+    expect(settingsTabs).toContain("Modelos Clínicos");
+    expect(settingsTabs).toContain("ClinicalTemplatesPanel");
+
+    expect(anamnesisEditor).toContain("handleMoveQuestion");
+    expect(anamnesisEditor).toContain("single_choice");
+    expect(anamnesisEditor).toContain("Visão do paciente no celular");
+    expect(anamnesisEditor).toContain("resetAnamnesisTemplatesToDefaults");
+
+    expect(evolutionEditor).toContain("ClinicalFormattingToolbar");
+    expect(evolutionEditor).toContain("ClinicalRichText");
+    expect(evolutionEditor).toContain("FAVORITES");
+    expect(evolutionEditor).toContain("resetEvolutionTemplatesToDefaults");
+
+    expect(fieldRenderer).toContain("yes_no");
+    expect(fieldRenderer).toContain("single_choice");
+    expect(fieldRenderer).toContain("short_text");
+  });
 });

@@ -6,9 +6,11 @@ import {
   History,
   Settings2,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { BackupPanel } from "@/components/backup-panel";
 import { SecurityPanel } from "@/components/security-panel";
+import { ClinicalTemplatesPanel } from "@/components/templates/clinical-templates-panel";
 import {
   Badge,
   Card,
@@ -19,6 +21,10 @@ import {
   WorkspaceForm,
   type WorkspaceFormDefaults,
 } from "@/components/workspace-form";
+import type {
+  AnamnesisTemplateDoc,
+  EvolutionTemplateDoc,
+} from "@/lib/firebase/types";
 import type { OnboardingInput } from "@/lib/validators";
 
 export interface AuditLogItem {
@@ -141,7 +147,10 @@ export function SettingsTabs({
   organizationSlug,
   emailVerified,
   defaults,
+  anamnesisTemplates,
+  evolutionTemplates,
   onSaveSettings,
+  onTemplatesChanged,
   onReloadAuditLogs,
   auditEntries,
 }: {
@@ -150,7 +159,10 @@ export function SettingsTabs({
   organizationSlug: string;
   emailVerified: boolean;
   defaults: WorkspaceFormDefaults;
+  anamnesisTemplates: AnamnesisTemplateDoc[];
+  evolutionTemplates: EvolutionTemplateDoc[];
   onSaveSettings: (input: OnboardingInput) => Promise<void>;
+  onTemplatesChanged: () => Promise<void>;
   onReloadAuditLogs: () => Promise<void>;
   auditEntries: AuditLogItem[];
 }) {
@@ -163,6 +175,16 @@ export function SettingsTabs({
         >
           <Settings2 className="h-4 w-4 shrink-0" />
           <span>Perfil, Pix &amp; WhatsApp</span>
+        </Tabs.Trigger>
+        <Tabs.Trigger
+          value="modelos"
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
+        >
+          <Sparkles className="h-4 w-4 shrink-0" />
+          <span>Modelos Clínicos</span>
+          <Badge tone="sage">
+            {anamnesisTemplates.length + evolutionTemplates.length}
+          </Badge>
         </Tabs.Trigger>
         <Tabs.Trigger
           value="seguranca"
@@ -194,6 +216,16 @@ export function SettingsTabs({
           onSave={onSaveSettings}
           submitLabel="Salvar alterações"
           mode="settings"
+        />
+      </Tabs.Content>
+
+      <Tabs.Content value="modelos">
+        <ClinicalTemplatesPanel
+          userId={userId}
+          organizationId={organizationId}
+          anamnesisTemplates={anamnesisTemplates}
+          evolutionTemplates={evolutionTemplates}
+          onTemplatesChanged={onTemplatesChanged}
         />
       </Tabs.Content>
 
