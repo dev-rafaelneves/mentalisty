@@ -94,33 +94,40 @@ export function NewPackageModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-package-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <div className="flex items-center gap-2">
-            <PackagePlus className="h-5 w-5 text-primary" />
-            <h2
-              id="new-package-title"
-              className="font-serif text-xl font-semibold text-foreground"
-            >
-              Novo Pacote ou Mensalidade
-            </h2>
+      <div className="w-full max-w-lg rounded-3xl border border-border bg-surface shadow-[var(--shadow-elevated)] overflow-hidden">
+        <div className="flex items-center justify-between border-b border-border bg-editorial-atmosphere px-6 py-4">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+              <PackagePlus className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+                Financeiro
+              </p>
+              <h2
+                id="new-package-title"
+                className="font-serif text-xl font-semibold text-foreground"
+              >
+                Novo Pacote ou Mensalidade
+              </h2>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
+            className="rounded-xl p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error ? <AlertBanner tone="danger">{error}</AlertBanner> : null}
 
           {patients.length === 0 ? (
@@ -135,17 +142,19 @@ export function NewPackageModal({
                   id="pkg_patient"
                   value={patientId || patients[0]?.id || ""}
                   onChange={(e) => setPatientId(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
+                  className="flex h-10 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
                 >
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.socialName ? `${p.socialName} (${p.fullName})` : p.fullName}
+                      {p.socialName
+                        ? `${p.socialName} (${p.fullName})`
+                        : p.fullName}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface-muted/55 p-1">
                 {(
                   [
                     { id: "SESSION_PACKAGE", label: "Pacote de sessões" },
@@ -156,10 +165,10 @@ export function NewPackageModal({
                     key={opt.id}
                     type="button"
                     onClick={() => handleTypeChange(opt.id)}
-                    className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
                       type === opt.id
-                        ? "border-primary bg-accent text-accent-foreground"
-                        : "border-border bg-surface text-muted-foreground hover:bg-surface-muted"
+                        ? "bg-primary text-primary-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {opt.label}
@@ -168,7 +177,9 @@ export function NewPackageModal({
               </div>
 
               <div>
-                <FieldLabel htmlFor="pkg_title">Descrição / Título *</FieldLabel>
+                <FieldLabel htmlFor="pkg_title">
+                  Descrição / Título *
+                </FieldLabel>
                 <Input
                   id="pkg_title"
                   required
@@ -180,13 +191,17 @@ export function NewPackageModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <FieldLabel htmlFor="pkg_price">Valor total (R$) *</FieldLabel>
+                  <FieldLabel htmlFor="pkg_price">
+                    Valor total (R$) *
+                  </FieldLabel>
                   <Input
                     id="pkg_price"
+                    inputMode="decimal"
                     required
                     value={totalPriceBrl}
                     onChange={(e) => setTotalPriceBrl(e.target.value)}
                     placeholder="600,00"
+                    className="font-mono"
                   />
                 </div>
                 <div>
@@ -197,6 +212,7 @@ export function NewPackageModal({
                     required
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}
+                    className="font-mono"
                   />
                 </div>
               </div>
@@ -219,6 +235,7 @@ export function NewPackageModal({
                     placeholder={
                       type === "SESSION_PACKAGE" ? "4" : "Ilimitado no mês"
                     }
+                    className="font-mono"
                   />
                 </div>
 
@@ -232,6 +249,7 @@ export function NewPackageModal({
                       type="month"
                       value={referenceMonth}
                       onChange={(e) => setReferenceMonth(e.target.value)}
+                      className="font-mono"
                     />
                   </div>
                 ) : (
@@ -244,19 +262,20 @@ export function NewPackageModal({
                       type="date"
                       value={expiresOn}
                       onChange={(e) => setExpiresOn(e.target.value)}
+                      className="font-mono"
                     />
                   </div>
                 )}
               </div>
 
-              <p className="text-xs text-muted-foreground rounded-lg bg-surface-muted/50 px-3 py-2">
-                Será gerado <strong>1 lançamento financeiro</strong> no valor
-                informado. As próximas sessões realizadas deste paciente
-                consumirão créditos deste pacote automaticamente, sem cobrança
-                duplicada.
+              <p className="text-xs text-muted-foreground rounded-xl border border-border/80 bg-surface-muted/45 px-3.5 py-2.5 leading-relaxed">
+                Será gerado <strong className="text-foreground">1 lançamento financeiro</strong>{" "}
+                no valor informado. As próximas sessões realizadas deste
+                paciente consumirão créditos deste pacote automaticamente, sem
+                cobrança duplicada.
               </p>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2 border-t border-border/70">
                 <Button type="button" variant="ghost" onClick={onClose}>
                   Cancelar
                 </Button>

@@ -61,10 +61,10 @@ Direção criativa aprovada: **Editorial Sereno & Sofisticado** (papel *linen* q
 
 ---
 
-## Etapa V7 — Financeiro, Receita Saúde & Configurações (`/financeiro`, `/configuracoes`)
+## Etapa V7 — Financeiro, Receita Saúde & Configurações (`/financeiro`, `/configuracoes`) ✅
 **Escopo:** Clareza numérica absoluta com `JetBrains Mono` tabular e conforto operacional.
-- [ ] Elevar `/financeiro`: KPIs mensais com destaque visual equilibrado, linhas de lançamentos escaneáveis, barra inline de baixa Pix, cartões de Pacotes/Mensalidades com barra de progresso refinada e tabela do **Receita Saúde** limpa e legível em claro/escuro.
-- [ ] Elevar `/configuracoes`: abas **Perfil/Pix/WhatsApp**, **Segurança**, **Backup & LGPD** (removendo menção a "Beta Fechado" no checklist) e **Trilha de Auditoria** com linha do tempo elegante.
+- [x] Elevar `/financeiro`: KPIs mensais com destaque visual equilibrado, linhas de lançamentos escaneáveis, barra inline de baixa Pix, cartões de Pacotes/Mensalidades com barra de progresso refinada e tabela do **Receita Saúde** limpa e legível em claro/escuro.
+- [x] Elevar `/configuracoes`: abas **Perfil/Pix/WhatsApp**, **Segurança**, **Backup & LGPD** (removendo menção a "Beta Fechado" no checklist) e **Trilha de Auditoria** com linha do tempo elegante.
 
 ---
 

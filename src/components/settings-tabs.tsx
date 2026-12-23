@@ -1,7 +1,12 @@
 "use client";
 
 import * as Tabs from "@radix-ui/react-tabs";
-import { FileJson2, History, Settings2, ShieldCheck } from "lucide-react";
+import {
+  FileJson2,
+  History,
+  Settings2,
+  ShieldCheck,
+} from "lucide-react";
 import { BackupPanel } from "@/components/backup-panel";
 import { SecurityPanel } from "@/components/security-panel";
 import {
@@ -62,8 +67,70 @@ const ACTION_LABELS: Record<string, string> = {
   RECEITA_SAUDE_MARKED: "Marcação Receita Saúde atualizada",
   RECEITA_SAUDE_EXPORTED: "Relatório Receita Saúde exportado (CSV)",
   RECEIPT_GENERATED: "Recibo simples gerado (PDF)",
-  ATTENDANCE_DECLARATION_GENERATED: "Declaração de Comparecimento gerada (PDF · CFP)",
+  ATTENDANCE_DECLARATION_GENERATED:
+    "Declaração de Comparecimento gerada (PDF · CFP)",
   WORKSPACE_BACKUP_EXPORTED: "Backup completo do consultório exportado (JSON)",
+};
+
+const RESOURCE_META: Record<
+  string,
+  { label: string; dotClass: string; tone: "sage" | "success" | "warning" | "neutral" }
+> = {
+  clinical_evolution: {
+    label: "Prontuário",
+    dotClass: "bg-primary",
+    tone: "sage",
+  },
+  private_note: {
+    label: "Anotação Privada",
+    dotClass: "bg-terracotta",
+    tone: "warning",
+  },
+  financial_entry: {
+    label: "Financeiro",
+    dotClass: "bg-emerald-600 dark:bg-emerald-400",
+    tone: "success",
+  },
+  billing_package: {
+    label: "Pacote",
+    dotClass: "bg-emerald-600 dark:bg-emerald-400",
+    tone: "success",
+  },
+  patient: {
+    label: "Paciente",
+    dotClass: "bg-primary/80",
+    tone: "sage",
+  },
+  patient_anamnesis: {
+    label: "Anamnese",
+    dotClass: "bg-primary/80",
+    tone: "sage",
+  },
+  patient_intake_token: {
+    label: "Link LGPD",
+    dotClass: "bg-terracotta",
+    tone: "warning",
+  },
+  session: {
+    label: "Agenda",
+    dotClass: "bg-primary",
+    tone: "neutral",
+  },
+  user_security: {
+    label: "Segurança",
+    dotClass: "bg-amber-500",
+    tone: "warning",
+  },
+  organization_settings: {
+    label: "Consultório",
+    dotClass: "bg-muted-foreground",
+    tone: "neutral",
+  },
+  organization: {
+    label: "Consultório",
+    dotClass: "bg-muted-foreground",
+    tone: "neutral",
+  },
 };
 
 export function SettingsTabs({
@@ -87,34 +154,35 @@ export function SettingsTabs({
 }) {
   return (
     <Tabs.Root defaultValue="consultorio" className="space-y-6">
-      <Tabs.List className="inline-flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-1">
+      <Tabs.List className="flex w-full items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-surface p-1.5 shadow-2xs">
         <Tabs.Trigger
           value="consultorio"
-          className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
         >
-          <Settings2 className="h-4 w-4" />
-          Perfil, Pix &amp; WhatsApp
+          <Settings2 className="h-4 w-4 shrink-0" />
+          <span>Perfil, Pix &amp; WhatsApp</span>
         </Tabs.Trigger>
         <Tabs.Trigger
           value="seguranca"
-          className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
         >
-          <ShieldCheck className="h-4 w-4" />
-          Segurança
+          <ShieldCheck className="h-4 w-4 shrink-0" />
+          <span>Segurança</span>
         </Tabs.Trigger>
         <Tabs.Trigger
           value="backup"
-          className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
         >
-          <FileJson2 className="h-4 w-4" />
-          Backup &amp; LGPD
+          <FileJson2 className="h-4 w-4 shrink-0" />
+          <span>Backup &amp; LGPD</span>
         </Tabs.Trigger>
         <Tabs.Trigger
           value="auditoria"
-          className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
         >
-          <History className="h-4 w-4" />
-          Trilha de Auditoria
+          <History className="h-4 w-4 shrink-0" />
+          <span>Trilha de Auditoria</span>
+          <Badge tone="neutral">{auditEntries.length}</Badge>
         </Tabs.Trigger>
       </Tabs.List>
 
@@ -144,50 +212,79 @@ export function SettingsTabs({
       </Tabs.Content>
 
       <Tabs.Content value="auditoria">
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="bg-editorial-atmosphere border-b border-border/70">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-serif text-xl font-semibold text-foreground">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+                  Append-Only · Firestore Security Rules
+                </p>
+                <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground mt-0.5">
                   Trilha de Auditoria do Consultório
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Registro imutável (append-only protegido por Firestore Rules) sem expor
-                  conteúdo clínico ou CPFs.
+                  Registro cronológico imutável de acessos e operações críticas,
+                  sem expor conteúdo clínico ou CPFs.
                 </p>
               </div>
-              <Badge tone="sage">{auditEntries.length} eventos recentes</Badge>
+              <Badge tone="sage">
+                <span className="font-mono">{auditEntries.length}</span>{" "}
+                {auditEntries.length === 1
+                  ? "evento recente"
+                  : "eventos recentes"}
+              </Badge>
             </div>
           </CardHeader>
-          <CardBody>
+
+          <CardBody className="pt-6">
             {auditEntries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nenhum evento registrado ainda.
-              </p>
-            ) : (
-              <div className="divide-y divide-border">
-                {auditEntries.map((item) => (
-                  <div
-                    key={item.id}
-                    className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm"
-                  >
-                    <div>
-                      <p className="font-medium text-foreground">
-                        {ACTION_LABELS[item.action] ?? item.action}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Recurso: {item.resourceType}
-                      </p>
-                    </div>
-                    <time className="text-xs text-muted-foreground tabular-nums">
-                      {new Date(item.createdAt).toLocaleString("pt-BR", {
-                        dateStyle: "short",
-                        timeStyle: "short",
-                      })}
-                    </time>
-                  </div>
-                ))}
+              <div className="py-10 text-center space-y-2">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+                  <History className="h-5 w-5" />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Nenhum evento registrado ainda.
+                </p>
               </div>
+            ) : (
+              <ol className="relative space-y-3 pl-6 before:content-[''] before:absolute before:left-[9px] before:top-2 before:bottom-2 before:w-px before:bg-border">
+                {auditEntries.map((item) => {
+                  const resMeta = RESOURCE_META[item.resourceType] ?? {
+                    label: item.resourceType,
+                    dotClass: "bg-muted-foreground",
+                    tone: "neutral" as const,
+                  };
+
+                  return (
+                    <li
+                      key={item.id}
+                      className="relative rounded-2xl border border-border/80 bg-surface-muted/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-surface-muted/50 transition-colors"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`absolute -left-6 top-4 h-3.5 w-3.5 rounded-full border-2 border-surface ${resMeta.dotClass}`}
+                      />
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-medium text-foreground">
+                          {ACTION_LABELS[item.action] ?? item.action}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <Badge tone={resMeta.tone}>{resMeta.label}</Badge>
+                          <span className="font-mono text-[11px] opacity-75">
+                            {item.resourceId.slice(0, 8)}
+                          </span>
+                        </div>
+                      </div>
+                      <time className="font-mono text-xs text-muted-foreground tabular-nums shrink-0">
+                        {new Date(item.createdAt).toLocaleString("pt-BR", {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })}
+                      </time>
+                    </li>
+                  );
+                })}
+              </ol>
             )}
           </CardBody>
         </Card>

@@ -81,33 +81,40 @@ export function NewEntryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-entry-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <div className="flex items-center gap-2">
-            <PlusCircle className="h-5 w-5 text-primary" />
-            <h2
-              id="new-entry-title"
-              className="font-serif text-xl font-semibold text-foreground"
-            >
-              Nova Cobrança Avulsa
-            </h2>
+      <div className="w-full max-w-lg rounded-3xl border border-border bg-surface shadow-[var(--shadow-elevated)] overflow-hidden">
+        <div className="flex items-center justify-between border-b border-border bg-editorial-atmosphere px-6 py-4">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+              <PlusCircle className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+                Financeiro
+              </p>
+              <h2
+                id="new-entry-title"
+                className="font-serif text-xl font-semibold text-foreground"
+              >
+                Nova Cobrança Avulsa
+              </h2>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
+            className="rounded-xl p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error ? <AlertBanner tone="danger">{error}</AlertBanner> : null}
 
           {patients.length === 0 ? (
@@ -122,11 +129,13 @@ export function NewEntryModal({
                   id="fe_patient"
                   value={patientId || patients[0]?.id || ""}
                   onChange={(e) => setPatientId(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
+                  className="flex h-10 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
                 >
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.socialName ? `${p.socialName} (${p.fullName})` : p.fullName}
+                      {p.socialName
+                        ? `${p.socialName} (${p.fullName})`
+                        : p.fullName}
                     </option>
                   ))}
                 </select>
@@ -148,9 +157,11 @@ export function NewEntryModal({
                   <FieldLabel htmlFor="fe_amount">Valor (R$) *</FieldLabel>
                   <Input
                     id="fe_amount"
+                    inputMode="decimal"
                     required
                     value={amountBrl}
                     onChange={(e) => setAmountBrl(e.target.value)}
+                    className="font-mono"
                   />
                 </div>
                 <div>
@@ -161,12 +172,15 @@ export function NewEntryModal({
                     required
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}
+                    className="font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <FieldLabel htmlFor="fe_notes">Observações (opcional)</FieldLabel>
+                <FieldLabel htmlFor="fe_notes">
+                  Observações (opcional)
+                </FieldLabel>
                 <Textarea
                   id="fe_notes"
                   rows={2}
@@ -176,7 +190,7 @@ export function NewEntryModal({
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2 border-t border-border/70">
                 <Button type="button" variant="ghost" onClick={onClose}>
                   Cancelar
                 </Button>

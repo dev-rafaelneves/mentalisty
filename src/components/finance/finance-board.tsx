@@ -6,9 +6,12 @@ import * as Tabs from "@radix-ui/react-tabs";
 import {
   AlertTriangle,
   Archive,
+  CalendarClock,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -21,6 +24,7 @@ import {
   Printer,
   RotateCcw,
   Search,
+  TrendingUp,
   Wallet,
 } from "lucide-react";
 import {
@@ -63,6 +67,10 @@ import {
   type FinancialDisplayStatus,
 } from "@/modules/finance/validators";
 import type { SelectablePatientOption } from "@/modules/scheduling/service";
+
+function pluralize(count: number, singular: string, plural: string): string {
+  return count === 1 ? `${count} ${singular}` : `${count} ${plural}`;
+}
 
 export function FinanceBoard({
   userId,
@@ -204,7 +212,7 @@ export function FinanceBoard({
       const opened = openReceiptPrintWindow(receiptDoc);
       if (!opened) {
         setError(
-          "O navegador bloqueou a janela de impressão. Libere pop-ups para gerar o recibo.",
+          "Não foi possível preparar a impressão do recibo neste navegador.",
         );
       }
     } catch (err) {
@@ -248,14 +256,15 @@ export function FinanceBoard({
         { userId, organizationId },
         monthKey,
       );
-      downloadCsvFile(`mentalisty-receita-saude-${monthKey}.csv`, report.csvContent);
+      downloadCsvFile(
+        `mentalisty-receita-saude-${monthKey}.csv`,
+        report.csvContent,
+      );
       setNotice(
-        `CSV do Receita Saúde exportado (${report.rowCount} lançamento(s)).`,
+        `CSV do Receita Saúde exportado (${pluralize(report.rowCount, "lançamento", "lançamentos")}).`,
       );
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Erro ao exportar CSV.",
-      );
+      setError(err instanceof Error ? err.message : "Erro ao exportar CSV.");
     } finally {
       setExportingCsv(false);
     }
@@ -344,71 +353,76 @@ export function FinanceBoard({
 
   return (
     <div className="space-y-6">
-      {/* Header & Month Navigation */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-3xl font-semibold text-foreground">
-            Financeiro
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Sessões, pacotes mensais, cobrança Pix no WhatsApp, recibos e apoio
-            ao Receita Saúde.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-xl border border-border bg-surface p-1">
-            <button
-              type="button"
-              onClick={() => onChangeMonth(shiftMonthKey(monthKey, -1))}
-              aria-label="Mês anterior"
-              className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="px-3 text-sm font-semibold text-foreground min-w-[155px] text-center">
-              {formatMonthLabelPtBr(monthKey)}
-            </span>
-            <button
-              type="button"
-              onClick={() => onChangeMonth(shiftMonthKey(monthKey, 1))}
-              aria-label="Próximo mês"
-              className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+      {/* Editorial Finance Header & Month Navigation */}
+      <section className="rounded-3xl border border-border bg-surface bg-editorial-atmosphere p-6 sm:p-7 shadow-[var(--shadow-card)] space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
+              Gestão Financeira &amp; Receita Saúde
+            </p>
+            <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
+              Financeiro
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Sessões, pacotes mensais, cobrança Pix no WhatsApp, recibos PDF e
+              apoio ao Carnê-Leão / Receita Saúde.
+            </p>
           </div>
 
-          {monthKey !== currentMonthKey ? (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center rounded-xl border border-border bg-surface p-1 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => onChangeMonth(shiftMonthKey(monthKey, -1))}
+                aria-label="Mês anterior"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="px-3 text-sm font-semibold text-foreground min-w-[155px] text-center">
+                {formatMonthLabelPtBr(monthKey)}
+              </span>
+              <button
+                type="button"
+                onClick={() => onChangeMonth(shiftMonthKey(monthKey, 1))}
+                aria-label="Próximo mês"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground transition-colors cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            {monthKey !== currentMonthKey ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onChangeMonth(currentMonthKey)}
+              >
+                Mês atual
+              </Button>
+            ) : null}
+
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              onClick={() => onChangeMonth(currentMonthKey)}
+              onClick={() => setPackageModalOpen(true)}
             >
-              Mês atual
+              <PackagePlus className="h-4 w-4" />
+              Novo pacote
             </Button>
-          ) : null}
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setPackageModalOpen(true)}
-          >
-            <PackagePlus className="h-4 w-4" />
-            Novo pacote
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setEntryModalOpen(true)}
-          >
-            <Plus className="h-4 w-4" />
-            Cobrança avulsa
-          </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setEntryModalOpen(true)}
+            >
+              <Plus className="h-4 w-4" />
+              Cobrança avulsa
+            </Button>
+          </div>
         </div>
-      </div>
+      </section>
 
       {!pixKey ? (
         <AlertBanner tone="warning" title="Chave Pix ainda não configurada">
@@ -417,7 +431,7 @@ export function FinanceBoard({
             href="/configuracoes"
             className="font-semibold underline hover:text-foreground"
           >
-            Configurações → Consultório
+            Configurações → Perfil, Pix &amp; WhatsApp
           </Link>{" "}
           para que os botões de cobrança no WhatsApp já preencham seus dados
           bancários automaticamente.
@@ -434,18 +448,21 @@ export function FinanceBoard({
         </AlertBanner>
       ) : null}
 
-      {/* Monthly KPI Summary Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-emerald-200/80 bg-emerald-50/30">
-          <CardBody className="pt-5 pb-4 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
+      {/* Monthly KPI Summary Strip (Tabular JetBrains Mono clarity) */}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="border-emerald-200/90 bg-emerald-50/35 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <CardBody className="pt-5 pb-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-emerald-900 dark:text-emerald-300 inline-flex items-center gap-1.5">
+                <TrendingUp className="h-3.5 w-3.5" />
                 Recebido no mês
               </span>
-              <Badge tone="success">{summary.paidCount} pago(s)</Badge>
+              <Badge tone="success">
+                {pluralize(summary.paidCount, "pago", "pagos")}
+              </Badge>
             </div>
-            <p className="font-serif text-2xl font-semibold text-foreground">
-              {loading ? "..." : formatCentsToBrl(summary.receivedCents)}
+            <p className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+              {loading ? "—" : formatCentsToBrl(summary.receivedCents)}
             </p>
             <p className="text-[11px] text-muted-foreground">
               Regime de caixa (base Receita Saúde)
@@ -454,15 +471,18 @@ export function FinanceBoard({
         </Card>
 
         <Card>
-          <CardBody className="pt-5 pb-4 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                A receber (Pendente)
+          <CardBody className="pt-5 pb-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                A receber
               </span>
-              <Badge tone="warning">{summary.pendingCount}</Badge>
+              <Badge tone={summary.pendingCount > 0 ? "warning" : "neutral"}>
+                {summary.pendingCount}
+              </Badge>
             </div>
-            <p className="font-serif text-2xl font-semibold text-foreground">
-              {loading ? "..." : formatCentsToBrl(summary.pendingCents)}
+            <p className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+              {loading ? "—" : formatCentsToBrl(summary.pendingCents)}
             </p>
             <p className="text-[11px] text-muted-foreground">
               Dentro do prazo de vencimento
@@ -473,21 +493,28 @@ export function FinanceBoard({
         <Card
           className={
             summary.overdueCents > 0
-              ? "border-red-200 bg-red-50/30"
+              ? "border-red-200/90 bg-red-50/35 dark:border-red-900/60 dark:bg-red-950/30"
               : undefined
           }
         >
-          <CardBody className="pt-5 pb-4 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <CardBody className="pt-5 pb-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`text-[11px] font-semibold uppercase tracking-[0.1em] inline-flex items-center gap-1.5 ${
+                  summary.overdueCents > 0
+                    ? "text-red-800 dark:text-red-300"
+                    : "text-muted-foreground"
+                }`}
+              >
+                <AlertTriangle className="h-3.5 w-3.5" />
                 Em atraso
               </span>
               <Badge tone={summary.overdueCount > 0 ? "danger" : "neutral"}>
                 {summary.overdueCount}
               </Badge>
             </div>
-            <p className="font-serif text-2xl font-semibold text-foreground">
-              {loading ? "..." : formatCentsToBrl(summary.overdueCents)}
+            <p className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+              {loading ? "—" : formatCentsToBrl(summary.overdueCents)}
             </p>
             <p className="text-[11px] text-muted-foreground">
               Vencimento anterior a hoje
@@ -496,15 +523,22 @@ export function FinanceBoard({
         </Card>
 
         <Card>
-          <CardBody className="pt-5 pb-4 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Previsto (Agenda)
+          <CardBody className="pt-5 pb-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground inline-flex items-center gap-1.5">
+                <CalendarClock className="h-3.5 w-3.5" />
+                Previsto
               </span>
-              <Badge tone="sage">{summary.projectedSessionsCount} sessões</Badge>
+              <Badge tone="sage">
+                {pluralize(
+                  summary.projectedSessionsCount,
+                  "sessão",
+                  "sessões",
+                )}
+              </Badge>
             </div>
-            <p className="font-serif text-2xl font-semibold text-foreground">
-              {loading ? "..." : formatCentsToBrl(summary.projectedCents)}
+            <p className="font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+              {loading ? "—" : formatCentsToBrl(summary.projectedCents)}
             </p>
             <p className="text-[11px] text-muted-foreground">
               Agendadas/confirmadas ainda não faturadas
@@ -515,22 +549,22 @@ export function FinanceBoard({
 
       {/* Main Finance Tabs */}
       <Tabs.Root defaultValue="entries" className="space-y-5">
-        <Tabs.List className="inline-flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-1">
+        <Tabs.List className="flex w-full items-center gap-1.5 overflow-x-auto rounded-2xl border border-border bg-surface p-1.5 shadow-2xs">
           <Tabs.Trigger
             value="entries"
-            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
           >
-            <Wallet className="h-4 w-4" />
-            Lançamentos
+            <Wallet className="h-4 w-4 shrink-0" />
+            <span>Lançamentos</span>
             <Badge tone="neutral">{overview?.entries.length ?? 0}</Badge>
           </Tabs.Trigger>
 
           <Tabs.Trigger
             value="packages"
-            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
           >
-            <Package className="h-4 w-4" />
-            Pacotes &amp; Mensalidades
+            <Package className="h-4 w-4 shrink-0" />
+            <span>Pacotes &amp; Mensalidades</span>
             <Badge tone="sage">
               {overview?.packages.filter((p) => p.status === "ACTIVE").length ??
                 0}
@@ -539,10 +573,10 @@ export function FinanceBoard({
 
           <Tabs.Trigger
             value="receita"
-            className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors data-[state=active]:bg-accent data-[state=active]:text-accent-foreground cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
           >
-            <FileSpreadsheet className="h-4 w-4" />
-            Receita Saúde
+            <FileSpreadsheet className="h-4 w-4 shrink-0" />
+            <span>Receita Saúde</span>
             <Badge
               tone={
                 receitaRows.length > 0 &&
@@ -562,16 +596,16 @@ export function FinanceBoard({
             <CardBody className="pt-5 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-md">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Buscar por paciente ou descrição..."
-                    className="pl-9"
+                    className="pl-10"
                   />
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
+                <div className="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-surface-muted/60 p-1">
                   {(
                     [
                       { id: "ALL", label: "Todos" },
@@ -585,10 +619,10 @@ export function FinanceBoard({
                       key={st.id}
                       type="button"
                       onClick={() => setStatusFilter(st.id)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
                         statusFilter === st.id
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-surface-muted text-muted-foreground hover:text-foreground"
+                          ? "bg-primary text-primary-foreground shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       {st.label}
@@ -598,12 +632,15 @@ export function FinanceBoard({
               </div>
 
               {loading ? (
-                <div className="py-12 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <div className="py-12 flex items-center justify-center gap-2 text-sm text-muted-foreground border-t border-border/70">
                   <Loader2 className="h-4 w-4 animate-spin text-primary" />
                   Carregando lançamentos...
                 </div>
               ) : filteredEntries.length === 0 ? (
-                <div className="py-12 text-center space-y-2 border-t border-border/70">
+                <div className="py-14 text-center space-y-2 border-t border-border/70">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+                    <Wallet className="h-5 w-5" />
+                  </div>
                   <p className="font-serif text-lg font-semibold text-foreground">
                     Nenhum lançamento neste período
                   </p>
@@ -615,20 +652,23 @@ export function FinanceBoard({
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-border border-t border-border/70">
+                <div className="divide-y divide-border/80 border-t border-border/70">
                   {filteredEntries.map((entry) => {
                     const meta = FINANCIAL_STATUS_META[entry.displayStatus];
                     const isOpenPay = payingEntryId === entry.id;
                     const isBusy = busyId === entry.id;
 
                     return (
-                      <div key={entry.id} className="py-4 space-y-3">
+                      <div
+                        key={entry.id}
+                        className="py-4 px-2 -mx-2 rounded-2xl hover:bg-surface-muted/35 transition-colors space-y-3"
+                      >
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <Link
                                 href={`/pacientes/detalhe?id=${entry.patientId}`}
-                                className="font-semibold text-foreground hover:text-primary"
+                                className="font-semibold text-foreground hover:text-primary transition-colors"
                               >
                                 {entry.patientSocialName || entry.patientName}
                               </Link>
@@ -646,25 +686,38 @@ export function FinanceBoard({
                             </div>
                             <p className="text-xs text-muted-foreground">
                               {entry.description} · Venc.{" "}
-                              {formatDateKeyBr(entry.dueDate)}
-                              {entry.paidDate
-                                ? ` · Pago em ${formatDateKeyBr(entry.paidDate)} (${
-                                    entry.paymentMethod
-                                      ? PAYMENT_METHOD_LABELS[entry.paymentMethod]
-                                      : ""
-                                  })`
-                                : ""}
+                              <span className="font-mono">
+                                {formatDateKeyBr(entry.dueDate)}
+                              </span>
+                              {entry.paidDate ? (
+                                <>
+                                  {" "}
+                                  · Pago em{" "}
+                                  <span className="font-mono">
+                                    {formatDateKeyBr(entry.paidDate)}
+                                  </span>
+                                  {entry.paymentMethod
+                                    ? ` (${PAYMENT_METHOD_LABELS[entry.paymentMethod]})`
+                                    : ""}
+                                </>
+                              ) : null}
                               {entry.whatsappBillingSentAt &&
-                              entry.status === "PENDING"
-                                ? ` · Cobrança WhatsApp enviada em ${new Date(
-                                    entry.whatsappBillingSentAt,
-                                  ).toLocaleDateString("pt-BR")}`
-                                : ""}
+                              entry.status === "PENDING" ? (
+                                <>
+                                  {" "}
+                                  · Cobrança WhatsApp em{" "}
+                                  <span className="font-mono">
+                                    {new Date(
+                                      entry.whatsappBillingSentAt,
+                                    ).toLocaleDateString("pt-BR")}
+                                  </span>
+                                </>
+                              ) : null}
                             </p>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <span className="font-mono text-base font-semibold text-foreground mr-1">
+                            <span className="font-mono text-base font-semibold text-foreground tabular-nums mr-1.5">
                               {formatCentsToBrl(entry.amountCents)}
                             </span>
 
@@ -762,13 +815,13 @@ export function FinanceBoard({
                           </div>
                         </div>
 
-                        {/* Inline 1-Click Payment Confirmation Bar */}
+                        {/* Inline 1-Click Pix / Payment Confirmation Bar (Light & Dark) */}
                         {isOpenPay ? (
-                          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 flex flex-wrap items-end gap-3">
+                          <div className="rounded-2xl border border-emerald-200/90 bg-emerald-50/60 dark:border-emerald-900/60 dark:bg-emerald-950/35 p-4 flex flex-wrap items-end gap-3.5">
                             <div>
                               <label
                                 htmlFor={`pay_date_${entry.id}`}
-                                className="block text-[11px] font-semibold text-emerald-950 mb-1"
+                                className="block text-[11px] font-semibold text-emerald-950 dark:text-emerald-200 mb-1"
                               >
                                 Data do recebimento
                               </label>
@@ -777,14 +830,14 @@ export function FinanceBoard({
                                 type="date"
                                 value={payDate}
                                 onChange={(e) => setPayDate(e.target.value)}
-                                className="h-9 text-xs bg-white"
+                                className="h-9 text-xs font-mono bg-surface"
                               />
                             </div>
 
                             <div>
                               <label
                                 htmlFor={`pay_method_${entry.id}`}
-                                className="block text-[11px] font-semibold text-emerald-950 mb-1"
+                                className="block text-[11px] font-semibold text-emerald-950 dark:text-emerald-200 mb-1"
                               >
                                 Forma de pagamento
                               </label>
@@ -794,7 +847,7 @@ export function FinanceBoard({
                                 onChange={(e) =>
                                   setPayMethod(e.target.value as PaymentMethod)
                                 }
-                                className="flex h-9 rounded-lg border border-border bg-white px-3 text-xs text-foreground"
+                                className="flex h-9 rounded-xl border border-border bg-surface px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
                               >
                                 {PAYMENT_METHODS.map((pm) => (
                                   <option key={pm} value={pm}>
@@ -840,11 +893,14 @@ export function FinanceBoard({
 
         {/* TAB 2: Billing Packages & Monthly Plans */}
         <Tabs.Content value="packages">
-          <Card>
-            <CardHeader>
+          <Card className="overflow-hidden">
+            <CardHeader className="bg-editorial-atmosphere border-b border-border/70">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-serif text-xl font-semibold text-foreground">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+                    Créditos &amp; Planos Recorrentes
+                  </p>
+                  <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground mt-0.5">
                     Pacotes de Sessões e Mensalidades
                   </h2>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -863,9 +919,12 @@ export function FinanceBoard({
               </div>
             </CardHeader>
 
-            <CardBody>
+            <CardBody className="pt-5">
               {(overview?.packages ?? []).length === 0 ? (
-                <div className="py-10 text-center space-y-2">
+                <div className="py-12 text-center space-y-2">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+                    <Package className="h-5 w-5" />
+                  </div>
                   <p className="font-serif text-lg font-semibold text-foreground">
                     Nenhum pacote ou mensalidade cadastrado
                   </p>
@@ -875,7 +934,7 @@ export function FinanceBoard({
                   </p>
                 </div>
               ) : (
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2">
                   {(overview?.packages ?? []).map((pkg) => {
                     const pct =
                       pkg.totalSessions && pkg.totalSessions > 0
@@ -891,7 +950,7 @@ export function FinanceBoard({
                     return (
                       <div
                         key={pkg.id}
-                        className="rounded-xl border border-border bg-surface p-4 space-y-3"
+                        className="rounded-2xl border border-border bg-surface p-4.5 shadow-2xs space-y-3.5"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
@@ -915,18 +974,18 @@ export function FinanceBoard({
                                 {PACKAGE_TYPE_LABELS[pkg.type]}
                               </Badge>
                             </div>
-                            <h3 className="mt-1.5 font-semibold text-foreground">
+                            <h3 className="mt-2 font-serif text-lg font-semibold text-foreground">
                               {pkg.title}
                             </h3>
                             <Link
                               href={`/pacientes/detalhe?id=${pkg.patientId}`}
-                              className="text-xs text-primary hover:underline"
+                              className="text-xs font-medium text-primary hover:underline"
                             >
                               {pkg.patientSocialName || pkg.patientName}
                             </Link>
                           </div>
 
-                          <span className="font-mono text-sm font-semibold text-foreground">
+                          <span className="font-mono text-base font-semibold text-foreground tabular-nums">
                             {formatCentsToBrl(pkg.totalPriceCents)}
                           </span>
                         </div>
@@ -934,24 +993,35 @@ export function FinanceBoard({
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between text-xs text-muted-foreground">
                             <span>Consumo de sessões</span>
-                            <span className="font-medium text-foreground">
+                            <span className="font-mono font-medium text-foreground tabular-nums">
                               {pkg.totalSessions !== null
-                                ? `${pkg.usedSessions} / ${pkg.totalSessions} sessões (${pkg.remainingSessions} restante(s))`
-                                : `${pkg.usedSessions} sessão(ões) vinculada(s)`}
+                                ? `${pkg.usedSessions}/${pkg.totalSessions} · ${pluralize(pkg.remainingSessions ?? 0, "restante", "restantes")}`
+                                : pluralize(
+                                    pkg.usedSessions,
+                                    "sessão vinculada",
+                                    "sessões vinculadas",
+                                  )}
                             </span>
                           </div>
                           {pkg.totalSessions !== null ? (
-                            <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-primary transition-all"
-                                style={{ width: `${pct}%` }}
-                              />
+                            <div className="flex items-center gap-2.5">
+                              <div className="h-2 flex-1 rounded-full bg-surface-muted overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${
+                                    pct >= 100 ? "bg-terracotta" : "bg-primary"
+                                  }`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <span className="font-mono text-[11px] text-muted-foreground tabular-nums w-9 text-right">
+                                {pct}%
+                              </span>
                             </div>
                           ) : null}
                         </div>
 
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/60">
-                          <span>
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border/70">
+                          <span className="font-mono">
                             Início: {formatDateKeyBr(pkg.startsOn)}
                             {pkg.referenceMonth
                               ? ` · Comp. ${pkg.referenceMonth}`
@@ -998,21 +1068,24 @@ export function FinanceBoard({
 
         {/* TAB 3: Receita Saúde Export & Checklist */}
         <Tabs.Content value="receita">
-          <Card>
-            <CardHeader>
+          <Card className="overflow-hidden">
+            <CardHeader className="bg-editorial-atmosphere border-b border-border/70">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-serif text-xl font-semibold text-foreground">
-                    Apoio ao Receita Saúde — {formatMonthLabelPtBr(monthKey)}
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+                    Conformidade Fiscal · Carnê-Leão / PF
+                  </p>
+                  <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground mt-0.5">
+                    Receita Saúde — {formatMonthLabelPtBr(monthKey)}
                   </h2>
-                  <p className="mt-1 text-xs text-muted-foreground max-w-2xl">
-                    Todos os recebimentos pagos neste mês (regime de caixa) com
-                    CPF do pagador e CPF do beneficiário separados, prontos para
-                    lançamento no aplicativo Receita Saúde (Carnê-Leão / PF).
+                  <p className="mt-1 text-xs text-muted-foreground max-w-2xl leading-relaxed">
+                    Recebimentos confirmados neste mês (regime de caixa) com CPF
+                    do pagador e do beneficiário separados, prontos para
+                    lançamento no aplicativo Receita Saúde.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <Button
                     type="button"
                     variant="outline"
@@ -1020,7 +1093,11 @@ export function FinanceBoard({
                     disabled={exportingCsv || receitaRows.length === 0}
                     onClick={handleCopyReceitaTsv}
                   >
-                    <Copy className="h-3.5 w-3.5" />
+                    {copiedTsv ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
                     {copiedTsv ? "Copiado!" : "Copiar tabela"}
                   </Button>
                   <Button
@@ -1040,43 +1117,43 @@ export function FinanceBoard({
               </div>
             </CardHeader>
 
-            <CardBody className="space-y-4">
+            <CardBody className="pt-5 space-y-4">
               {receitaMissingCpfCount > 0 ? (
                 <AlertBanner
                   tone="warning"
-                  title={`${receitaMissingCpfCount} recebimento(s) sem CPF completo`}
+                  title={`${pluralize(receitaMissingCpfCount, "recebimento sem CPF completo", "recebimentos sem CPF completo")}`}
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     Clique no nome do paciente abaixo para preencher o CPF do
                     pagador/beneficiário na aba{" "}
-                    <strong>Ficha Cadastral &amp; Receita Saúde</strong>.
+                    <strong>Ficha &amp; Receita Saúde</strong>.
                   </span>
                 </AlertBanner>
               ) : null}
 
               {receitaRows.length === 0 ? (
-                <div className="py-10 text-center text-sm text-muted-foreground">
+                <div className="py-12 text-center text-sm text-muted-foreground">
                   Nenhum pagamento confirmado em{" "}
                   {formatMonthLabelPtBr(monthKey)}.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-xl border border-border">
+                <div className="overflow-x-auto rounded-2xl border border-border">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-surface-muted/70 text-muted-foreground uppercase tracking-wide">
+                    <thead className="bg-surface-muted/75 text-muted-foreground uppercase tracking-[0.06em] text-[11px]">
                       <tr>
-                        <th className="px-3 py-2.5 font-semibold">Pagamento</th>
-                        <th className="px-3 py-2.5 font-semibold">Valor</th>
-                        <th className="px-3 py-2.5 font-semibold">
+                        <th className="px-3.5 py-3 font-semibold">Pagamento</th>
+                        <th className="px-3.5 py-3 font-semibold">Valor</th>
+                        <th className="px-3.5 py-3 font-semibold">
                           CPF Pagador
                         </th>
-                        <th className="px-3 py-2.5 font-semibold">
+                        <th className="px-3.5 py-3 font-semibold">
                           CPF Beneficiário
                         </th>
-                        <th className="px-3 py-2.5 font-semibold">
+                        <th className="px-3.5 py-3 font-semibold">
                           Paciente / Pagador
                         </th>
-                        <th className="px-3 py-2.5 font-semibold text-right">
+                        <th className="px-3.5 py-3 font-semibold text-right">
                           Receita Saúde
                         </th>
                       </tr>
@@ -1087,38 +1164,38 @@ export function FinanceBoard({
                           key={row.id}
                           className={
                             row.receitaSaudeLaunched
-                              ? "bg-emerald-50/35"
-                              : undefined
+                              ? "bg-emerald-50/40 dark:bg-emerald-950/25 transition-colors"
+                              : "hover:bg-surface-muted/35 transition-colors"
                           }
                         >
-                          <td className="px-3 py-3 font-mono whitespace-nowrap">
+                          <td className="px-3.5 py-3 font-mono tabular-nums whitespace-nowrap text-foreground">
                             {formatDateKeyBr(row.paidDate ?? row.dueDate)}
                           </td>
-                          <td className="px-3 py-3 font-mono font-semibold whitespace-nowrap">
+                          <td className="px-3.5 py-3 font-mono font-semibold tabular-nums whitespace-nowrap text-foreground">
                             {formatCentsToBrl(row.amountCents)}
                           </td>
-                          <td className="px-3 py-3 font-mono whitespace-nowrap">
+                          <td className="px-3.5 py-3 font-mono tabular-nums whitespace-nowrap text-foreground">
                             {row.payerCpfFormatted ? (
                               row.payerCpfFormatted
                             ) : (
-                              <span className="text-amber-700 font-sans">
+                              <span className="text-amber-700 dark:text-amber-300 font-sans font-medium">
                                 Pendente
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-3 font-mono whitespace-nowrap">
+                          <td className="px-3.5 py-3 font-mono tabular-nums whitespace-nowrap text-foreground">
                             {row.patientCpfFormatted ? (
                               row.patientCpfFormatted
                             ) : (
-                              <span className="text-amber-700 font-sans">
+                              <span className="text-amber-700 dark:text-amber-300 font-sans font-medium">
                                 Pendente
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-3">
+                          <td className="px-3.5 py-3">
                             <Link
                               href={`/pacientes/detalhe?id=${row.patientId}&tab=cadastro`}
-                              className="font-medium text-foreground hover:text-primary"
+                              className="font-medium text-foreground hover:text-primary transition-colors"
                             >
                               {row.patientName}
                             </Link>
@@ -1128,7 +1205,7 @@ export function FinanceBoard({
                               </span>
                             ) : null}
                           </td>
-                          <td className="px-3 py-3 text-right whitespace-nowrap">
+                          <td className="px-3.5 py-3 text-right whitespace-nowrap">
                             <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-foreground">
                               <input
                                 type="checkbox"
@@ -1140,6 +1217,7 @@ export function FinanceBoard({
                                     e.target.checked,
                                   )
                                 }
+                                className="h-4 w-4 rounded border-border accent-primary"
                               />
                               {row.receitaSaudeLaunched
                                 ? "Já lançado"

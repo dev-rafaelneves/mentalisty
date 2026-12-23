@@ -9,6 +9,8 @@ import {
 } from "firebase/auth";
 import {
   CheckCircle2,
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
   MailCheck,
@@ -38,6 +40,7 @@ export function SecurityPanel() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPasswords, setShowPasswords] = useState(false);
   const [changingPwd, setChangingPwd] = useState(false);
   const [pwdNotice, setPwdNotice] = useState<string | null>(null);
   const [pwdError, setPwdError] = useState<string | null>(null);
@@ -122,14 +125,14 @@ export function SecurityPanel() {
   return (
     <div className="space-y-6">
       {/* Email verification */}
-      <Card>
-        <CardHeader>
+      <Card className="overflow-hidden">
+        <CardHeader className="bg-editorial-atmosphere border-b border-border/70">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               {workspace.user.emailVerified ? (
-                <MailCheck className="h-5 w-5 text-success" />
+                <MailCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
               ) : (
-                <MailWarning className="h-5 w-5 text-warning" />
+                <MailWarning className="h-5 w-5 text-amber-700 dark:text-amber-400" />
               )}
               <h2 className="font-serif text-xl font-semibold text-foreground">
                 Verificação de E-mail
@@ -140,20 +143,25 @@ export function SecurityPanel() {
             </Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Confirme seu endereço <strong>{workspace.user.email}</strong> para
-            garantir recuperação segura de acesso.
+            Confirme seu endereço{" "}
+            <strong className="font-mono text-xs sm:text-sm text-foreground">
+              {workspace.user.email}
+            </strong>{" "}
+            para garantir recuperação segura de acesso.
           </p>
         </CardHeader>
-        <CardBody className="space-y-3">
-          {verifyError ? <AlertBanner tone="danger">{verifyError}</AlertBanner> : null}
+        <CardBody className="pt-5 space-y-3">
+          {verifyError ? (
+            <AlertBanner tone="danger">{verifyError}</AlertBanner>
+          ) : null}
           {verifyNotice ? (
             <AlertBanner tone="success">{verifyNotice}</AlertBanner>
           ) : null}
 
           {workspace.user.emailVerified ? (
-            <p className="text-sm text-emerald-900 inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-success" />
-              Seu e-mail profissional está confirmado.
+            <p className="text-sm text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              Seu e-mail profissional está confirmado no Firebase Auth.
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
@@ -163,7 +171,9 @@ export function SecurityPanel() {
                 disabled={resending}
                 onClick={handleResendVerification}
               >
-                {resending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {resending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : null}
                 Reenviar e-mail de confirmação
               </Button>
               <Button
@@ -182,33 +192,58 @@ export function SecurityPanel() {
       {/* Change password */}
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-primary" />
-            <h2 className="font-serif text-xl font-semibold text-foreground">
-              Alterar Senha
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              <h2 className="font-serif text-xl font-semibold text-foreground">
+                Alterar Senha
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPasswords((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              {showPasswords ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" />
+                  Ocultar senhas
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" />
+                  Mostrar senhas
+                </>
+              )}
+            </button>
           </div>
         </CardHeader>
         <CardBody>
           <form onSubmit={handleChangePassword} className="max-w-md space-y-4">
-            {pwdError ? <AlertBanner tone="danger">{pwdError}</AlertBanner> : null}
-            {pwdNotice ? <AlertBanner tone="success">{pwdNotice}</AlertBanner> : null}
+            {pwdError ? (
+              <AlertBanner tone="danger">{pwdError}</AlertBanner>
+            ) : null}
+            {pwdNotice ? (
+              <AlertBanner tone="success">{pwdNotice}</AlertBanner>
+            ) : null}
 
             <div>
               <FieldLabel htmlFor="currentPassword">Senha atual</FieldLabel>
               <Input
                 id="currentPassword"
-                type="password"
+                type={showPasswords ? "text" : "password"}
                 required
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
               />
             </div>
             <div>
-              <FieldLabel htmlFor="newPassword">Nova senha (mín. 8 caracteres)</FieldLabel>
+              <FieldLabel htmlFor="newPassword">
+                Nova senha (mín. 8 caracteres)
+              </FieldLabel>
               <Input
                 id="newPassword"
-                type="password"
+                type={showPasswords ? "text" : "password"}
                 required
                 minLength={8}
                 value={newPassword}
@@ -216,10 +251,12 @@ export function SecurityPanel() {
               />
             </div>
             <div>
-              <FieldLabel htmlFor="confirmNewPassword">Confirmar nova senha</FieldLabel>
+              <FieldLabel htmlFor="confirmNewPassword">
+                Confirmar nova senha
+              </FieldLabel>
               <Input
                 id="confirmNewPassword"
-                type="password"
+                type={showPasswords ? "text" : "password"}
                 required
                 minLength={8}
                 value={confirmPassword}
@@ -227,14 +264,16 @@ export function SecurityPanel() {
               />
             </div>
             <Button type="submit" disabled={changingPwd}>
-              {changingPwd ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {changingPwd ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : null}
               Atualizar senha
             </Button>
           </form>
         </CardBody>
       </Card>
 
-      {/* Honest Spark vs Blaze MFA info + LGPD/CFP rules summary */}
+      {/* Multi-Tenant & MFA/2FA Architecture */}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -249,37 +288,53 @@ export function SecurityPanel() {
         </CardHeader>
         <CardBody className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3 text-sm">
-            <div className="rounded-xl bg-surface-muted/60 p-3.5">
-              <p className="font-semibold text-foreground">Firestore Security Rules</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Isolamento estrito por organização (`organizations/&#123;orgId&#125;`) validado nos servidores do Google.
+            <div className="rounded-2xl border border-border/80 bg-surface-muted/45 p-4">
+              <p className="font-semibold text-foreground">
+                Firestore Security Rules
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                Isolamento estrito por organização (
+                <code className="font-mono text-[11px]">
+                  organizations/&#123;orgId&#125;
+                </code>
+                ) validado nos servidores do Google.
               </p>
             </div>
-            <div className="rounded-xl bg-surface-muted/60 p-3.5">
-              <p className="font-semibold text-foreground">Auditoria Imutável</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                `audit_logs` permite apenas criação e leitura — alteração e exclusão bloqueadas nas Rules.
+            <div className="rounded-2xl border border-border/80 bg-surface-muted/45 p-4">
+              <p className="font-semibold text-foreground">
+                Auditoria Imutável
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                <code className="font-mono text-[11px]">audit_logs</code>{" "}
+                permite apenas criação e leitura — alteração e exclusão
+                bloqueadas nas Rules.
               </p>
             </div>
-            <div className="rounded-xl bg-surface-muted/60 p-3.5">
+            <div className="rounded-2xl border border-border/80 bg-surface-muted/45 p-4">
               <p className="font-semibold text-foreground">Guarda Mínima CFP</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Exclusão física de pacientes, anamneses e sessões bloqueada nas Rules (5 anos — Res. CFP 01/2009).
+              <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                Exclusão física de pacientes, evoluções e sessões bloqueada nas
+                Rules (5 anos — Res. CFP 01/2009).
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-surface-muted/40 p-4 flex items-start gap-3">
+          <div className="rounded-2xl border border-border bg-surface-muted/40 p-4 flex items-start gap-3">
             <Sparkles className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div className="text-xs text-muted-foreground leading-relaxed">
               <p className="font-semibold text-foreground text-sm">
                 Autenticação em 2 Etapas (MFA/TOTP nativo)
               </p>
               <p className="mt-1">
-                O Mentalisty está rodando 100% no plano gratuito <strong>Firebase Spark</strong>. Para
-                garantir segurança real (sem 2FA simulado apenas no navegador), o MFA/TOTP nativo do
-                Firebase Auth fica disponível automaticamente caso você ative o{" "}
-                <strong>Identity Platform (plano Blaze)</strong> no futuro.
+                O Mentalisty roda 100% no plano gratuito{" "}
+                <strong className="text-foreground">Firebase Spark</strong>.
+                Para garantir segurança real (sem 2FA simulado apenas no
+                navegador), o MFA/TOTP nativo do Firebase Auth fica disponível
+                automaticamente caso você ative o{" "}
+                <strong className="text-foreground">
+                  Identity Platform (plano Blaze)
+                </strong>{" "}
+                no futuro.
               </p>
             </div>
           </div>

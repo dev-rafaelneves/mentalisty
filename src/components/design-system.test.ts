@@ -240,4 +240,45 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(clinicalText).toContain("caracteres");
     expect(clinicalText).toContain('tone?: "official" | "private"');
   });
+
+  it("delivers Etapa V7 tabular FinanceBoard, dark-mode Receita Saúde, and Beta-free Configuracoes with Audit Timeline", () => {
+    const financeBoard = readFileSync(
+      resolve(ROOT, "src/components/finance/finance-board.tsx"),
+      "utf-8",
+    );
+    const entryModal = readFileSync(
+      resolve(ROOT, "src/components/finance/new-entry-modal.tsx"),
+      "utf-8",
+    );
+    const pkgModal = readFileSync(
+      resolve(ROOT, "src/components/finance/new-package-modal.tsx"),
+      "utf-8",
+    );
+    const settingsPage = readFileSync(
+      resolve(ROOT, "src/app/(dashboard)/configuracoes/page.tsx"),
+      "utf-8",
+    );
+    const settingsTabs = readFileSync(
+      resolve(ROOT, "src/components/settings-tabs.tsx"),
+      "utf-8",
+    );
+    const backupPanel = readFileSync(
+      resolve(ROOT, "src/components/backup-panel.tsx"),
+      "utf-8",
+    );
+
+    expect(financeBoard).toContain("bg-editorial-atmosphere");
+    expect(financeBoard).toContain("font-mono text-2xl");
+    expect(financeBoard).toContain("dark:bg-emerald-950");
+    expect(financeBoard).toContain("dark:bg-red-950");
+    expect(entryModal).toContain("bg-editorial-atmosphere");
+    expect(pkgModal).toContain("bg-editorial-atmosphere");
+
+    expect(settingsPage).toContain("bg-editorial-atmosphere");
+    expect(settingsTabs).toContain("RESOURCE_META");
+    expect(settingsTabs).toContain("Trilha de Auditoria");
+    expect(backupPanel).not.toMatch(/beta/i);
+    expect(backupPanel).toContain("Checklist de Prontidão do Consultório");
+    expect(backupPanel).toContain("dark:bg-amber-950");
+  });
 });
