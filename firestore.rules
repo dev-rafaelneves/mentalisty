@@ -175,6 +175,16 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // v1.2 Clinic expenses (Livro-Caixa — soft-archive only, never physically delete)
+      match /clinic_expenses/{expenseId} {
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId;
+        allow update: if isOrgMember(orgId)
+          && request.resource.data.organizationId == resource.data.organizationId;
+        allow delete: if false;
+      }
+
       // Immutable append-only audit trail
       match /audit_logs/{logId} {
         allow read, create: if isOrgMember(orgId);

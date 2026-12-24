@@ -63,6 +63,7 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
       "match /private_notes/{noteId}",
       "match /billing_packages/{pkgId}",
       "match /financial_entries/{entryId}",
+      "match /clinic_expenses/{expenseId}",
       "match /audit_logs/{logId}",
     ];
 

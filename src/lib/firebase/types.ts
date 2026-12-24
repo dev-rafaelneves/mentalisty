@@ -448,3 +448,33 @@ export interface FinancialEntryDoc extends Record<string, unknown> {
   createdAt: string;
   updatedAt: string;
 }
+
+export type ExpenseCategory =
+  | "RENT_SUBLEASE"
+  | "UTILITIES_INTERNET"
+  | "CRP_COUNCIL"
+  | "SUPERVISION_TRAINING"
+  | "SOFTWARE_TOOLS"
+  | "OFFICE_SUPPLIES"
+  | "ACCOUNTING_SERVICES"
+  | "MARKETING"
+  | "OTHER";
+
+export interface ClinicExpenseDoc extends Record<string, unknown> {
+  id: string;
+  organizationId: string;
+  authorUserId: string;
+  competenceMonth: string; // YYYY-MM (cash basis from paidDate)
+  paidDate: string; // YYYY-MM-DD
+  category: ExpenseCategory;
+  description: string;
+  amountCents: number;
+  deductible: boolean;
+  isRecurringFixed: boolean;
+  supplierName: string | null;
+  receiptRef: string | null;
+  notes: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

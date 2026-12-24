@@ -6,6 +6,8 @@ import * as Tabs from "@radix-ui/react-tabs";
 import {
   AlertTriangle,
   Archive,
+  BarChart3,
+  BookOpenCheck,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -36,9 +38,12 @@ import {
   CardHeader,
   Input,
 } from "@/components/ui/primitives";
+import { AnnualReportPanel } from "@/components/finance/annual-report-panel";
+import { CashbookPanel } from "@/components/finance/cashbook-panel";
 import { NewEntryModal } from "@/components/finance/new-entry-modal";
 import { NewPackageModal } from "@/components/finance/new-package-modal";
-import type { PaymentMethod } from "@/lib/firebase/types";
+import type { ClinicExpenseDoc, PaymentMethod } from "@/lib/firebase/types";
+import type { ExpenseMonthlySummary } from "@/modules/finance/expenses";
 import { formatCentsToBrl } from "@/lib/validators";
 import { buildWhatsAppUrl, renderWhatsAppTemplate } from "@/lib/whatsapp";
 import {
@@ -79,6 +84,9 @@ export function FinanceBoard({
   monthKey,
   onChangeMonth,
   overview,
+  expenses,
+  expenseSummary,
+  refreshVersion,
   loading,
   patients,
   defaultSessionPriceCents,
@@ -93,6 +101,9 @@ export function FinanceBoard({
   monthKey: string;
   onChangeMonth: (nextMonthKey: string) => void;
   overview: MonthlyFinanceOverview | null;
+  expenses: ClinicExpenseDoc[];
+  expenseSummary: ExpenseMonthlySummary;
+  refreshVersion: number;
   loading: boolean;
   patients: SelectablePatientOption[];
   defaultSessionPriceCents: number;
@@ -364,8 +375,8 @@ export function FinanceBoard({
               Financeiro
             </h1>
             <p className="text-sm text-muted-foreground">
-              Sessões, pacotes mensais, cobrança Pix no WhatsApp, recibos PDF e
-              apoio ao Carnê-Leão / Receita Saúde.
+              Sessões, pacotes mensais, cobrança Pix no WhatsApp, Livro-Caixa,
+              Receita Saúde e Relatório Anual (IRPF).
             </p>
           </div>
 
@@ -587,6 +598,23 @@ export function FinanceBoard({
             >
               {receitaLaunchedCount}/{receitaRows.length}
             </Badge>
+          </Tabs.Trigger>
+
+          <Tabs.Trigger
+            value="cashbook"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
+          >
+            <BookOpenCheck className="h-4 w-4 shrink-0" />
+            <span>Livro-Caixa</span>
+            <Badge tone="neutral">{expenseSummary.activeCount}</Badge>
+          </Tabs.Trigger>
+
+          <Tabs.Trigger
+            value="annual"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
+          >
+            <BarChart3 className="h-4 w-4 shrink-0" />
+            <span>Resumo Anual (IRPF)</span>
           </Tabs.Trigger>
         </Tabs.List>
 
@@ -1232,6 +1260,31 @@ export function FinanceBoard({
               )}
             </CardBody>
           </Card>
+        </Tabs.Content>
+
+        {/* TAB 4: Livro-Caixa (Clinic Expenses & Deductible Tracking) */}
+        <Tabs.Content value="cashbook">
+          <CashbookPanel
+            userId={userId}
+            organizationId={organizationId}
+            monthKey={monthKey}
+            todayDateKey={todayDateKey}
+            receivedCents={summary.receivedCents}
+            expenses={expenses}
+            summary={expenseSummary}
+            loading={loading}
+            onReload={onReload}
+          />
+        </Tabs.Content>
+
+        {/* TAB 5: Annual IRPF / Accountant Summary */}
+        <Tabs.Content value="annual">
+          <AnnualReportPanel
+            userId={userId}
+            organizationId={organizationId}
+            initialYear={Number(monthKey.slice(0, 4))}
+            refreshVersion={refreshVersion}
+          />
         </Tabs.Content>
       </Tabs.Root>
 

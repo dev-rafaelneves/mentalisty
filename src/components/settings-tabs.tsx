@@ -79,6 +79,11 @@ const ACTION_LABELS: Record<string, string> = {
   RECEIPT_GENERATED: "Recibo simples gerado (PDF)",
   ATTENDANCE_DECLARATION_GENERATED:
     "Declaração de Comparecimento gerada (PDF · CFP)",
+  EXPENSE_CREATED: "Despesa registrada no Livro-Caixa",
+  EXPENSE_UPDATED: "Despesa atualizada no Livro-Caixa",
+  EXPENSE_ARCHIVED: "Despesa arquivada/restaurada no Livro-Caixa",
+  EXPENSE_FIXED_REPEATED: "Despesas fixas repetidas do mês anterior",
+  ANNUAL_REPORT_EXPORTED: "Relatório Anual (IRPF) exportado",
   WORKSPACE_BACKUP_EXPORTED: "Backup completo do consultório exportado (JSON)",
 };
 
@@ -105,6 +110,11 @@ const RESOURCE_META: Record<
     label: "Pacote",
     dotClass: "bg-emerald-600 dark:bg-emerald-400",
     tone: "success",
+  },
+  clinic_expense: {
+    label: "Livro-Caixa",
+    dotClass: "bg-terracotta",
+    tone: "warning",
   },
   patient: {
     label: "Paciente",
