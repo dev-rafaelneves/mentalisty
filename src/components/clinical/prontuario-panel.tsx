@@ -984,7 +984,7 @@ export function ProntuarioPanel({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/80">
+              <div className="sticky bottom-0 z-10 -mx-5 sm:static sm:mx-0 flex flex-wrap items-center justify-between gap-2 bg-surface/95 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none px-5 sm:px-0 py-3 sm:py-0 sm:pt-3 border-t border-border/80">
                 <Button
                   type="button"
                   variant="ghost"

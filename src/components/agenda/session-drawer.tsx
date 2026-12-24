@@ -368,13 +368,20 @@ export function SessionDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-black/45 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="session-drawer-title"
     >
-      <div className="flex h-dvh w-full max-w-md flex-col border-l border-border bg-surface shadow-[var(--shadow-elevated)]">
-        <div className="flex items-start justify-between gap-3 border-b border-border bg-editorial-atmosphere px-5 py-4">
+      <div className="flex max-h-[92dvh] sm:max-h-dvh sm:h-dvh w-full sm:max-w-md flex-col rounded-t-3xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-border bg-surface shadow-[var(--shadow-elevated)] overflow-hidden">
+        {/* Mobile bottom-sheet drag indicator */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-editorial-atmosphere">
+          <span
+            aria-hidden="true"
+            className="h-1 w-10 rounded-full bg-border-strong"
+          />
+        </div>
+        <div className="flex items-start justify-between gap-3 border-b border-border bg-editorial-atmosphere px-5 py-3.5 sm:py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
               <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
@@ -402,13 +409,13 @@ export function SessionDrawer({
             type="button"
             onClick={onClose}
             aria-label="Fechar detalhes da sessão"
-            className="rounded-xl p-1.5 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer transition-colors"
+            className="rounded-xl p-2 text-muted-foreground hover:bg-surface-muted hover:text-foreground cursor-pointer transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-5">
           {error ? <AlertBanner tone="danger">{error}</AlertBanner> : null}
           {notice ? (
             <AlertBanner tone="success">

@@ -138,7 +138,7 @@ export function DashboardShell({
                 {userName}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Mentalisty v1.0
+                Mentalisty v1.3
               </p>
             </div>
             <Button
@@ -186,17 +186,17 @@ export function DashboardShell({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 lg:pl-72 pb-24 lg:pb-12">
+      <main className="flex-1 lg:pl-72 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-12">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
           <PwaInstallBanner />
           {children}
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation Bar (iOS safe-area aware) */}
       <nav
         aria-label="Navegação móvel"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-surface/94 backdrop-blur-md"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-surface/94 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5 px-1 py-1.5">
           {NAV_ITEMS.map((item) => {
@@ -209,7 +209,7 @@ export function DashboardShell({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-colors",
+                  "flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-colors active:scale-95",
                   active
                     ? "bg-accent text-accent-foreground"
                     : "text-muted-foreground",

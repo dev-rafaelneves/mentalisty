@@ -752,6 +752,20 @@ export function AgendaBoard({
         onClose={() => setSelectedSessionId(null)}
         onMutated={onReload}
       />
+
+      {/* Mobile 1-Thumb Floating Action Button for Quick Scheduling */}
+      <button
+        type="button"
+        onClick={() => {
+          setNewModalDate(activeDateKey);
+          setNewModalOpen(true);
+        }}
+        aria-label="Agendar nova sessão"
+        className="lg:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 inline-flex h-13 items-center gap-2 rounded-full bg-primary px-4.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 ring-1 ring-white/15 active:scale-95 transition-transform cursor-pointer"
+      >
+        <Plus className="h-5 w-5" />
+        <span>Nova sessão</span>
+      </button>
     </div>
   );
 }
