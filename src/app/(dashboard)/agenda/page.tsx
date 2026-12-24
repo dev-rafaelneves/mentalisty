@@ -8,6 +8,8 @@ import {
   type AgendaViewMode,
 } from "@/components/agenda/agenda-board";
 import { useAuth } from "@/components/auth-provider";
+import type { ScheduleBlockDoc } from "@/lib/firebase/types";
+import type { AgendaBlockOccurrence } from "@/modules/scheduling/blocks";
 import {
   addDaysToDateKey,
   DEFAULT_TIMEZONE,
@@ -18,6 +20,8 @@ import {
 } from "@/modules/scheduling/date-utils";
 import {
   type AgendaSessionItem,
+  listAgendaBlocksForRange,
+  listScheduleBlocks,
   listSelectablePatientsForAgenda,
   listSessionsInRange,
   type SelectablePatientOption,
@@ -114,6 +118,10 @@ function AgendaPageContent() {
 
   const [sessions, setSessions] = useState<AgendaSessionItem[]>([]);
   const [patients, setPatients] = useState<SelectablePatientOption[]>([]);
+  const [scheduleBlocks, setScheduleBlocks] = useState<ScheduleBlockDoc[]>([]);
+  const [blockOccurrences, setBlockOccurrences] = useState<
+    AgendaBlockOccurrence[]
+  >([]);
   const [loading, setLoading] = useState(true);
 
   const loadAgenda = useCallback(async () => {
@@ -121,12 +129,20 @@ function AgendaPageContent() {
     setLoading(true);
     const utcRange = getUtcRangeForDateKeys(rangeStart, rangeEnd);
     try {
-      const [sessList, patList] = await Promise.all([
+      const [sessList, patList, rawBlocks, expandedBlocks] = await Promise.all([
         listSessionsInRange(workspace.organization.id, utcRange),
         listSelectablePatientsForAgenda(workspace.organization.id),
+        listScheduleBlocks(workspace.organization.id),
+        listAgendaBlocksForRange(
+          workspace.organization.id,
+          rangeStart,
+          rangeEnd,
+        ),
       ]);
       setSessions(sessList);
       setPatients(patList);
+      setScheduleBlocks(rawBlocks);
+      setBlockOccurrences(expandedBlocks);
     } finally {
       setLoading(false);
     }
@@ -151,6 +167,7 @@ function AgendaPageContent() {
     <AgendaBoard
       userId={workspace.user.id}
       organizationId={workspace.organization.id}
+      organizationName={workspace.organization.name}
       view={view}
       activeDateKey={activeDateKey}
       todayDateKey={todayDateKey}
@@ -160,6 +177,8 @@ function AgendaPageContent() {
       weekDays={weekDays}
       monthDays={monthGrid.days}
       sessions={sessions}
+      scheduleBlocks={scheduleBlocks}
+      blockOccurrences={blockOccurrences}
       patients={patients}
       defaultDurationMin={workspace.settings.defaultSessionDurationMin}
       defaultPriceCents={workspace.settings.defaultSessionPriceCents}

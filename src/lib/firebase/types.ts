@@ -294,6 +294,28 @@ export interface RecurrenceRuleDoc extends Record<string, unknown> {
   updatedAt: string;
 }
 
+export type ScheduleBlockType =
+  | "ONE_OFF"
+  | "ALL_DAY_RANGE"
+  | "WEEKLY_RECURRING";
+
+export interface ScheduleBlockDoc extends Record<string, unknown> {
+  id: string;
+  organizationId: string;
+  psychologistId: string;
+  type: ScheduleBlockType;
+  title: string;
+  reason: string | null;
+  startsOn: string; // YYYY-MM-DD
+  endsOn: string | null; // YYYY-MM-DD (required for ALL_DAY_RANGE, optional for WEEKLY_RECURRING)
+  startTimeLocal: string | null; // HH:MM (null for ALL_DAY_RANGE)
+  endTimeLocal: string | null; // HH:MM (null for ALL_DAY_RANGE)
+  daysOfWeek: number[]; // 0=Sun..6=Sat (for WEEKLY_RECURRING)
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SessionDoc extends Record<string, unknown> {
   id: string;
   organizationId: string;

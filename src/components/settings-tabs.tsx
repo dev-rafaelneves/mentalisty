@@ -57,6 +57,8 @@ const ACTION_LABELS: Record<string, string> = {
   SESSION_STATUS_CHANGED: "Status clínico da sessão alterado",
   SESSION_RESCHEDULED: "Sessão remarcada",
   SESSION_CANCELED: "Sessão cancelada",
+  SCHEDULE_BLOCK_CREATED: "Bloqueio de horário criado na Agenda",
+  SCHEDULE_BLOCK_DELETED: "Bloqueio de horário removido da Agenda",
   CLINICAL_RECORD_VIEWED: "Prontuário Psicológico visualizado",
   EVOLUTION_CREATED: "Rascunho de evolução criado",
   EVOLUTION_UPDATED: "Rascunho de evolução salvo",
@@ -122,6 +124,11 @@ const RESOURCE_META: Record<
   session: {
     label: "Agenda",
     dotClass: "bg-primary",
+    tone: "neutral",
+  },
+  schedule_block: {
+    label: "Bloqueio",
+    dotClass: "bg-muted-foreground",
     tone: "neutral",
   },
   user_security: {

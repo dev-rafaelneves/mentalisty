@@ -15,6 +15,7 @@ import type {
   PrivateNoteDoc,
   PsychologistProfileDoc,
   RecurrenceRuleDoc,
+  ScheduleBlockDoc,
   SessionDoc,
 } from "@/lib/firebase/types";
 import { sha256Hex } from "@/lib/id";
@@ -29,6 +30,7 @@ export interface WorkspaceBackupCounts {
   anamneses: number;
   recurrenceRules: number;
   sessions: number;
+  scheduleBlocks?: number;
   clinicalEvolutions: number;
   clinicalAddendums: number;
   privateNotes: number;
@@ -52,6 +54,7 @@ export interface WorkspaceBackupPayload {
     anamneses: PatientAnamnesisDoc[];
     recurrenceRules: RecurrenceRuleDoc[];
     sessions: SessionDoc[];
+    scheduleBlocks?: ScheduleBlockDoc[];
     clinicalEvolutions: Array<
       ClinicalEvolutionDoc & { addendums: ClinicalEvolutionAddendumDoc[] }
     >;
@@ -90,6 +93,7 @@ export async function exportWorkspaceBackup(
     anamneses,
     recurrenceRules,
     sessions,
+    scheduleBlocks,
     rawEvolutions,
     privateNotes,
     billingPackages,
@@ -115,6 +119,9 @@ export async function exportWorkspaceBackup(
     ),
     store.listCollection<SessionDoc>(
       `organizations/${ctx.organizationId}/sessions`,
+    ),
+    store.listCollection<ScheduleBlockDoc>(
+      `organizations/${ctx.organizationId}/schedule_blocks`,
     ),
     store.listCollection<ClinicalEvolutionDoc>(
       `organizations/${ctx.organizationId}/clinical_evolutions`,
@@ -162,6 +169,7 @@ export async function exportWorkspaceBackup(
     anamneses: anamneses.length,
     recurrenceRules: recurrenceRules.length,
     sessions: sessions.length,
+    scheduleBlocks: scheduleBlocks.length,
     clinicalEvolutions: clinicalEvolutions.length,
     clinicalAddendums: totalAddendums,
     privateNotes: privateNotes.length,
@@ -185,6 +193,7 @@ export async function exportWorkspaceBackup(
       anamneses,
       recurrenceRules,
       sessions: sessions.sort((a, b) => a.startsAtMs - b.startsAtMs),
+      scheduleBlocks,
       clinicalEvolutions,
       privateNotes: privateNotes.sort((a, b) => a.noteDate.localeCompare(b.noteDate)),
       billingPackages,

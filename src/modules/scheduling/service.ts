@@ -5,10 +5,18 @@ import type {
   OrganizationSettingsDoc,
   PatientDoc,
   RecurrenceRuleDoc,
+  ScheduleBlockDoc,
   SessionDoc,
 } from "@/lib/firebase/types";
 import { createUuid } from "@/lib/id";
 import { parseBrlToCents } from "@/lib/validators";
+import {
+  createScheduleBlockSchema,
+  expandScheduleBlocksForRange,
+  findConflictingBlockForSlot,
+  type AgendaBlockOccurrence,
+  type CreateScheduleBlockInput,
+} from "./blocks";
 import {
   addDaysToDateKey,
   DEFAULT_TIMEZONE,
@@ -77,12 +85,15 @@ async function assertNoScheduleConflicts(
   if (params.slots.length === 0) return;
 
   const exclude = new Set(params.excludeSessionIds ?? []);
-  const [allSessions, allPatients] = await Promise.all([
+  const [allSessions, allPatients, allBlocks] = await Promise.all([
     store.listCollection<SessionDoc>(
       `organizations/${params.organizationId}/sessions`,
     ),
     store.listCollection<PatientDoc>(
       `organizations/${params.organizationId}/patients`,
+    ),
+    store.listCollection<ScheduleBlockDoc>(
+      `organizations/${params.organizationId}/schedule_blocks`,
     ),
   ]);
 
@@ -94,8 +105,25 @@ async function assertNoScheduleConflicts(
       ACTIVE_OCCUPYING_STATUSES.has(s.status) &&
       !exclude.has(s.id),
   );
+  const activeBlocksForPsych = allBlocks.filter(
+    (b) => b.psychologistId === params.psychologistId && b.isActive !== false,
+  );
 
   for (const slot of params.slots) {
+    const blockClash = findConflictingBlockForSlot(
+      activeBlocksForPsych,
+      slot.startsAt,
+      slot.endsAt,
+      DEFAULT_TIMEZONE,
+    );
+    if (blockClash) {
+      const dateBr = formatDateBrInTz(slot.startsAt);
+      const timeBr = formatTimeInTz(slot.startsAt);
+      throw new ScheduleConflictError(
+        `Horário bloqueado em ${dateBr} às ${timeBr} (${blockClash.title}). Remova ou ajuste o bloqueio para agendar.`,
+      );
+    }
+
     const clash = activeForPsych.find((row) =>
       rangesOverlap(
         slot.startsAt,
@@ -792,4 +820,173 @@ export async function markWhatsAppReminderSent(
   );
 
   return { sentAt };
+}
+
+// =============================================================================
+// v1.2 — Schedule Blocks (Vacations, Lunch, Recurring Unavailable Slots)
+// =============================================================================
+
+export interface AffectedSessionWarning {
+  id: string;
+  patientName: string;
+  dateBr: string;
+  startTime: string;
+}
+
+export async function listScheduleBlocks(
+  organizationId: string,
+  store: MentalistyStore = getStore(),
+): Promise<ScheduleBlockDoc[]> {
+  const rows = await store.listCollection<ScheduleBlockDoc>(
+    `organizations/${organizationId}/schedule_blocks`,
+  );
+  return rows
+    .filter((b) => b.isActive !== false)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function listAgendaBlocksForRange(
+  organizationId: string,
+  rangeStartKey: string,
+  rangeEndKey: string,
+  store: MentalistyStore = getStore(),
+): Promise<AgendaBlockOccurrence[]> {
+  const blocks = await listScheduleBlocks(organizationId, store);
+  return expandScheduleBlocksForRange(
+    blocks,
+    rangeStartKey,
+    rangeEndKey,
+  );
+}
+
+export async function createScheduleBlock(
+  ctx: SchedulingActorContext,
+  rawInput: CreateScheduleBlockInput,
+  store: MentalistyStore = getStore(),
+): Promise<{
+  block: ScheduleBlockDoc;
+  affectedSessions: AffectedSessionWarning[];
+}> {
+  const input = createScheduleBlockSchema.parse(rawInput);
+  const blockId = createUuid();
+  const nowIso = new Date().toISOString();
+
+  const block: ScheduleBlockDoc = {
+    id: blockId,
+    organizationId: ctx.organizationId,
+    psychologistId: ctx.userId,
+    type: input.type,
+    title: input.title.trim(),
+    reason: input.reason?.trim() || null,
+    startsOn: input.startsOn,
+    endsOn:
+      input.type === "ALL_DAY_RANGE"
+        ? input.endsOn || input.startsOn
+        : input.type === "WEEKLY_RECURRING"
+          ? input.endsOn || null
+          : input.startsOn,
+    startTimeLocal:
+      input.type === "ALL_DAY_RANGE" ? null : input.startTimeLocal || null,
+    endTimeLocal:
+      input.type === "ALL_DAY_RANGE" ? null : input.endTimeLocal || null,
+    daysOfWeek:
+      input.type === "WEEKLY_RECURRING"
+        ? Array.from(new Set(input.daysOfWeek)).sort((a, b) => a - b)
+        : [],
+    isActive: true,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  await store.setDoc<ScheduleBlockDoc>(
+    `organizations/${ctx.organizationId}/schedule_blocks/${blockId}`,
+    block,
+  );
+
+  // Check if any already-scheduled active sessions fall inside this new block
+  // so the psychologist receives an explicit warning (without auto-canceling).
+  const [allSessions, allPatients] = await Promise.all([
+    store.listCollection<SessionDoc>(
+      `organizations/${ctx.organizationId}/sessions`,
+    ),
+    store.listCollection<PatientDoc>(
+      `organizations/${ctx.organizationId}/patients`,
+    ),
+  ]);
+
+  const patientNameById = new Map(
+    allPatients.map((p) => [p.id, p.socialName || p.fullName]),
+  );
+
+  const affectedSessions: AffectedSessionWarning[] = [];
+  for (const sess of allSessions) {
+    if (
+      sess.psychologistId !== ctx.userId ||
+      !ACTIVE_OCCUPYING_STATUSES.has(sess.status)
+    ) {
+      continue;
+    }
+    const sStart = new Date(sess.startsAt);
+    const sEnd = new Date(sess.endsAt);
+    if (findConflictingBlockForSlot([block], sStart, sEnd, DEFAULT_TIMEZONE)) {
+      affectedSessions.push({
+        id: sess.id,
+        patientName: patientNameById.get(sess.patientId) ?? "Paciente",
+        dateBr: formatDateBrInTz(sStart),
+        startTime: formatTimeInTz(sStart),
+      });
+    }
+  }
+
+  affectedSessions.sort((a, b) => a.dateBr.localeCompare(b.dateBr));
+
+  await auditLog(
+    {
+      organizationId: ctx.organizationId,
+      actorUserId: ctx.userId,
+      action: "SCHEDULE_BLOCK_CREATED",
+      resourceType: "schedule_block",
+      resourceId: blockId,
+      metadata: {
+        type: block.type,
+        startsOn: block.startsOn,
+        endsOn: block.endsOn,
+        affectedSessionsCount: affectedSessions.length,
+      },
+    },
+    store,
+  );
+
+  return { block, affectedSessions };
+}
+
+export async function deleteScheduleBlock(
+  ctx: SchedulingActorContext,
+  blockId: string,
+  store: MentalistyStore = getStore(),
+): Promise<void> {
+  assertValidUuid(blockId);
+
+  const existing = await store.getDoc<ScheduleBlockDoc>(
+    `organizations/${ctx.organizationId}/schedule_blocks/${blockId}`,
+  );
+  if (!existing) {
+    throw new InvalidSessionOperationError("Bloqueio de horário não encontrado.");
+  }
+
+  await store.deleteDoc(
+    `organizations/${ctx.organizationId}/schedule_blocks/${blockId}`,
+  );
+
+  await auditLog(
+    {
+      organizationId: ctx.organizationId,
+      actorUserId: ctx.userId,
+      action: "SCHEDULE_BLOCK_DELETED",
+      resourceType: "schedule_block",
+      resourceId: blockId,
+      metadata: { type: existing.type },
+    },
+    store,
+  );
 }

@@ -4,19 +4,31 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
+  CalendarOff,
+  CalendarPlus,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   MapPin,
   Plus,
   Repeat,
+  ShieldCheck,
   Video,
 } from "lucide-react";
 import { Badge, Button, Card, CardBody } from "@/components/ui/primitives";
 import { NewSessionModal } from "@/components/agenda/new-session-modal";
+import { ScheduleBlockModal } from "@/components/agenda/schedule-block-modal";
 import { SessionDrawer } from "@/components/agenda/session-drawer";
+import type { ScheduleBlockDoc } from "@/lib/firebase/types";
 import { cn } from "@/lib/utils";
 import { formatCentsToBrl } from "@/lib/validators";
+import type { AgendaBlockOccurrence } from "@/modules/scheduling/blocks";
+import {
+  buildIcsCalendar,
+  downloadIcsFile,
+  type IcsPrivacyMode,
+} from "@/modules/scheduling/ics";
 import type {
   AgendaSessionItem,
   SelectablePatientOption,
@@ -62,6 +74,7 @@ function formatDayChip(dateKey: string): { dayNum: string; weekday: string } {
 export function AgendaBoard({
   userId,
   organizationId,
+  organizationName,
   view,
   activeDateKey,
   todayDateKey,
@@ -71,6 +84,8 @@ export function AgendaBoard({
   weekDays,
   monthDays,
   sessions,
+  scheduleBlocks = [],
+  blockOccurrences = [],
   patients,
   defaultDurationMin,
   defaultPriceCents,
@@ -80,6 +95,7 @@ export function AgendaBoard({
 }: {
   userId: string;
   organizationId: string;
+  organizationName: string;
   view: AgendaViewMode;
   activeDateKey: string;
   todayDateKey: string;
@@ -89,6 +105,8 @@ export function AgendaBoard({
   weekDays: string[];
   monthDays: Array<{ dateKey: string; inCurrentMonth: boolean }>;
   sessions: AgendaSessionItem[];
+  scheduleBlocks?: ScheduleBlockDoc[];
+  blockOccurrences?: AgendaBlockOccurrence[];
   patients: SelectablePatientOption[];
   defaultDurationMin: number;
   defaultPriceCents: number;
@@ -99,6 +117,10 @@ export function AgendaBoard({
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [newModalDate, setNewModalDate] = useState(activeDateKey);
+  const [blockModalOpen, setBlockModalOpen] = useState(false);
+  const [icsPanelOpen, setIcsPanelOpen] = useState(false);
+  const [icsPrivacyMode, setIcsPrivacyMode] =
+    useState<IcsPrivacyMode>("initials");
 
   const selectedSession =
     sessions.find((s) => s.id === selectedSessionId) ?? null;
@@ -110,12 +132,30 @@ export function AgendaBoard({
     sessionsByDay.set(s.dateKey, list);
   }
 
+  const blocksByDay = new Map<string, AgendaBlockOccurrence[]>();
+  for (const blk of blockOccurrences) {
+    const list = blocksByDay.get(blk.dateKey) ?? [];
+    list.push(blk);
+    blocksByDay.set(blk.dateKey, list);
+  }
+
   function openNewForDate(dateKey: string) {
     setNewModalDate(dateKey);
     setNewModalOpen(true);
   }
 
+  function handleExportPeriodIcs() {
+    const icsContent = buildIcsCalendar(sessions, {
+      organizationName,
+      calendarName: `Mentalisty — ${periodLabel}`,
+      privacyMode: icsPrivacyMode,
+    });
+    downloadIcsFile(`mentalisty-agenda-${view}-${activeDateKey}.ics`, icsContent);
+    setIcsPanelOpen(false);
+  }
+
   const daySessions = sessionsByDay.get(activeDateKey) ?? [];
+  const dayBlocks = blocksByDay.get(activeDateKey) ?? [];
   const activePeriodCount = sessions.filter(
     (s) => s.status !== "CANCELED" && s.status !== "RESCHEDULED",
   ).length;
@@ -141,12 +181,92 @@ export function AgendaBoard({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setBlockModalOpen(true)}
+            >
+              <CalendarOff className="h-4 w-4" />
+              Bloquear horário
+              {scheduleBlocks.length > 0 ? (
+                <span className="font-mono text-[11px] opacity-75">
+                  ({scheduleBlocks.length})
+                </span>
+              ) : null}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIcsPanelOpen((v) => !v)}
+            >
+              <CalendarPlus className="h-4 w-4" />
+              Exportar .ics
+            </Button>
+
             <Button type="button" onClick={() => openNewForDate(activeDateKey)}>
               <Plus className="h-4 w-4" />
               Nova sessão
             </Button>
           </div>
         </div>
+
+        {/* Inline .ics Export Privacy Selector Bar */}
+        {icsPanelOpen ? (
+          <div className="mt-4 rounded-2xl border border-border bg-surface/95 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5 shadow-2xs">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                Exportar período para Google Calendar / Apple Calendar (.ics)
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Escolha como os títulos dos eventos serão gravados no seu
+                calendário externo ({activePeriodCount}{" "}
+                {pluralize(activePeriodCount, "sessão ativa", "sessões ativas")}
+                ).
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="inline-flex rounded-xl border border-border bg-surface-muted/60 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setIcsPrivacyMode("initials")}
+                  className={`rounded-lg px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                    icsPrivacyMode === "initials"
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Iniciais · Sigilo CFP (M.S.)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIcsPrivacyMode("full_name")}
+                  className={`rounded-lg px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                    icsPrivacyMode === "full_name"
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Nome completo
+                </button>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                disabled={activePeriodCount === 0}
+                onClick={handleExportPeriodIcs}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Baixar .ics
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {/* Navigation + View Switcher Bar */}
         <div className="mt-5 pt-4 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
@@ -206,7 +326,38 @@ export function AgendaBoard({
       {view === "day" ? (
         <Card>
           <CardBody className="pt-5 space-y-3">
-            {daySessions.length === 0 ? (
+            {dayBlocks.length > 0 ? (
+              <div className="space-y-2">
+                {dayBlocks.map((blk) => (
+                  <button
+                    key={blk.occurrenceKey}
+                    type="button"
+                    onClick={() => setBlockModalOpen(true)}
+                    className="w-full rounded-2xl border border-dashed border-stone-400/80 dark:border-stone-600 bg-surface-muted/70 hover:bg-surface-muted px-4 py-3 text-left flex flex-wrap items-center justify-between gap-2 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-stone-200/80 text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                        <CalendarOff className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground truncate">
+                          {blk.title}
+                        </p>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {blk.isAllDay
+                            ? "Bloqueio de dia inteiro"
+                            : `${blk.startTime}–${blk.endTime}`}
+                          {blk.reason ? ` · ${blk.reason}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge tone="neutral">Bloqueado</Badge>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {daySessions.length === 0 && dayBlocks.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border bg-surface-muted/35 py-12 px-4 text-center space-y-3">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
                   <CalendarDays className="h-6 w-6" />
@@ -307,6 +458,7 @@ export function AgendaBoard({
             const chip = formatDayChip(dateKey);
             const isToday = dateKey === todayDateKey;
             const list = sessionsByDay.get(dateKey) ?? [];
+            const dayBlkList = blocksByDay.get(dateKey) ?? [];
 
             return (
               <div
@@ -356,7 +508,28 @@ export function AgendaBoard({
                 </div>
 
                 <div className="p-2 space-y-2 flex-1">
-                  {list.length === 0 ? (
+                  {dayBlkList.map((blk) => (
+                    <button
+                      key={blk.occurrenceKey}
+                      type="button"
+                      onClick={() => setBlockModalOpen(true)}
+                      className="w-full rounded-xl border border-dashed border-stone-400/80 dark:border-stone-600 bg-surface-muted/75 hover:bg-surface-muted p-2 text-left transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-1 text-[10px] font-mono text-muted-foreground">
+                        <CalendarOff className="h-3 w-3 shrink-0" />
+                        <span>
+                          {blk.isAllDay
+                            ? "Dia inteiro"
+                            : `${blk.startTime}–${blk.endTime}`}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] font-semibold text-foreground/85 truncate">
+                        {blk.title}
+                      </p>
+                    </button>
+                  ))}
+
+                  {list.length === 0 && dayBlkList.length === 0 ? (
                     <button
                       type="button"
                       onClick={() => openNewForDate(dateKey)}
@@ -424,6 +597,7 @@ export function AgendaBoard({
                 const isToday = dateKey === todayDateKey;
                 const dayNum = Number(dateKey.split("-")[2]);
                 const list = sessionsByDay.get(dateKey) ?? [];
+                const dayBlkList = blocksByDay.get(dateKey) ?? [];
 
                 return (
                   <div
@@ -466,6 +640,16 @@ export function AgendaBoard({
                       </div>
                     </div>
                     <div className="space-y-1">
+                      {dayBlkList.slice(0, 1).map((blk) => (
+                        <button
+                          key={blk.occurrenceKey}
+                          type="button"
+                          onClick={() => setBlockModalOpen(true)}
+                          className="w-full truncate rounded-md border border-dashed border-stone-400/80 dark:border-stone-600 bg-surface-muted/80 px-1.5 py-0.5 text-left text-[10px] font-medium text-muted-foreground cursor-pointer"
+                        >
+                          {blk.isAllDay ? "Bloq." : blk.startTime} {blk.title}
+                        </button>
+                      ))}
                       {list.slice(0, 3).map((session) => (
                         <button
                           key={session.id}
@@ -526,9 +710,24 @@ export function AgendaBoard({
           <span className="h-2.5 w-2.5 rounded-full bg-stone-400" />
           Falta isenta
         </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm border border-dashed border-stone-500 bg-surface-muted" />
+          Horário bloqueado
+        </span>
       </div>
 
       {/* Modals & Drawers */}
+      <ScheduleBlockModal
+        key={blockModalOpen ? "blk-open" : "blk-closed"}
+        open={blockModalOpen}
+        userId={userId}
+        organizationId={organizationId}
+        defaultDateKey={activeDateKey}
+        existingBlocks={scheduleBlocks}
+        onClose={() => setBlockModalOpen(false)}
+        onChanged={onReload}
+      />
+
       <NewSessionModal
         key={`${newModalDate}-${newModalOpen ? "open" : "closed"}`}
         open={newModalOpen}
@@ -547,6 +746,7 @@ export function AgendaBoard({
         key={selectedSession?.id ?? "none"}
         userId={userId}
         organizationId={organizationId}
+        organizationName={organizationName}
         session={selectedSession}
         whatsappReminderTemplate={whatsappReminderTemplate}
         onClose={() => setSelectedSessionId(null)}

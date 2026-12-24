@@ -89,6 +89,13 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
     const addBlock = extractMatchBlock(rulesText, "match /addendums/{addendumId}");
     expect(addBlock).toContain(".data.status == 'FINALIZED'");
     expect(addBlock).toContain("allow update, delete: if false;");
+
+    const schedBlock = extractMatchBlock(
+      rulesText,
+      "match /schedule_blocks/{blockId}",
+    );
+    expect(schedBlock).toContain("isOrgMember(orgId)");
+    expect(schedBlock).toContain("request.resource.data.organizationId == orgId");
   });
 
   it("enforces exclusive author UID access on private_notes (Registro Documental)", () => {

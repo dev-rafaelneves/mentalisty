@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CalendarClock,
+  CalendarPlus,
   CheckCircle2,
   ExternalLink,
   FileBadge2,
@@ -48,6 +49,11 @@ import {
   formatDateKeyInTz,
 } from "@/modules/scheduling/date-utils";
 import {
+  buildIcsCalendar,
+  downloadIcsFile,
+  type IcsPrivacyMode,
+} from "@/modules/scheduling/ics";
+import {
   type AgendaSessionItem,
   cancelSession,
   changeSessionStatus,
@@ -73,6 +79,7 @@ const QUICK_STATUS_OPTIONS: SessionStatus[] = [
 export function SessionDrawer({
   userId,
   organizationId,
+  organizationName = "Consultório",
   session,
   whatsappReminderTemplate,
   onClose,
@@ -80,6 +87,7 @@ export function SessionDrawer({
 }: {
   userId: string;
   organizationId: string;
+  organizationName?: string;
   session: AgendaSessionItem | null;
   whatsappReminderTemplate: string;
   onClose: () => void;
@@ -476,6 +484,48 @@ export function SessionDrawer({
                 Abrir ficha completa de {displayName.split(" ")[0]}
               </Button>
             </Link>
+
+            <div className="col-span-2 rounded-xl border border-border/80 bg-surface-muted/35 p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <CalendarPlus className="h-3.5 w-3.5 text-primary" />
+                Google / Apple Calendar (.ics):
+              </span>
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { mode: "initials", label: "Iniciais (CFP)" },
+                    { mode: "full_name", label: "Nome" },
+                  ] as const satisfies ReadonlyArray<{
+                    mode: IcsPrivacyMode;
+                    label: string;
+                  }>
+                ).map((opt) => (
+                  <Button
+                    key={opt.mode}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const ics = buildIcsCalendar([session], {
+                        organizationName,
+                        privacyMode: opt.mode,
+                      });
+                      downloadIcsFile(
+                        `mentalisty-sessao-${session.dateKey}.ics`,
+                        ics,
+                      );
+                      setNotice(
+                        opt.mode === "initials"
+                          ? "Evento .ics baixado com iniciais (sigilo CFP)."
+                          : "Evento .ics baixado com nome do paciente.",
+                      );
+                    }}
+                  >
+                    {opt.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {session.whatsappReminderSentAt ? (
