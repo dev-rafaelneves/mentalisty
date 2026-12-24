@@ -11,8 +11,12 @@ import {
 } from "@/components/patient-detail-tabs";
 import { Button, Card, CardBody } from "@/components/ui/primitives";
 import { auditLog } from "@/lib/audit";
-import type { CfpDocumentDoc } from "@/lib/firebase/types";
+import type {
+  CfpDocumentDoc,
+  TherapeuticContractDoc,
+} from "@/lib/firebase/types";
 import { listPatientCfpDocuments } from "@/modules/clinical/cfp-documents";
+import { listPatientContracts } from "@/modules/contracts/service";
 import {
   listPatientClinicalEvolutions,
   listPatientPrivateNotes,
@@ -54,6 +58,7 @@ function PatientDetailContent() {
   const [evolutions, setEvolutions] = useState<ClinicalEvolutionItem[]>([]);
   const [privateNotes, setPrivateNotes] = useState<PrivateNoteItem[]>([]);
   const [cfpDocuments, setCfpDocuments] = useState<CfpDocumentDoc[]>([]);
+  const [contracts, setContracts] = useState<TherapeuticContractDoc[]>([]);
   const [clinicalSessions, setClinicalSessions] = useState<
     ClinicalSessionOption[]
   >([]);
@@ -72,7 +77,7 @@ function PatientDetailContent() {
         userId: workspace.user.id,
         organizationId: workspace.organization.id,
       };
-      const [evos, notes, docs, sessions] = await Promise.all([
+      const [evos, notes, docs, contractList, sessions] = await Promise.all([
         listPatientClinicalEvolutions(ctx, patientId, {
           auditRead: options?.auditRecordRead ?? false,
         }),
@@ -81,11 +86,13 @@ function PatientDetailContent() {
           auditRead: false,
         }),
         listPatientCfpDocuments(workspace.organization.id, patientId),
+        listPatientContracts(ctx, patientId),
         listPatientSessionsForClinical(workspace.organization.id, patientId),
       ]);
       setEvolutions(evos);
       setPrivateNotes(notes);
       setCfpDocuments(docs);
+      setContracts(contractList);
       setClinicalSessions(sessions);
     },
     [workspace, patientId, showArchivedNotes],
@@ -115,7 +122,7 @@ function PatientDetailContent() {
         });
         setPatient(detail);
 
-        const [evos, notes, docs, sessions] = await Promise.all([
+        const [evos, notes, docs, contractList, sessions] = await Promise.all([
           listPatientClinicalEvolutions(ctx, patientId, {
             auditRead: !isSilent && initialTab === "prontuario",
           }),
@@ -124,11 +131,13 @@ function PatientDetailContent() {
             auditRead: !isSilent && initialTab === "privadas",
           }),
           listPatientCfpDocuments(workspace.organization.id, patientId),
+          listPatientContracts(ctx, patientId),
           listPatientSessionsForClinical(workspace.organization.id, patientId),
         ]);
         setEvolutions(evos);
         setPrivateNotes(notes);
         setCfpDocuments(docs);
+        setContracts(contractList);
         setClinicalSessions(sessions);
         if (!isSilent) {
           auditedTabsRef.current.add(initialTab);
@@ -283,6 +292,7 @@ function PatientDetailContent() {
         evolutions={evolutions}
         privateNotes={privateNotes}
         cfpDocuments={cfpDocuments}
+        contracts={contracts}
         clinicalSessions={clinicalSessions}
         showArchivedNotes={showArchivedNotes}
         onToggleShowArchivedNotes={handleToggleArchivedNotes}

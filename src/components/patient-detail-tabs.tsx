@@ -12,6 +12,7 @@ import {
   FileBadge2,
   FileCheck2,
   FileLock2,
+  FileSignature,
   Link2,
   Loader2,
   MessageCircle,
@@ -34,6 +35,7 @@ import {
   type PatientFormDefaults,
 } from "@/components/patient-form";
 import { CfpDocumentsPanel } from "@/components/clinical/cfp-documents-panel";
+import { PatientContractsSection } from "@/components/contracts/patient-contracts-section";
 import { ProntuarioPanel } from "@/components/clinical/prontuario-panel";
 import { PrivateNotesPanel } from "@/components/clinical/private-notes-panel";
 import { AnamnesisQuestionField } from "@/components/templates/anamnesis-question-field";
@@ -42,7 +44,9 @@ import type {
   AnamnesisTemplateDoc,
   CfpDocumentDoc,
   EvolutionTemplateDoc,
+  TherapeuticContractDoc,
 } from "@/lib/firebase/types";
+import { createTherapeuticContractForPatient } from "@/modules/contracts/service";
 import { formatPhoneBr } from "@/lib/validators";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import {
@@ -125,6 +129,7 @@ export function PatientDetailTabs({
   evolutions,
   privateNotes,
   cfpDocuments,
+  contracts,
   clinicalSessions,
   showArchivedNotes,
   onToggleShowArchivedNotes,
@@ -161,6 +166,7 @@ export function PatientDetailTabs({
   evolutions: ClinicalEvolutionItem[];
   privateNotes: PrivateNoteItem[];
   cfpDocuments: CfpDocumentDoc[];
+  contracts: TherapeuticContractDoc[];
   clinicalSessions: ClinicalSessionOption[];
   showArchivedNotes: boolean;
   onToggleShowArchivedNotes: (next: boolean) => void;
@@ -181,6 +187,7 @@ export function PatientDetailTabs({
   );
   const [selectedAnamnesisTemplateId, setSelectedAnamnesisTemplateId] =
     useState<string>(anamnesis?.templateId ?? defaultAnamnesisTemplate.id);
+  const [includeContractInIntake, setIncludeContractInIntake] = useState(false);
 
   const [generatingLink, setGeneratingLink] = useState(false);
   const [generatedLink, setGeneratedLink] = useState<{
@@ -257,10 +264,23 @@ export function PatientDetailTabs({
     setLinkCopied(false);
     setGeneratingLink(true);
     try {
+      let linkedContractToken: string | null = null;
+      if (includeContractInIntake) {
+        const createdContract = await createTherapeuticContractForPatient(
+          { userId, organizationId },
+          patientId,
+        );
+        linkedContractToken = createdContract.rawToken;
+      }
+
       const result = await createPatientIntakeToken(
         { userId, organizationId },
         patientId,
-        { expiresInDays: 7, templateId: selectedIntakeTemplateId },
+        {
+          expiresInDays: 7,
+          templateId: selectedIntakeTemplateId,
+          linkedContractToken,
+        },
       );
 
       const payload = buildIntakeSharePayload(
@@ -272,10 +292,12 @@ export function PatientDetailTabs({
 
       setGeneratedLink({
         ...payload,
-        templateName: result.templateName,
+        templateName: linkedContractToken
+          ? `${result.templateName} + Contrato Terapêutico`
+          : result.templateName,
         justGenerated: true,
       });
-      await onReloadPatient();
+      await Promise.all([onReloadPatient(), onReloadClinical()]);
     } catch (err) {
       setLinkError(
         err instanceof Error ? err.message : "Não foi possível gerar o link.",
@@ -383,6 +405,12 @@ export function PatientDetailTabs({
                   ) : (
                     <Badge tone="warning">Aguardando termo LGPD</Badge>
                   )}
+                  {contracts.some((c) => c.status === "SIGNED") ? (
+                    <Badge tone="success">
+                      <FileSignature className="h-3 w-3" />
+                      Contrato assinado
+                    </Badge>
+                  ) : null}
                 </div>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   {formattedPhone ? (
@@ -484,6 +512,18 @@ export function PatientDetailTabs({
                   O paciente preenche no celular sem precisar criar conta. Uso único, validade de 7 dias;
                   assim que ele envia, os dados e o aceite LGPD entram automaticamente nesta ficha.
                 </p>
+                <label className="mt-2 inline-flex items-center gap-2 text-xs text-foreground cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includeContractInIntake}
+                    onChange={(e) => setIncludeContractInIntake(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-border accent-primary"
+                  />
+                  <span>
+                    Incluir <strong>Contrato Terapêutico Digital</strong> ao final
+                    da Anamnese
+                  </span>
+                </label>
               </div>
 
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
@@ -634,15 +674,16 @@ export function PatientDetailTabs({
             className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
           >
             <FileBadge2 className="h-4 w-4 shrink-0" />
-            <span>Documentos CFP</span>
+            <span>Contrato &amp; Docs CFP</span>
             <Badge
               tone={
+                contracts.some((c) => c.status === "SIGNED") ||
                 cfpDocuments.some((d) => d.status === "FINALIZED")
                   ? "success"
                   : "neutral"
               }
             >
-              {cfpDocuments.length}
+              {contracts.length + cfpDocuments.length}
             </Badge>
           </Tabs.Trigger>
 
@@ -695,15 +736,28 @@ export function PatientDetailTabs({
         </Tabs.Content>
 
         <Tabs.Content value="documentos">
-          <CfpDocumentsPanel
-            userId={userId}
-            organizationId={organizationId}
-            patientId={patientId}
-            patientName={fullName}
-            documents={cfpDocuments}
-            sessions={clinicalSessions}
-            onReload={onReloadClinical}
-          />
+          <div className="space-y-6">
+            <PatientContractsSection
+              userId={userId}
+              organizationId={organizationId}
+              patientId={patientId}
+              patientDisplayName={firstDisplayName}
+              phoneWhatsapp={phoneWhatsapp}
+              contracts={contracts}
+              onReload={async () => {
+                await Promise.all([onReloadPatient(), onReloadClinical()]);
+              }}
+            />
+            <CfpDocumentsPanel
+              userId={userId}
+              organizationId={organizationId}
+              patientId={patientId}
+              patientName={fullName}
+              documents={cfpDocuments}
+              sessions={clinicalSessions}
+              onReload={onReloadClinical}
+            />
+          </div>
         </Tabs.Content>
 
         <Tabs.Content value="anamnese">

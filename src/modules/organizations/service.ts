@@ -15,6 +15,7 @@ import {
   type UserDoc,
 } from "@/lib/firebase/types";
 import { createUuid, generateRandomToken } from "@/lib/id";
+import { resolveOrganizationContractTemplate } from "@/modules/contracts/service";
 import {
   buildDefaultAnamnesisTemplates,
   buildDefaultEvolutionTemplates,
@@ -218,6 +219,7 @@ export interface WorkspaceProfileData {
     whatsappBillingTemplate: string;
     anamnesisTemplates: AnamnesisTemplateDoc[];
     evolutionTemplates: EvolutionTemplateDoc[];
+    therapeuticContractTemplate: string;
     onboardingCompletedAt: Date | null;
   };
   subscription: {
@@ -288,6 +290,7 @@ export async function getWorkspaceProfileData(
       whatsappBillingTemplate: settingsDoc.whatsappBillingTemplate,
       anamnesisTemplates: resolveOrganizationAnamnesisTemplates(settingsDoc),
       evolutionTemplates: resolveOrganizationEvolutionTemplates(settingsDoc),
+      therapeuticContractTemplate: resolveOrganizationContractTemplate(settingsDoc),
       onboardingCompletedAt: settingsDoc.onboardingCompletedAt
         ? new Date(settingsDoc.onboardingCompletedAt)
         : null,

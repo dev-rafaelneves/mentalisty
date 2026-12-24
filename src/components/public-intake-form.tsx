@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardList,
+  FileSignature,
   HeartHandshake,
   Loader2,
   LockKeyhole,
@@ -71,6 +72,7 @@ export function PublicIntakeForm({
   psychologistName,
   psychologistCrp,
   templateName = null,
+  linkedContractToken = null,
   prefill,
   questions,
 }: {
@@ -79,6 +81,7 @@ export function PublicIntakeForm({
   psychologistName: string;
   psychologistCrp: string | null;
   templateName?: string | null;
+  linkedContractToken?: string | null;
   prefill: PublicIntakePrefill;
   questions: AnamnesisQuestionItem[];
 }) {
@@ -231,6 +234,21 @@ export function PublicIntakeForm({
             {entity.orgSuffix ? ` (${entity.orgSuffix})` : ""}. Por segurança,
             este link de uso único foi encerrado.
           </p>
+          {linkedContractToken ? (
+            <div className="pt-3 space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+                Última etapa do seu início clínico
+              </p>
+              <Link
+                href={`/contrato?token=${encodeURIComponent(linkedContractToken)}`}
+              >
+                <Button size="lg">
+                  <FileSignature className="h-4 w-4" />
+                  Ler e assinar o Contrato Terapêutico →
+                </Button>
+              </Link>
+            </div>
+          ) : null}
         </CardBody>
       </Card>
     );

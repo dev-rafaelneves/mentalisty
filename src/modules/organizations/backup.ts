@@ -19,6 +19,7 @@ import type {
   RecurrenceRuleDoc,
   ScheduleBlockDoc,
   SessionDoc,
+  TherapeuticContractDoc,
 } from "@/lib/firebase/types";
 import { sha256Hex } from "@/lib/id";
 
@@ -40,6 +41,7 @@ export interface WorkspaceBackupCounts {
   financialEntries: number;
   clinicExpenses?: number;
   cfpDocuments?: number;
+  therapeuticContracts?: number;
   auditLogs: number;
 }
 
@@ -67,6 +69,7 @@ export interface WorkspaceBackupPayload {
     financialEntries: FinancialEntryDoc[];
     clinicExpenses?: ClinicExpenseDoc[];
     cfpDocuments?: CfpDocumentDoc[];
+    therapeuticContracts?: TherapeuticContractDoc[];
     auditLogs: AuditLogDoc[];
   };
 }
@@ -106,6 +109,7 @@ export async function exportWorkspaceBackup(
     financialEntries,
     clinicExpenses,
     cfpDocuments,
+    therapeuticContracts,
     auditLogs,
   ] = await Promise.all([
     store.getDoc<OrganizationDoc>(`organizations/${ctx.organizationId}`),
@@ -152,6 +156,9 @@ export async function exportWorkspaceBackup(
     store.listCollection<CfpDocumentDoc>(
       `organizations/${ctx.organizationId}/cfp_documents`,
     ),
+    store.listCollection<TherapeuticContractDoc>(
+      `organizations/${ctx.organizationId}/therapeutic_contracts`,
+    ),
     store.listCollection<AuditLogDoc>(
       `organizations/${ctx.organizationId}/audit_logs`,
     ),
@@ -191,6 +198,7 @@ export async function exportWorkspaceBackup(
     financialEntries: financialEntries.length,
     clinicExpenses: clinicExpenses.length,
     cfpDocuments: cfpDocuments.length,
+    therapeuticContracts: therapeuticContracts.length,
     auditLogs: auditLogs.length,
   };
 
@@ -216,6 +224,7 @@ export async function exportWorkspaceBackup(
       financialEntries: financialEntries.sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
       clinicExpenses: clinicExpenses.sort((a, b) => a.paidDate.localeCompare(b.paidDate)),
       cfpDocuments: cfpDocuments.sort((a, b) => a.issueDate.localeCompare(b.issueDate)),
+      therapeuticContracts: therapeuticContracts.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
       auditLogs: auditLogs.sort((a, b) => b.createdAtMs - a.createdAtMs),
     },
   };

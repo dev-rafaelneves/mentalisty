@@ -707,7 +707,11 @@ export async function savePatientAnamnesisByPsychologist(
 export async function createPatientIntakeToken(
   ctx: TenantActorContext,
   patientId: string,
-  options?: { expiresInDays?: number; templateId?: string | null },
+  options?: {
+    expiresInDays?: number;
+    templateId?: string | null;
+    linkedContractToken?: string | null;
+  },
   store: MentalistyStore = getStore(),
 ): Promise<{
   rawToken: string;
@@ -788,6 +792,7 @@ export async function createPatientIntakeToken(
     templateId: selectedTemplate.id,
     templateName: selectedTemplate.name,
     anamnesisQuestions: selectedTemplate.questions,
+    linkedContractToken: options?.linkedContractToken ?? null,
     expiresAt: expiresAt.toISOString(),
     expiresAtMs: expiresAt.getTime(),
     usedAt: null,
@@ -842,6 +847,7 @@ export type PublicIntakeValidationResult =
       psychologistName: string;
       psychologistCrp: string | null;
       templateName: string | null;
+      linkedContractToken: string | null;
       expiresAt: Date;
       patientPrefill: PublicIntakeDoc["patientPrefill"];
       anamnesisQuestions: AnamnesisQuestionItem[];
@@ -882,6 +888,7 @@ export async function validatePublicIntakeToken(
     }),
     psychologistCrp: doc.psychologistCrp,
     templateName: doc.templateName ?? null,
+    linkedContractToken: doc.linkedContractToken ?? null,
     expiresAt: new Date(doc.expiresAt),
     patientPrefill: doc.patientPrefill,
     anamnesisQuestions: doc.anamnesisQuestions,

@@ -33,6 +33,12 @@
         "headers": [
           { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate" }
         ]
+      },
+      {
+        "source": "/contrato{,/**}",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate" }
+        ]
       }
     ]
   },

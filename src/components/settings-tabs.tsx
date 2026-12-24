@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { BackupPanel } from "@/components/backup-panel";
+import { ContractTemplateEditor } from "@/components/contracts/contract-template-editor";
 import { SecurityPanel } from "@/components/security-panel";
 import { ClinicalTemplatesPanel } from "@/components/templates/clinical-templates-panel";
 import {
@@ -88,6 +89,11 @@ const ACTION_LABELS: Record<string, string> = {
   CFP_DOCUMENT_UPDATED: "Rascunho de documento CFP atualizado",
   CFP_DOCUMENT_FINALIZED: "Documento CFP finalizado e travado (SHA-256)",
   CFP_DOCUMENT_EXPORTED: "Documento CFP exportado em PDF (M + Ψ)",
+  CONTRACT_TEMPLATE_UPDATED: "Modelo de Contrato Terapêutico atualizado",
+  CONTRACT_CREATED: "Contrato Terapêutico gerado para assinatura",
+  CONTRACT_SIGNED: "Contrato Terapêutico assinado pelo paciente (SHA-256)",
+  CONTRACT_REVOKED: "Link pendente de Contrato Terapêutico revogado",
+  CONTRACT_EXPORTED: "Contrato Terapêutico exportado em PDF (M + Ψ)",
   WORKSPACE_BACKUP_EXPORTED: "Backup completo do consultório exportado (JSON)",
 };
 
@@ -124,6 +130,11 @@ const RESOURCE_META: Record<
     label: "Documento CFP",
     dotClass: "bg-primary",
     tone: "sage",
+  },
+  therapeutic_contract: {
+    label: "Contrato",
+    dotClass: "bg-primary",
+    tone: "success",
   },
   patient: {
     label: "Paciente",
@@ -175,6 +186,7 @@ export function SettingsTabs({
   defaults,
   anamnesisTemplates,
   evolutionTemplates,
+  therapeuticContractTemplate,
   onSaveSettings,
   onTemplatesChanged,
   onReloadAuditLogs,
@@ -187,6 +199,7 @@ export function SettingsTabs({
   defaults: WorkspaceFormDefaults;
   anamnesisTemplates: AnamnesisTemplateDoc[];
   evolutionTemplates: EvolutionTemplateDoc[];
+  therapeuticContractTemplate: string;
   onSaveSettings: (input: OnboardingInput) => Promise<void>;
   onTemplatesChanged: () => Promise<void>;
   onReloadAuditLogs: () => Promise<void>;
@@ -246,13 +259,21 @@ export function SettingsTabs({
       </Tabs.Content>
 
       <Tabs.Content value="modelos">
-        <ClinicalTemplatesPanel
-          userId={userId}
-          organizationId={organizationId}
-          anamnesisTemplates={anamnesisTemplates}
-          evolutionTemplates={evolutionTemplates}
-          onTemplatesChanged={onTemplatesChanged}
-        />
+        <div className="space-y-6">
+          <ClinicalTemplatesPanel
+            userId={userId}
+            organizationId={organizationId}
+            anamnesisTemplates={anamnesisTemplates}
+            evolutionTemplates={evolutionTemplates}
+            onTemplatesChanged={onTemplatesChanged}
+          />
+          <ContractTemplateEditor
+            userId={userId}
+            organizationId={organizationId}
+            initialTemplate={therapeuticContractTemplate}
+            onSaved={onTemplatesChanged}
+          />
+        </div>
       </Tabs.Content>
 
       <Tabs.Content value="seguranca">

@@ -158,6 +158,7 @@ export interface OrganizationSettingsDoc extends Record<string, unknown> {
   defaultAnamnesisSchema: AnamnesisQuestionItem[];
   anamnesisTemplates?: AnamnesisTemplateDoc[];
   evolutionTemplates?: EvolutionTemplateDoc[];
+  therapeuticContractTemplate?: string | null;
   onboardingCompletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -268,6 +269,7 @@ export interface PublicIntakeDoc extends Record<string, unknown> {
   anamnesisQuestions: AnamnesisQuestionItem[];
   templateId?: string | null;
   templateName?: string | null;
+  linkedContractToken?: string | null;
   expiresAt: string;
   expiresAtMs: number;
   usedAt: string | null;
@@ -516,4 +518,60 @@ export interface CfpDocumentDoc extends Record<string, unknown> {
   contentSha256: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type TherapeuticContractStatus =
+  | "PENDING_SIGNATURE"
+  | "SIGNED"
+  | "REVOKED";
+
+export interface TherapeuticContractDoc extends Record<string, unknown> {
+  id: string;
+  organizationId: string;
+  patientId: string;
+  authorUserId: string;
+  contractCode: string;
+  title: string;
+  version: string;
+  organizationNameSnapshot: string;
+  psychologistNameSnapshot: string;
+  psychologistCrpSnapshot: string;
+  patientNameSnapshot: string;
+  patientSocialNameSnapshot: string | null;
+  renderedBody: string;
+  status: TherapeuticContractStatus;
+  publicToken: string | null;
+  expiresAt: string;
+  signedAt: string | null;
+  signerFullName: string | null;
+  signerCpfDigits: string | null;
+  acceptedTerms: boolean;
+  acceptedLgpdVersion: string | null;
+  contentSha256: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicContractDoc extends Record<string, unknown> {
+  token: string;
+  contractId: string;
+  organizationId: string;
+  organizationName: string;
+  psychologistName: string;
+  psychologistCrp: string;
+  patientId: string;
+  patientNamePrefill: string;
+  contractCode: string;
+  title: string;
+  version: string;
+  renderedBody: string;
+  expiresAt: string;
+  expiresAtMs: number;
+  signedAt: string | null;
+  signerFullName: string | null;
+  signerCpfDigits: string | null;
+  acceptedTerms: boolean;
+  acceptedLgpdVersion: string | null;
+  contentSha256: string | null;
+  createdAt: string;
 }

@@ -54,6 +54,11 @@ export type AuditAction =
   | "CFP_DOCUMENT_UPDATED"
   | "CFP_DOCUMENT_FINALIZED"
   | "CFP_DOCUMENT_EXPORTED"
+  | "CONTRACT_TEMPLATE_UPDATED"
+  | "CONTRACT_CREATED"
+  | "CONTRACT_SIGNED"
+  | "CONTRACT_REVOKED"
+  | "CONTRACT_EXPORTED"
   | "WORKSPACE_BACKUP_EXPORTED"
   | "INTAKE_TOKEN_CREATED"
   | "INTAKE_SUBMITTED";
@@ -73,6 +78,9 @@ const FORBIDDEN_METADATA_KEYS = new Set([
   "token",
   "cpf",
   "payercpf",
+  "signercpf",
+  "signercpfdigits",
+  "renderedbody",
   "backupcodes",
 ]);
 

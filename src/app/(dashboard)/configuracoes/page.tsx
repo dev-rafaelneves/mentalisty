@@ -80,6 +80,9 @@ export default function SettingsPage() {
         emailVerified={workspace.user.emailVerified}
         anamnesisTemplates={workspace.settings.anamnesisTemplates}
         evolutionTemplates={workspace.settings.evolutionTemplates}
+        therapeuticContractTemplate={
+          workspace.settings.therapeuticContractTemplate
+        }
         auditEntries={auditEntries}
         onReloadAuditLogs={loadLogs}
         onTemplatesChanged={async () => {

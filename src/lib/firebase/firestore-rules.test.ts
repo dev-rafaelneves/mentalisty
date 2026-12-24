@@ -65,6 +65,7 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
       "match /financial_entries/{entryId}",
       "match /clinic_expenses/{expenseId}",
       "match /cfp_documents/{docId}",
+      "match /therapeutic_contracts/{contractId}",
       "match /audit_logs/{logId}",
     ];
 
@@ -109,6 +110,23 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
     expect(cfpDocBlock).toContain("request.resource.data.finalizedAt != null");
     expect(cfpDocBlock).toContain("request.resource.data.contentSha256 != null");
     expect(cfpDocBlock).toContain("allow delete: if false;");
+
+    const contractBlock = extractMatchBlock(
+      rulesText,
+      "match /therapeutic_contracts/{contractId}",
+    );
+    expect(contractBlock).toContain("resource.data.status != 'SIGNED'");
+    expect(contractBlock).toContain("allow delete: if false;");
+
+    const pubContractBlock = extractMatchBlock(
+      rulesText,
+      "match /public_contracts/{token}",
+    );
+    expect(pubContractBlock).toContain("allow list: if false;");
+    expect(pubContractBlock).toContain("resource.data.signedAt == null");
+    expect(pubContractBlock).toContain("request.resource.data.acceptedTerms == true");
+    expect(pubContractBlock).toContain("request.resource.data.contentSha256 != null");
+    expect(pubContractBlock).toContain("request.resource.data.renderedBody == resource.data.renderedBody");
   });
 
   it("enforces exclusive author UID access on private_notes (Registro Documental)", () => {
@@ -162,6 +180,16 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
     expect(anamneseRule).toBeDefined();
     expect(
       anamneseRule?.headers.some(
+        (h) => h.key === "Cache-Control" && h.value.includes("no-store"),
+      ),
+    ).toBe(true);
+
+    const contratoRule = allHeaders.find((h) =>
+      h.source.includes("contrato"),
+    );
+    expect(contratoRule).toBeDefined();
+    expect(
+      contratoRule?.headers.some(
         (h) => h.key === "Cache-Control" && h.value.includes("no-store"),
       ),
     ).toBe(true);
