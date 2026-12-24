@@ -13,8 +13,10 @@ import { Button, Card, CardBody } from "@/components/ui/primitives";
 import { auditLog } from "@/lib/audit";
 import type {
   CfpDocumentDoc,
+  ClinicalAssessmentDoc,
   TherapeuticContractDoc,
 } from "@/lib/firebase/types";
+import { listPatientAssessments } from "@/modules/assessments/service";
 import { listPatientCfpDocuments } from "@/modules/clinical/cfp-documents";
 import { listPatientContracts } from "@/modules/contracts/service";
 import {
@@ -37,6 +39,7 @@ function resolveInitialTab(
   if (
     tabParam === "prontuario" ||
     tabParam === "privadas" ||
+    tabParam === "escalas" ||
     tabParam === "documentos" ||
     tabParam === "anamnese" ||
     tabParam === "cadastro"
@@ -59,6 +62,7 @@ function PatientDetailContent() {
   const [privateNotes, setPrivateNotes] = useState<PrivateNoteItem[]>([]);
   const [cfpDocuments, setCfpDocuments] = useState<CfpDocumentDoc[]>([]);
   const [contracts, setContracts] = useState<TherapeuticContractDoc[]>([]);
+  const [assessments, setAssessments] = useState<ClinicalAssessmentDoc[]>([]);
   const [clinicalSessions, setClinicalSessions] = useState<
     ClinicalSessionOption[]
   >([]);
@@ -77,22 +81,25 @@ function PatientDetailContent() {
         userId: workspace.user.id,
         organizationId: workspace.organization.id,
       };
-      const [evos, notes, docs, contractList, sessions] = await Promise.all([
-        listPatientClinicalEvolutions(ctx, patientId, {
-          auditRead: options?.auditRecordRead ?? false,
-        }),
-        listPatientPrivateNotes(ctx, patientId, {
-          includeArchived: options?.includeArchived ?? showArchivedNotes,
-          auditRead: false,
-        }),
-        listPatientCfpDocuments(workspace.organization.id, patientId),
-        listPatientContracts(ctx, patientId),
-        listPatientSessionsForClinical(workspace.organization.id, patientId),
-      ]);
+      const [evos, notes, docs, contractList, assessmentList, sessions] =
+        await Promise.all([
+          listPatientClinicalEvolutions(ctx, patientId, {
+            auditRead: options?.auditRecordRead ?? false,
+          }),
+          listPatientPrivateNotes(ctx, patientId, {
+            includeArchived: options?.includeArchived ?? showArchivedNotes,
+            auditRead: false,
+          }),
+          listPatientCfpDocuments(workspace.organization.id, patientId),
+          listPatientContracts(ctx, patientId),
+          listPatientAssessments(ctx, patientId),
+          listPatientSessionsForClinical(workspace.organization.id, patientId),
+        ]);
       setEvolutions(evos);
       setPrivateNotes(notes);
       setCfpDocuments(docs);
       setContracts(contractList);
+      setAssessments(assessmentList);
       setClinicalSessions(sessions);
     },
     [workspace, patientId, showArchivedNotes],
@@ -122,22 +129,25 @@ function PatientDetailContent() {
         });
         setPatient(detail);
 
-        const [evos, notes, docs, contractList, sessions] = await Promise.all([
-          listPatientClinicalEvolutions(ctx, patientId, {
-            auditRead: !isSilent && initialTab === "prontuario",
-          }),
-          listPatientPrivateNotes(ctx, patientId, {
-            includeArchived: showArchivedNotes,
-            auditRead: !isSilent && initialTab === "privadas",
-          }),
-          listPatientCfpDocuments(workspace.organization.id, patientId),
-          listPatientContracts(ctx, patientId),
-          listPatientSessionsForClinical(workspace.organization.id, patientId),
-        ]);
+        const [evos, notes, docs, contractList, assessmentList, sessions] =
+          await Promise.all([
+            listPatientClinicalEvolutions(ctx, patientId, {
+              auditRead: !isSilent && initialTab === "prontuario",
+            }),
+            listPatientPrivateNotes(ctx, patientId, {
+              includeArchived: showArchivedNotes,
+              auditRead: !isSilent && initialTab === "privadas",
+            }),
+            listPatientCfpDocuments(workspace.organization.id, patientId),
+            listPatientContracts(ctx, patientId),
+            listPatientAssessments(ctx, patientId),
+            listPatientSessionsForClinical(workspace.organization.id, patientId),
+          ]);
         setEvolutions(evos);
         setPrivateNotes(notes);
         setCfpDocuments(docs);
         setContracts(contractList);
+        setAssessments(assessmentList);
         setClinicalSessions(sessions);
         if (!isSilent) {
           auditedTabsRef.current.add(initialTab);
@@ -293,6 +303,7 @@ function PatientDetailContent() {
         privateNotes={privateNotes}
         cfpDocuments={cfpDocuments}
         contracts={contracts}
+        assessments={assessments}
         clinicalSessions={clinicalSessions}
         showArchivedNotes={showArchivedNotes}
         onToggleShowArchivedNotes={handleToggleArchivedNotes}

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
+  Activity,
   Archive,
   Check,
   CheckCircle2,
@@ -34,6 +35,7 @@ import {
   PatientForm,
   type PatientFormDefaults,
 } from "@/components/patient-form";
+import { PatientAssessmentsPanel } from "@/components/assessments/patient-assessments-panel";
 import { CfpDocumentsPanel } from "@/components/clinical/cfp-documents-panel";
 import { PatientContractsSection } from "@/components/contracts/patient-contracts-section";
 import { ProntuarioPanel } from "@/components/clinical/prontuario-panel";
@@ -43,6 +45,7 @@ import type {
   AnamnesisQuestionItem,
   AnamnesisTemplateDoc,
   CfpDocumentDoc,
+  ClinicalAssessmentDoc,
   EvolutionTemplateDoc,
   TherapeuticContractDoc,
 } from "@/lib/firebase/types";
@@ -102,6 +105,7 @@ function buildIntakeSharePayload(
 export type PatientDetailTabKey =
   | "prontuario"
   | "privadas"
+  | "escalas"
   | "documentos"
   | "anamnese"
   | "cadastro";
@@ -130,6 +134,7 @@ export function PatientDetailTabs({
   privateNotes,
   cfpDocuments,
   contracts,
+  assessments,
   clinicalSessions,
   showArchivedNotes,
   onToggleShowArchivedNotes,
@@ -167,6 +172,7 @@ export function PatientDetailTabs({
   privateNotes: PrivateNoteItem[];
   cfpDocuments: CfpDocumentDoc[];
   contracts: TherapeuticContractDoc[];
+  assessments: ClinicalAssessmentDoc[];
   clinicalSessions: ClinicalSessionOption[];
   showArchivedNotes: boolean;
   onToggleShowArchivedNotes: (next: boolean) => void;
@@ -670,6 +676,25 @@ export function PatientDetailTabs({
           </Tabs.Trigger>
 
           <Tabs.Trigger
+            value="escalas"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
+          >
+            <Activity className="h-4 w-4 shrink-0" />
+            <span>Escalas</span>
+            <Badge
+              tone={
+                assessments.some((a) => a.riskAlertTriggered)
+                  ? "danger"
+                  : assessments.some((a) => a.status === "COMPLETED")
+                    ? "sage"
+                    : "neutral"
+              }
+            >
+              {assessments.filter((a) => a.status === "COMPLETED").length}
+            </Badge>
+          </Tabs.Trigger>
+
+          <Tabs.Trigger
             value="documentos"
             className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
           >
@@ -731,6 +756,18 @@ export function PatientDetailTabs({
             sessions={clinicalSessions}
             showArchived={showArchivedNotes}
             onToggleShowArchived={onToggleShowArchivedNotes}
+            onReload={onReloadClinical}
+          />
+        </Tabs.Content>
+
+        <Tabs.Content value="escalas">
+          <PatientAssessmentsPanel
+            userId={userId}
+            organizationId={organizationId}
+            patientId={patientId}
+            patientDisplayName={firstDisplayName}
+            phoneWhatsapp={phoneWhatsapp}
+            assessments={assessments}
             onReload={onReloadClinical}
           />
         </Tabs.Content>

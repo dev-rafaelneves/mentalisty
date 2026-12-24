@@ -4,6 +4,7 @@ import type {
   AuditLogDoc,
   BillingPackageDoc,
   CfpDocumentDoc,
+  ClinicalAssessmentDoc,
   ClinicExpenseDoc,
   ClinicalEvolutionAddendumDoc,
   ClinicalEvolutionDoc,
@@ -42,6 +43,7 @@ export interface WorkspaceBackupCounts {
   clinicExpenses?: number;
   cfpDocuments?: number;
   therapeuticContracts?: number;
+  clinicalAssessments?: number;
   auditLogs: number;
 }
 
@@ -70,6 +72,7 @@ export interface WorkspaceBackupPayload {
     clinicExpenses?: ClinicExpenseDoc[];
     cfpDocuments?: CfpDocumentDoc[];
     therapeuticContracts?: TherapeuticContractDoc[];
+    clinicalAssessments?: ClinicalAssessmentDoc[];
     auditLogs: AuditLogDoc[];
   };
 }
@@ -110,6 +113,7 @@ export async function exportWorkspaceBackup(
     clinicExpenses,
     cfpDocuments,
     therapeuticContracts,
+    clinicalAssessments,
     auditLogs,
   ] = await Promise.all([
     store.getDoc<OrganizationDoc>(`organizations/${ctx.organizationId}`),
@@ -159,6 +163,9 @@ export async function exportWorkspaceBackup(
     store.listCollection<TherapeuticContractDoc>(
       `organizations/${ctx.organizationId}/therapeutic_contracts`,
     ),
+    store.listCollection<ClinicalAssessmentDoc>(
+      `organizations/${ctx.organizationId}/clinical_assessments`,
+    ),
     store.listCollection<AuditLogDoc>(
       `organizations/${ctx.organizationId}/audit_logs`,
     ),
@@ -199,6 +206,7 @@ export async function exportWorkspaceBackup(
     clinicExpenses: clinicExpenses.length,
     cfpDocuments: cfpDocuments.length,
     therapeuticContracts: therapeuticContracts.length,
+    clinicalAssessments: clinicalAssessments.length,
     auditLogs: auditLogs.length,
   };
 
@@ -225,6 +233,7 @@ export async function exportWorkspaceBackup(
       clinicExpenses: clinicExpenses.sort((a, b) => a.paidDate.localeCompare(b.paidDate)),
       cfpDocuments: cfpDocuments.sort((a, b) => a.issueDate.localeCompare(b.issueDate)),
       therapeuticContracts: therapeuticContracts.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      clinicalAssessments: clinicalAssessments.sort((a, b) => a.appliedDate.localeCompare(b.appliedDate)),
       auditLogs: auditLogs.sort((a, b) => b.createdAtMs - a.createdAtMs),
     },
   };

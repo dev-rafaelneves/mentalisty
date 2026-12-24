@@ -221,6 +221,17 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // v1.3 Clinical Screening & Monitoring Scales (PHQ-9, GAD-7, DASS-21 — 5-year CFP retention)
+      match /clinical_assessments/{assessmentId} {
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId;
+        allow update: if isOrgMember(orgId)
+          && request.resource.data.organizationId == resource.data.organizationId
+          && request.resource.data.patientId == resource.data.patientId;
+        allow delete: if false;
+      }
+
       // Immutable append-only audit trail
       match /audit_logs/{logId} {
         allow read, create: if isOrgMember(orgId);
@@ -281,6 +292,31 @@ service cloud.firestore {
           && request.resource.data.contractId == resource.data.contractId
           && request.resource.data.token == resource.data.token
           && request.resource.data.renderedBody == resource.data.renderedBody
+        );
+    }
+
+    // Public single-use clinical scale links (PHQ-9, GAD-7, DASS-21 — no login, no enumeration)
+    match /public_assessments/{token} {
+      allow list: if false;
+
+      allow get: if isOrgMember(resource.data.organizationId)
+        || (resource.data.submittedAt == null && resource.data.expiresAtMs > request.time.toMillis());
+
+      allow create: if isOrgMember(request.resource.data.organizationId)
+        && request.resource.data.submittedAt == null;
+      allow delete: if isOrgMember(resource.data.organizationId);
+
+      allow update: if isOrgMember(resource.data.organizationId)
+        || (
+          resource.data.submittedAt == null
+          && resource.data.expiresAtMs > request.time.toMillis()
+          && request.resource.data.submittedAt != null
+          && request.resource.data.answers != null
+          && request.resource.data.organizationId == resource.data.organizationId
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.assessmentId == resource.data.assessmentId
+          && request.resource.data.scaleCode == resource.data.scaleCode
+          && request.resource.data.token == resource.data.token
         );
     }
 

@@ -94,6 +94,9 @@ const ACTION_LABELS: Record<string, string> = {
   CONTRACT_SIGNED: "Contrato Terapêutico assinado pelo paciente (SHA-256)",
   CONTRACT_REVOKED: "Link pendente de Contrato Terapêutico revogado",
   CONTRACT_EXPORTED: "Contrato Terapêutico exportado em PDF (M + Ψ)",
+  ASSESSMENT_CREATED: "Escala clínica aplicada em sessão",
+  ASSESSMENT_LINK_CREATED: "Link público de escala clínica gerado",
+  ASSESSMENT_SUBMITTED: "Escala clínica respondida pelo paciente",
   WORKSPACE_BACKUP_EXPORTED: "Backup completo do consultório exportado (JSON)",
 };
 
@@ -135,6 +138,11 @@ const RESOURCE_META: Record<
     label: "Contrato",
     dotClass: "bg-primary",
     tone: "success",
+  },
+  clinical_assessment: {
+    label: "Escala Clínica",
+    dotClass: "bg-primary",
+    tone: "sage",
   },
   patient: {
     label: "Paciente",

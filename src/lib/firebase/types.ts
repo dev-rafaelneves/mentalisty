@@ -575,3 +575,62 @@ export interface PublicContractDoc extends Record<string, unknown> {
   contentSha256: string | null;
   createdAt: string;
 }
+
+export type ClinicalScaleCode = "PHQ9" | "GAD7" | "DASS21";
+
+export type ClinicalAssessmentStatus = "PENDING_PATIENT" | "COMPLETED";
+export type ClinicalAssessmentSource = "IN_SESSION" | "PATIENT_LINK";
+export type AssessmentSeverityTone = "success" | "warning" | "danger" | "neutral";
+
+export interface AssessmentSubscaleScore {
+  key: string;
+  label: string;
+  score: number;
+  maxScore: number;
+  severityLabel: string;
+  severityTone: AssessmentSeverityTone;
+}
+
+export interface ClinicalAssessmentDoc extends Record<string, unknown> {
+  id: string;
+  organizationId: string;
+  patientId: string;
+  authorUserId: string;
+  sessionId: string | null;
+  scaleCode: ClinicalScaleCode;
+  scaleName: string;
+  status: ClinicalAssessmentStatus;
+  source: ClinicalAssessmentSource;
+  appliedDate: string; // YYYY-MM-DD
+  publicToken: string | null;
+  expiresAt: string | null;
+  answers: Record<string, number> | null;
+  totalScore: number | null;
+  maxScore: number;
+  severityLabel: string | null;
+  severityTone: AssessmentSeverityTone | null;
+  subscales: AssessmentSubscaleScore[];
+  riskAlertTriggered: boolean;
+  riskAlertNote: string | null;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicAssessmentDoc extends Record<string, unknown> {
+  token: string;
+  assessmentId: string;
+  organizationId: string;
+  organizationName: string;
+  psychologistName: string;
+  psychologistCrp: string | null;
+  patientId: string;
+  patientFirstName: string;
+  scaleCode: ClinicalScaleCode;
+  scaleName: string;
+  expiresAt: string;
+  expiresAtMs: number;
+  submittedAt: string | null;
+  answers: Record<string, number> | null;
+  createdAt: string;
+}

@@ -66,6 +66,7 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
       "match /clinic_expenses/{expenseId}",
       "match /cfp_documents/{docId}",
       "match /therapeutic_contracts/{contractId}",
+      "match /clinical_assessments/{assessmentId}",
       "match /audit_logs/{logId}",
     ];
 
@@ -127,6 +128,15 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
     expect(pubContractBlock).toContain("request.resource.data.acceptedTerms == true");
     expect(pubContractBlock).toContain("request.resource.data.contentSha256 != null");
     expect(pubContractBlock).toContain("request.resource.data.renderedBody == resource.data.renderedBody");
+
+    const pubAssessmentBlock = extractMatchBlock(
+      rulesText,
+      "match /public_assessments/{token}",
+    );
+    expect(pubAssessmentBlock).toContain("allow list: if false;");
+    expect(pubAssessmentBlock).toContain("resource.data.submittedAt == null");
+    expect(pubAssessmentBlock).toContain("request.resource.data.answers != null");
+    expect(pubAssessmentBlock).toContain("request.resource.data.scaleCode == resource.data.scaleCode");
   });
 
   it("enforces exclusive author UID access on private_notes (Registro Documental)", () => {
@@ -190,6 +200,14 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
     expect(contratoRule).toBeDefined();
     expect(
       contratoRule?.headers.some(
+        (h) => h.key === "Cache-Control" && h.value.includes("no-store"),
+      ),
+    ).toBe(true);
+
+    const escalaRule = allHeaders.find((h) => h.source.includes("escala"));
+    expect(escalaRule).toBeDefined();
+    expect(
+      escalaRule?.headers.some(
         (h) => h.key === "Cache-Control" && h.value.includes("no-store"),
       ),
     ).toBe(true);
