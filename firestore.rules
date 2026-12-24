@@ -185,6 +185,30 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // v1.2 Official CFP Documents (Res. CFP nº 06/2019 — Atestado Art. 10 & Relatório Art. 11)
+      // Immutable once FINALIZED (SHA-256 + CRP stamp) and never physically deleted (5-year retention).
+      match /cfp_documents/{docId} {
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.authorUserId == request.auth.uid
+          && request.resource.data.status == 'DRAFT';
+        allow update: if isOrgMember(orgId)
+          && resource.data.status == 'DRAFT'
+          && request.resource.data.organizationId == resource.data.organizationId
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.authorUserId == resource.data.authorUserId
+          && (
+            request.resource.data.status == 'DRAFT'
+            || (
+              request.resource.data.status == 'FINALIZED'
+              && request.resource.data.finalizedAt != null
+              && request.resource.data.contentSha256 != null
+            )
+          );
+        allow delete: if false;
+      }
+
       // Immutable append-only audit trail
       match /audit_logs/{logId} {
         allow read, create: if isOrgMember(orgId);

@@ -64,6 +64,7 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
       "match /billing_packages/{pkgId}",
       "match /financial_entries/{entryId}",
       "match /clinic_expenses/{expenseId}",
+      "match /cfp_documents/{docId}",
       "match /audit_logs/{logId}",
     ];
 
@@ -97,6 +98,17 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
     );
     expect(schedBlock).toContain("isOrgMember(orgId)");
     expect(schedBlock).toContain("request.resource.data.organizationId == orgId");
+
+    const cfpDocBlock = extractMatchBlock(
+      rulesText,
+      "match /cfp_documents/{docId}",
+    );
+    expect(cfpDocBlock).toContain("request.resource.data.status == 'DRAFT'");
+    expect(cfpDocBlock).toContain("resource.data.status == 'DRAFT'");
+    expect(cfpDocBlock).toContain("request.resource.data.status == 'FINALIZED'");
+    expect(cfpDocBlock).toContain("request.resource.data.finalizedAt != null");
+    expect(cfpDocBlock).toContain("request.resource.data.contentSha256 != null");
+    expect(cfpDocBlock).toContain("allow delete: if false;");
   });
 
   it("enforces exclusive author UID access on private_notes (Registro Documental)", () => {

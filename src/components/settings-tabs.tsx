@@ -84,6 +84,10 @@ const ACTION_LABELS: Record<string, string> = {
   EXPENSE_ARCHIVED: "Despesa arquivada/restaurada no Livro-Caixa",
   EXPENSE_FIXED_REPEATED: "Despesas fixas repetidas do mês anterior",
   ANNUAL_REPORT_EXPORTED: "Relatório Anual (IRPF) exportado",
+  CFP_DOCUMENT_CREATED: "Rascunho de documento CFP criado (Res. 06/2019)",
+  CFP_DOCUMENT_UPDATED: "Rascunho de documento CFP atualizado",
+  CFP_DOCUMENT_FINALIZED: "Documento CFP finalizado e travado (SHA-256)",
+  CFP_DOCUMENT_EXPORTED: "Documento CFP exportado em PDF (M + Ψ)",
   WORKSPACE_BACKUP_EXPORTED: "Backup completo do consultório exportado (JSON)",
 };
 
@@ -115,6 +119,11 @@ const RESOURCE_META: Record<
     label: "Livro-Caixa",
     dotClass: "bg-terracotta",
     tone: "warning",
+  },
+  cfp_document: {
+    label: "Documento CFP",
+    dotClass: "bg-primary",
+    tone: "sage",
   },
   patient: {
     label: "Paciente",

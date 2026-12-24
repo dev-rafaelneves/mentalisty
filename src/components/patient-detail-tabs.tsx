@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Copy,
   ExternalLink,
+  FileBadge2,
   FileCheck2,
   FileLock2,
   Link2,
@@ -32,12 +33,14 @@ import {
   PatientForm,
   type PatientFormDefaults,
 } from "@/components/patient-form";
+import { CfpDocumentsPanel } from "@/components/clinical/cfp-documents-panel";
 import { ProntuarioPanel } from "@/components/clinical/prontuario-panel";
 import { PrivateNotesPanel } from "@/components/clinical/private-notes-panel";
 import { AnamnesisQuestionField } from "@/components/templates/anamnesis-question-field";
 import type {
   AnamnesisQuestionItem,
   AnamnesisTemplateDoc,
+  CfpDocumentDoc,
   EvolutionTemplateDoc,
 } from "@/lib/firebase/types";
 import { formatPhoneBr } from "@/lib/validators";
@@ -95,6 +98,7 @@ function buildIntakeSharePayload(
 export type PatientDetailTabKey =
   | "prontuario"
   | "privadas"
+  | "documentos"
   | "anamnese"
   | "cadastro";
 
@@ -120,6 +124,7 @@ export function PatientDetailTabs({
   activeIntakeExpiresAt,
   evolutions,
   privateNotes,
+  cfpDocuments,
   clinicalSessions,
   showArchivedNotes,
   onToggleShowArchivedNotes,
@@ -155,6 +160,7 @@ export function PatientDetailTabs({
   activeIntakeExpiresAt: string | null;
   evolutions: ClinicalEvolutionItem[];
   privateNotes: PrivateNoteItem[];
+  cfpDocuments: CfpDocumentDoc[];
   clinicalSessions: ClinicalSessionOption[];
   showArchivedNotes: boolean;
   onToggleShowArchivedNotes: (next: boolean) => void;
@@ -624,6 +630,23 @@ export function PatientDetailTabs({
           </Tabs.Trigger>
 
           <Tabs.Trigger
+            value="documentos"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
+          >
+            <FileBadge2 className="h-4 w-4 shrink-0" />
+            <span>Documentos CFP</span>
+            <Badge
+              tone={
+                cfpDocuments.some((d) => d.status === "FINALIZED")
+                  ? "success"
+                  : "neutral"
+              }
+            >
+              {cfpDocuments.length}
+            </Badge>
+          </Tabs.Trigger>
+
+          <Tabs.Trigger
             value="anamnese"
             className="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:ring-1 data-[state=active]:ring-primary/20 data-[state=active]:shadow-2xs cursor-pointer"
           >
@@ -667,6 +690,18 @@ export function PatientDetailTabs({
             sessions={clinicalSessions}
             showArchived={showArchivedNotes}
             onToggleShowArchived={onToggleShowArchivedNotes}
+            onReload={onReloadClinical}
+          />
+        </Tabs.Content>
+
+        <Tabs.Content value="documentos">
+          <CfpDocumentsPanel
+            userId={userId}
+            organizationId={organizationId}
+            patientId={patientId}
+            patientName={fullName}
+            documents={cfpDocuments}
+            sessions={clinicalSessions}
             onReload={onReloadClinical}
           />
         </Tabs.Content>

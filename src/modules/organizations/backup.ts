@@ -3,6 +3,7 @@ import { getStore, type MentalistyStore } from "@/lib/firebase/store";
 import type {
   AuditLogDoc,
   BillingPackageDoc,
+  CfpDocumentDoc,
   ClinicExpenseDoc,
   ClinicalEvolutionAddendumDoc,
   ClinicalEvolutionDoc,
@@ -38,6 +39,7 @@ export interface WorkspaceBackupCounts {
   billingPackages: number;
   financialEntries: number;
   clinicExpenses?: number;
+  cfpDocuments?: number;
   auditLogs: number;
 }
 
@@ -64,6 +66,7 @@ export interface WorkspaceBackupPayload {
     billingPackages: BillingPackageDoc[];
     financialEntries: FinancialEntryDoc[];
     clinicExpenses?: ClinicExpenseDoc[];
+    cfpDocuments?: CfpDocumentDoc[];
     auditLogs: AuditLogDoc[];
   };
 }
@@ -102,6 +105,7 @@ export async function exportWorkspaceBackup(
     billingPackages,
     financialEntries,
     clinicExpenses,
+    cfpDocuments,
     auditLogs,
   ] = await Promise.all([
     store.getDoc<OrganizationDoc>(`organizations/${ctx.organizationId}`),
@@ -145,6 +149,9 @@ export async function exportWorkspaceBackup(
     store.listCollection<ClinicExpenseDoc>(
       `organizations/${ctx.organizationId}/clinic_expenses`,
     ),
+    store.listCollection<CfpDocumentDoc>(
+      `organizations/${ctx.organizationId}/cfp_documents`,
+    ),
     store.listCollection<AuditLogDoc>(
       `organizations/${ctx.organizationId}/audit_logs`,
     ),
@@ -183,6 +190,7 @@ export async function exportWorkspaceBackup(
     billingPackages: billingPackages.length,
     financialEntries: financialEntries.length,
     clinicExpenses: clinicExpenses.length,
+    cfpDocuments: cfpDocuments.length,
     auditLogs: auditLogs.length,
   };
 
@@ -207,6 +215,7 @@ export async function exportWorkspaceBackup(
       billingPackages,
       financialEntries: financialEntries.sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
       clinicExpenses: clinicExpenses.sort((a, b) => a.paidDate.localeCompare(b.paidDate)),
+      cfpDocuments: cfpDocuments.sort((a, b) => a.issueDate.localeCompare(b.issueDate)),
       auditLogs: auditLogs.sort((a, b) => b.createdAtMs - a.createdAtMs),
     },
   };
