@@ -483,7 +483,9 @@ export interface ClinicExpenseDoc extends Record<string, unknown> {
 
 export type CfpDocumentType =
   | "PSYCHOLOGICAL_CERTIFICATE"
-  | "PSYCHOLOGICAL_REPORT";
+  | "PSYCHOLOGICAL_REPORT"
+  | "PSYCHOLOGICAL_ASSESSMENT_REPORT"
+  | "PSYCHOLOGICAL_OPINION";
 
 export type CfpDocumentStatus = "DRAFT" | "FINALIZED";
 
@@ -509,11 +511,12 @@ export interface CfpDocumentDoc extends Record<string, unknown> {
   cidCode: string | null;
   leaveDays: number | null;
   validityNote: string | null;
-  // Art. 11 — Relatório Psicológico (Itens 2 a 5 obrigatórios além da Identificação)
+  // Art. 11 / 13 / 14 — Relatório, Laudo (6 itens) e Parecer (5 itens)
   reportDemandDescription: string | null;
   reportProcedure: string | null;
   reportAnalysis: string | null;
   reportConclusion: string | null;
+  reportReferences?: string | null;
   finalizedAt: string | null;
   contentSha256: string | null;
   createdAt: string;

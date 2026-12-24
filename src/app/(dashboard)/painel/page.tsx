@@ -19,6 +19,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { DashboardAnalyticsSection } from "@/components/analytics/dashboard-analytics-section";
 import {
   AlertBanner,
   Badge,
@@ -32,6 +33,10 @@ import {
   formatCentsToBrl,
   resolvePsychologistDisplayName,
 } from "@/lib/validators";
+import {
+  getClinicAnalyticsOverview,
+  type ClinicAnalyticsOverview,
+} from "@/modules/analytics/service";
 import {
   getClinicalDashboardMetrics,
   type ClinicalDashboardMetrics,
@@ -139,6 +144,11 @@ export default function DashboardHomePage() {
     pendingCents: 0,
     overdueCents: 0,
   });
+  const [inactivityDays, setInactivityDays] = useState(14);
+  const [analytics, setAnalytics] = useState<ClinicAnalyticsOverview | null>(
+    null,
+  );
+  const [loadingAnalytics, setLoadingAnalytics] = useState(true);
 
   const greeting = useMemo(() => getEditorialGreeting(), []);
   const todayLabel = useMemo(() => formatTodayEditorialDate(), []);
@@ -181,6 +191,24 @@ export default function DashboardHomePage() {
       active = false;
     };
   }, [workspace]);
+
+  useEffect(() => {
+    if (!workspace) return;
+    let active = true;
+    setLoadingAnalytics(true);
+    getClinicAnalyticsOverview(workspace.organization.id, {
+      inactivityDaysThreshold: inactivityDays,
+    })
+      .then((res) => {
+        if (active) setAnalytics(res);
+      })
+      .finally(() => {
+        if (active) setLoadingAnalytics(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [workspace, inactivityDays]);
 
   if (!workspace) return null;
 
@@ -547,6 +575,14 @@ export default function DashboardHomePage() {
           )}
         </CardBody>
       </Card>
+
+      {/* Clinical & Financial SVG Analytics + Inactive Patients Retention Alert */}
+      <DashboardAnalyticsSection
+        analytics={analytics}
+        loading={loadingAnalytics}
+        inactivityDays={inactivityDays}
+        onChangeInactivityDays={setInactivityDays}
+      />
 
       {/* Operational Quick Shortcuts (Replaces MVP Phase Progress Card) */}
       <section className="space-y-3">

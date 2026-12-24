@@ -64,7 +64,53 @@ export function renderCfpDocumentPrintHtml(doc: CfpDocumentDoc): string {
         </div>
       </section>
     `
-      : `
+      : doc.type === "PSYCHOLOGICAL_OPINION"
+        ? `
+      <section class="doc-section">
+        <h2>2. Descrição da Demanda / Questão Focal</h2>
+        <div class="prose">
+          ${
+            doc.reportDemandDescription
+              ? formatParagraphsHtml(doc.reportDemandDescription)
+              : "<p><em>(Pendente)</em></p>"
+          }
+        </div>
+      </section>
+
+      <section class="doc-section">
+        <h2>3. Análise</h2>
+        <div class="prose">
+          ${
+            doc.reportAnalysis
+              ? formatParagraphsHtml(doc.reportAnalysis)
+              : "<p><em>(Pendente)</em></p>"
+          }
+        </div>
+      </section>
+
+      <section class="doc-section">
+        <h2>4. Conclusão</h2>
+        <div class="prose">
+          ${
+            doc.reportConclusion
+              ? formatParagraphsHtml(doc.reportConclusion)
+              : "<p><em>(Pendente)</em></p>"
+          }
+        </div>
+      </section>
+
+      <section class="doc-section">
+        <h2>5. Referências</h2>
+        <div class="prose">
+          ${
+            doc.reportReferences
+              ? formatParagraphsHtml(doc.reportReferences)
+              : "<p><em>(Pendente)</em></p>"
+          }
+        </div>
+      </section>
+    `
+        : `
       <section class="doc-section">
         <h2>2. Descrição da Demanda</h2>
         <div class="prose">
@@ -108,6 +154,21 @@ export function renderCfpDocumentPrintHtml(doc: CfpDocumentDoc): string {
           }
         </div>
       </section>
+
+      ${
+        doc.type === "PSYCHOLOGICAL_ASSESSMENT_REPORT" || doc.reportReferences
+          ? `<section class="doc-section">
+        <h2>6. Referências</h2>
+        <div class="prose">
+          ${
+            doc.reportReferences
+              ? formatParagraphsHtml(doc.reportReferences)
+              : "<p><em>(Pendente)</em></p>"
+          }
+        </div>
+      </section>`
+          : ""
+      }
     `;
 
   return `<!DOCTYPE html>

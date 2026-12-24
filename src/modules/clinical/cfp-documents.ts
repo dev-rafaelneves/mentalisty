@@ -60,11 +60,34 @@ export const CFP_DOCUMENT_TYPE_META: Record<
     description:
       "Documento descritivo estruturado em 5 itens obrigatórios: Identificação, Descrição da Demanda, Procedimento, Análise e Conclusão.",
   },
+  PSYCHOLOGICAL_ASSESSMENT_REPORT: {
+    label: "Laudo Psicológico",
+    shortLabel: "Laudo (Art. 13)",
+    articleRef: "Res. CFP nº 06/2019 · Art. 13",
+    codePrefix: "LAU",
+    defaultTitle: "Laudo Psicológico",
+    description:
+      "Resultado de processo de avaliação psicológica em 6 itens obrigatórios: Identificação, Descrição da Demanda, Procedimento, Análise, Conclusão e Referências.",
+  },
+  PSYCHOLOGICAL_OPINION: {
+    label: "Parecer Psicológico",
+    shortLabel: "Parecer (Art. 14)",
+    articleRef: "Res. CFP nº 06/2019 · Art. 14",
+    codePrefix: "PAR",
+    defaultTitle: "Parecer Psicológico",
+    description:
+      "Pronunciamento técnico sobre questão focal ou documento psicológico em 5 itens obrigatórios: Identificação, Descrição da Demanda/Questão Focal, Análise, Conclusão e Referências.",
+  },
 };
 
 export const saveCfpDocumentSchema = z.object({
   patientId: z.string().uuid("Paciente inválido."),
-  type: z.enum(["PSYCHOLOGICAL_CERTIFICATE", "PSYCHOLOGICAL_REPORT"]),
+  type: z.enum([
+    "PSYCHOLOGICAL_CERTIFICATE",
+    "PSYCHOLOGICAL_REPORT",
+    "PSYCHOLOGICAL_ASSESSMENT_REPORT",
+    "PSYCHOLOGICAL_OPINION",
+  ]),
   issueDate: z
     .string()
     .regex(DATE_KEY_REGEX, "Informe uma data de emissão válida."),
@@ -104,6 +127,7 @@ export const saveCfpDocumentSchema = z.object({
   reportProcedure: z.string().trim().max(8000).optional().or(z.literal("")),
   reportAnalysis: z.string().trim().max(12000).optional().or(z.literal("")),
   reportConclusion: z.string().trim().max(8000).optional().or(z.literal("")),
+  reportReferences: z.string().trim().max(6000).optional().or(z.literal("")),
 });
 
 export type SaveCfpDocumentInput = z.infer<typeof saveCfpDocumentSchema>;
@@ -192,9 +216,10 @@ export function buildCfpDocumentCanonicalString(
     | "reportProcedure"
     | "reportAnalysis"
     | "reportConclusion"
+    | "reportReferences"
   >,
 ): string {
-  return JSON.stringify({
+  const base: Record<string, unknown> = {
     v: "cfp-06-2019-v1",
     id: doc.id,
     organizationId: doc.organizationId,
@@ -219,7 +244,16 @@ export function buildCfpDocumentCanonicalString(
     reportProcedure: doc.reportProcedure,
     reportAnalysis: doc.reportAnalysis,
     reportConclusion: doc.reportConclusion,
-  });
+  };
+  // Preserve 100% SHA-256 backwards compatibility for Art. 10 & Art. 11 docs finalized prior to v1.3
+  if (
+    doc.type === "PSYCHOLOGICAL_ASSESSMENT_REPORT" ||
+    doc.type === "PSYCHOLOGICAL_OPINION" ||
+    doc.reportReferences
+  ) {
+    base.reportReferences = doc.reportReferences ?? null;
+  }
+  return JSON.stringify(base);
 }
 
 export async function verifyCfpDocumentIntegrity(
@@ -292,6 +326,7 @@ export async function createCfpDocumentDraft(
     reportProcedure: input.reportProcedure?.trim() || null,
     reportAnalysis: input.reportAnalysis?.trim() || null,
     reportConclusion: input.reportConclusion?.trim() || null,
+    reportReferences: input.reportReferences?.trim() || null,
     finalizedAt: null,
     contentSha256: null,
     createdAt: nowIso,
@@ -357,6 +392,7 @@ export async function updateCfpDocumentDraft(
     reportProcedure: input.reportProcedure?.trim() || null,
     reportAnalysis: input.reportAnalysis?.trim() || null,
     reportConclusion: input.reportConclusion?.trim() || null,
+    reportReferences: input.reportReferences?.trim() || null,
     updatedAt: nowIso,
   };
 
@@ -416,7 +452,34 @@ function validateBeforeFinalize(doc: CfpDocumentDoc, crp: string): void {
     return;
   }
 
-  // Relatório Psicológico — Art. 11 (5 itens obrigatórios: 1. Identificação + 2..5 abaixo)
+  // Parecer Psicológico — Art. 14 (5 itens obrigatórios: Identificação + Demanda/Questão Focal, Análise, Conclusão, Referências)
+  if (doc.type === "PSYCHOLOGICAL_OPINION") {
+    const missing: string[] = [];
+    if (
+      !doc.reportDemandDescription ||
+      doc.reportDemandDescription.trim().length < 15
+    ) {
+      missing.push("2. Descrição da Demanda / Questão Focal");
+    }
+    if (!doc.reportAnalysis || doc.reportAnalysis.trim().length < 20) {
+      missing.push("3. Análise");
+    }
+    if (!doc.reportConclusion || doc.reportConclusion.trim().length < 15) {
+      missing.push("4. Conclusão");
+    }
+    if (!doc.reportReferences || doc.reportReferences.trim().length < 10) {
+      missing.push("5. Referências");
+    }
+    if (missing.length > 0) {
+      throw new InvalidClinicalOperationError(
+        `Preencha todos os itens obrigatórios do Parecer Psicológico (Res. CFP nº 06/2019, Art. 14) antes de finalizar: ${missing.join(", ")}.`,
+      );
+    }
+    return;
+  }
+
+  // Relatório (Art. 11 — 5 itens) e Laudo Psicológico (Art. 13 — 6 itens com Referências)
+  const isLaudo = doc.type === "PSYCHOLOGICAL_ASSESSMENT_REPORT";
   const missingSections: string[] = [];
   if (
     !doc.reportDemandDescription ||
@@ -433,10 +496,16 @@ function validateBeforeFinalize(doc: CfpDocumentDoc, crp: string): void {
   if (!doc.reportConclusion || doc.reportConclusion.trim().length < 15) {
     missingSections.push("5. Conclusão");
   }
+  if (
+    isLaudo &&
+    (!doc.reportReferences || doc.reportReferences.trim().length < 10)
+  ) {
+    missingSections.push("6. Referências");
+  }
 
   if (missingSections.length > 0) {
     throw new InvalidClinicalOperationError(
-      `Preencha todos os itens obrigatórios do Relatório Psicológico (Res. CFP nº 06/2019, Art. 11) antes de finalizar: ${missingSections.join(", ")}.`,
+      `Preencha todos os itens obrigatórios do ${isLaudo ? "Laudo Psicológico (Res. CFP nº 06/2019, Art. 13)" : "Relatório Psicológico (Res. CFP nº 06/2019, Art. 11)"} antes de finalizar: ${missingSections.join(", ")}.`,
     );
   }
 }

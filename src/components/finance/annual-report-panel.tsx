@@ -19,6 +19,7 @@ import {
   CardBody,
   CardHeader,
 } from "@/components/ui/primitives";
+import { FinanceAnalyticsStrip } from "@/components/analytics/finance-analytics-strip";
 import { formatCentsToBrl } from "@/lib/validators";
 import {
   auditAnnualReportPdfExport,
@@ -140,6 +141,11 @@ export function AnnualReportPanel({
           </span>
         </AlertBanner>
       ) : null}
+
+      <FinanceAnalyticsStrip
+        organizationId={organizationId}
+        refreshVersion={refreshVersion}
+      />
 
       <Card className="overflow-hidden">
         <CardHeader className="bg-editorial-atmosphere border-b border-border/70">

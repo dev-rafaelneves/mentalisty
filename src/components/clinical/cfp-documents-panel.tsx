@@ -61,6 +61,7 @@ interface DraftFormState {
   reportProcedure: string;
   reportAnalysis: string;
   reportConclusion: string;
+  reportReferences: string;
 }
 
 export function CfpDocumentsPanel({
@@ -150,6 +151,7 @@ export function CfpDocumentsPanel({
       reportProcedure: "",
       reportAnalysis: "",
       reportConclusion: "",
+      reportReferences: "",
     });
   }
 
@@ -172,6 +174,7 @@ export function CfpDocumentsPanel({
       reportProcedure: doc.reportProcedure ?? "",
       reportAnalysis: doc.reportAnalysis ?? "",
       reportConclusion: doc.reportConclusion ?? "",
+      reportReferences: doc.reportReferences ?? "",
     });
   }
 
@@ -194,6 +197,7 @@ export function CfpDocumentsPanel({
       reportProcedure: form.reportProcedure,
       reportAnalysis: form.reportAnalysis,
       reportConclusion: form.reportConclusion,
+      reportReferences: form.reportReferences,
     };
   }
 
@@ -338,8 +342,10 @@ export function CfpDocumentsPanel({
                 Documentos Psicológicos Oficiais
               </h2>
               <p className="mt-1 text-xs text-muted-foreground max-w-2xl leading-relaxed">
-                Elabore <strong>Atestados Psicológicos (Art. 10)</strong> e{" "}
-                <strong>Relatórios Psicológicos (Art. 11)</strong> com campos
+                Elabore <strong>Atestados (Art. 10)</strong>,{" "}
+                <strong>Relatórios (Art. 11)</strong>,{" "}
+                <strong>Laudos (Art. 13)</strong> e{" "}
+                <strong>Pareceres Psicológicos (Art. 14)</strong> com campos
                 guiados, travamento imutável após finalização (CRP + SHA-256) e
                 guarda legal de 5 anos.
               </p>
@@ -357,11 +363,29 @@ export function CfpDocumentsPanel({
               </Button>
               <Button
                 type="button"
+                variant="outline"
                 size="sm"
                 onClick={() => openNewDraft("PSYCHOLOGICAL_REPORT")}
               >
                 <Plus className="h-4 w-4" />
                 Relatório (Art. 11)
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openNewDraft("PSYCHOLOGICAL_ASSESSMENT_REPORT")}
+              >
+                <Plus className="h-4 w-4" />
+                Laudo (Art. 13)
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => openNewDraft("PSYCHOLOGICAL_OPINION")}
+              >
+                <Plus className="h-4 w-4" />
+                Parecer (Art. 14)
               </Button>
             </div>
           </div>
@@ -627,7 +651,9 @@ export function CfpDocumentsPanel({
                       htmlFor="cfp-demand"
                       className="block text-xs font-semibold text-foreground mb-1"
                     >
-                      2. Descrição da Demanda (Art. 11) *
+                      {editor.type === "PSYCHOLOGICAL_OPINION"
+                        ? "2. Descrição da Demanda / Questão Focal (Art. 14) *"
+                        : `2. Descrição da Demanda (${editor.type === "PSYCHOLOGICAL_ASSESSMENT_REPORT" ? "Art. 13" : "Art. 11"}) *`}
                     </label>
                     <Textarea
                       id="cfp-demand"
@@ -639,37 +665,49 @@ export function CfpDocumentsPanel({
                           reportDemandDescription: e.target.value,
                         })
                       }
-                      placeholder="Descreva as informações referentes à problemática apresentada, motivos, razões e expectativas que motivaram a solicitação do documento..."
+                      placeholder={
+                        editor.type === "PSYCHOLOGICAL_OPINION"
+                          ? "Apresente a questão focal ou o documento psicológico objeto do parecer e a justificativa da solicitação..."
+                          : "Descreva as informações referentes à problemática apresentada, motivos, razões e expectativas que motivaram a solicitação do documento..."
+                      }
                     />
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="cfp-procedure"
-                      className="block text-xs font-semibold text-foreground mb-1"
-                    >
-                      3. Procedimento (Art. 11) *
-                    </label>
-                    <Textarea
-                      id="cfp-procedure"
-                      rows={4}
-                      value={editor.reportProcedure}
-                      onChange={(e) =>
-                        setEditor({
-                          ...editor,
-                          reportProcedure: e.target.value,
-                        })
-                      }
-                      placeholder="Informe os recursos e instrumentos técnicos utilizados, número de encontros, pessoas ouvidas e referencial teórico-metodológico..."
-                    />
-                  </div>
+                  {editor.type !== "PSYCHOLOGICAL_OPINION" ? (
+                    <div>
+                      <label
+                        htmlFor="cfp-procedure"
+                        className="block text-xs font-semibold text-foreground mb-1"
+                      >
+                        3. Procedimento (
+                        {editor.type === "PSYCHOLOGICAL_ASSESSMENT_REPORT"
+                          ? "Art. 13 — instrumentos SATEPSI, entrevistas e sessões"
+                          : "Art. 11"}
+                        ) *
+                      </label>
+                      <Textarea
+                        id="cfp-procedure"
+                        rows={4}
+                        value={editor.reportProcedure}
+                        onChange={(e) =>
+                          setEditor({
+                            ...editor,
+                            reportProcedure: e.target.value,
+                          })
+                        }
+                        placeholder="Informe os recursos e instrumentos técnicos utilizados, número de encontros, pessoas ouvidas e referencial teórico-metodológico..."
+                      />
+                    </div>
+                  ) : null}
 
                   <div>
                     <label
                       htmlFor="cfp-analysis"
                       className="block text-xs font-semibold text-foreground mb-1"
                     >
-                      4. Análise (Art. 11) *
+                      {editor.type === "PSYCHOLOGICAL_OPINION"
+                        ? "3. Análise (Art. 14) *"
+                        : `4. Análise (${editor.type === "PSYCHOLOGICAL_ASSESSMENT_REPORT" ? "Art. 13" : "Art. 11"}) *`}
                     </label>
                     <Textarea
                       id="cfp-analysis"
@@ -690,7 +728,9 @@ export function CfpDocumentsPanel({
                       htmlFor="cfp-conclusion"
                       className="block text-xs font-semibold text-foreground mb-1"
                     >
-                      5. Conclusão (Art. 11) *
+                      {editor.type === "PSYCHOLOGICAL_OPINION"
+                        ? "4. Conclusão (Art. 14) *"
+                        : `5. Conclusão (${editor.type === "PSYCHOLOGICAL_ASSESSMENT_REPORT" ? "Art. 13" : "Art. 11"}) *`}
                     </label>
                     <Textarea
                       id="cfp-conclusion"
@@ -702,9 +742,35 @@ export function CfpDocumentsPanel({
                           reportConclusion: e.target.value,
                         })
                       }
-                      placeholder="Indique o resultado frente à demanda, encaminhamentos, indicações terapêuticas e encerramento do documento..."
+                      placeholder="Indique o resultado frente à demanda, posicionamento técnico, encaminhamentos, indicações terapêuticas e encerramento..."
                     />
                   </div>
+
+                  {editor.type === "PSYCHOLOGICAL_ASSESSMENT_REPORT" ||
+                  editor.type === "PSYCHOLOGICAL_OPINION" ? (
+                    <div>
+                      <label
+                        htmlFor="cfp-references"
+                        className="block text-xs font-semibold text-foreground mb-1"
+                      >
+                        {editor.type === "PSYCHOLOGICAL_OPINION"
+                          ? "5. Referências (Art. 14 — Obrigatório) *"
+                          : "6. Referências (Art. 13 — Obrigatório) *"}
+                      </label>
+                      <Textarea
+                        id="cfp-references"
+                        rows={4}
+                        value={editor.reportReferences}
+                        onChange={(e) =>
+                          setEditor({
+                            ...editor,
+                            reportReferences: e.target.value,
+                          })
+                        }
+                        placeholder="Liste as referências bibliográficas, manuais técnicos e resoluções CFP que fundamentam a análise (normas ABNT ou APA)..."
+                      />
+                    </div>
+                  ) : null}
                 </div>
               )}
 
@@ -987,23 +1053,29 @@ export function CfpDocumentsPanel({
                           <>
                             <div>
                               <p className="font-semibold text-primary mb-0.5">
-                                2. Descrição da Demanda
+                                {doc.type === "PSYCHOLOGICAL_OPINION"
+                                  ? "2. Descrição da Demanda / Questão Focal"
+                                  : "2. Descrição da Demanda"}
                               </p>
                               <p className="whitespace-pre-wrap">
                                 {doc.reportDemandDescription || "—"}
                               </p>
                             </div>
+                            {doc.type !== "PSYCHOLOGICAL_OPINION" ? (
+                              <div>
+                                <p className="font-semibold text-primary mb-0.5">
+                                  3. Procedimento
+                                </p>
+                                <p className="whitespace-pre-wrap">
+                                  {doc.reportProcedure || "—"}
+                                </p>
+                              </div>
+                            ) : null}
                             <div>
                               <p className="font-semibold text-primary mb-0.5">
-                                3. Procedimento
-                              </p>
-                              <p className="whitespace-pre-wrap">
-                                {doc.reportProcedure || "—"}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="font-semibold text-primary mb-0.5">
-                                4. Análise
+                                {doc.type === "PSYCHOLOGICAL_OPINION"
+                                  ? "3. Análise"
+                                  : "4. Análise"}
                               </p>
                               <p className="whitespace-pre-wrap">
                                 {doc.reportAnalysis || "—"}
@@ -1011,12 +1083,26 @@ export function CfpDocumentsPanel({
                             </div>
                             <div>
                               <p className="font-semibold text-primary mb-0.5">
-                                5. Conclusão
+                                {doc.type === "PSYCHOLOGICAL_OPINION"
+                                  ? "4. Conclusão"
+                                  : "5. Conclusão"}
                               </p>
                               <p className="whitespace-pre-wrap">
                                 {doc.reportConclusion || "—"}
                               </p>
                             </div>
+                            {doc.reportReferences ? (
+                              <div>
+                                <p className="font-semibold text-primary mb-0.5">
+                                  {doc.type === "PSYCHOLOGICAL_OPINION"
+                                    ? "5. Referências"
+                                    : "6. Referências"}
+                                </p>
+                                <p className="whitespace-pre-wrap">
+                                  {doc.reportReferences}
+                                </p>
+                              </div>
+                            ) : null}
                           </>
                         )}
                       </div>
