@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge, Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
+import { Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
 
 const SECTIONS = [
   { id: "papeis", label: "1. Controlador e Operador" },
@@ -35,10 +35,6 @@ export default function PrivacyPolicyPage() {
 
       <div className="border-b border-border/70 bg-editorial-atmosphere">
         <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-3">
-          <Badge tone="sage">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            LGPD (Lei nº 13.709/2018) &amp; CFP Res. nº 01/2009
-          </Badge>
           <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
             Política de Privacidade
           </h1>

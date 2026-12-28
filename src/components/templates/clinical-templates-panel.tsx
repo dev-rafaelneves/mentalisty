@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardList, FileText, ShieldCheck } from "lucide-react";
+import { ClipboardList, FileText } from "lucide-react";
 import { AnamnesisTemplatesEditor } from "@/components/templates/anamnesis-templates-editor";
 import { EvolutionTemplatesEditor } from "@/components/templates/evolution-templates-editor";
-import { Badge } from "@/components/ui/primitives";
 import type {
   AnamnesisTemplateDoc,
   EvolutionTemplateDoc,
@@ -62,11 +61,6 @@ export function ClinicalTemplatesPanel({
             </span>
           </button>
         </div>
-
-        <Badge tone="sage" className="self-start sm:self-auto">
-          <ShieldCheck className="h-3 w-3" />
-          Respostas antigas ficam protegidas (snapshot CFP)
-        </Badge>
       </div>
 
       {subTab === "anamnesis" ? (

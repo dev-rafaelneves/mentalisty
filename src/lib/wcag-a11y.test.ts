@@ -202,4 +202,49 @@ describe("v1.4 Fase 2 — Acessibilidade WCAG 2.1 AA, Teclado, Contraste & Atual
     expect(terms).toContain("SATEPSI");
     expect(terms).toContain("Livro-Caixa");
   });
+
+  it("keeps public, auth, onboarding, patient link, and dashboard headers free of decorative icon/eyebrow badge pills", () => {
+    const forbiddenByFile: Array<[string, string[]]> = [
+      [
+        "src/app/page.tsx",
+        [
+          "Gestão Clínica Completa para Psicólogos Autônomos",
+          "Arquitetura Ética e Legal",
+        ],
+      ],
+      ["src/app/(auth)/layout.tsx", ["Consultório Isolado · LGPD"]],
+      ["src/app/(auth)/entrar/page.tsx", ["Acesso Profissional"]],
+      ["src/app/(auth)/cadastro/page.tsx", ["Gratuito para começar"]],
+      ["src/app/(auth)/esqueci-senha/page.tsx", ["Recuperação Segura"]],
+      ["src/app/(auth)/redefinir-senha/page.tsx", ["<Badge"]],
+      ["src/app/onboarding/page.tsx", ["Configuração inicial · ~2 min"]],
+      ["src/app/(public)/privacidade/page.tsx", ["<Badge"]],
+      ["src/app/(public)/termos/page.tsx", ["<Badge"]],
+      ["src/app/(dashboard)/pacientes/novo/page.tsx", ["Cadastro rápido ou completo"]],
+      ["src/app/(dashboard)/configuracoes/page.tsx", ["<Badge"]],
+      ["src/app/(public)/anamnese/page.tsx", ["<Badge", "Sem precisar criar conta"]],
+      ["src/app/(public)/contrato/page.tsx", ["<Badge", "Sem precisar criar conta"]],
+      ["src/app/(public)/escala/page.tsx", ["<Badge", "Sem precisar criar conta"]],
+      ["src/components/public-assessment-form.tsx", ["Respostas sigilosas · Apenas seu psicólogo"]],
+      ["src/components/patient-form.tsx", ["Acesso restrito"]],
+      ["src/components/workspace-form.tsx", ["Acesso restrito ao consultório"]],
+      ["src/components/templates/clinical-templates-panel.tsx", ["snapshot CFP"]],
+      ["src/components/security-panel.tsx", ['<Badge tone="sage">Firebase Spark</Badge>']],
+      ["src/components/backup-panel.tsx", ["SHA-256 · JSON"]],
+      ["src/components/patient-detail-tabs.tsx", ["Sigilo Clínico"]],
+      ["src/app/(dashboard)/pacientes/page.tsx", ["<Badge tone=\"neutral\">5 anos</Badge>"]],
+      ["src/components/finance/cashbook-panel.tsx", ["<Badge tone=\"sage\">Carnê-Leão</Badge>"]],
+      ["src/components/clinical/prontuario-panel.tsx", ["<Badge tone=\"success\">CFP Res. nº 01/2009</Badge>"]],
+      ["src/components/clinical/private-notes-panel.tsx", ["<Badge tone=\"warning\">Sigilo Exclusivo · Não Exportável</Badge>"]],
+    ];
+
+    for (const [rel, forbiddenSnippets] of forbiddenByFile) {
+      const src = readFileSync(resolve(ROOT, rel), "utf-8");
+      for (const snippet of forbiddenSnippets) {
+        expect(src, `${rel} should not contain decorative pill "${snippet}"`).not.toContain(
+          snippet,
+        );
+      }
+    }
+  });
 });

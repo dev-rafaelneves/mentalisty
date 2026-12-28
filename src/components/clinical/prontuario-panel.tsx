@@ -535,12 +535,9 @@ export function ProntuarioPanel({
         <div className="bg-editorial-atmosphere border-b border-border/70 px-5 py-5 sm:px-6">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-                  Documento Oficial
-                </span>
-                <Badge tone="success">CFP Res. nº 01/2009</Badge>
-              </div>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+                Documento Oficial · CFP Res. nº 01/2009
+              </span>
               <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground inline-flex items-center gap-2">
                 <FileCheck2 className="h-5 w-5 text-primary shrink-0" />
                 Prontuário Psicológico

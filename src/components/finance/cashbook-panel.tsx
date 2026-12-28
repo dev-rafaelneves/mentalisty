@@ -212,13 +212,10 @@ export function CashbookPanel({
 
         <Card className="border-primary/25 bg-accent/35">
           <CardBody className="pt-4 pb-4 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary inline-flex items-center gap-1.5">
-                <BookOpenCheck className="h-3.5 w-3.5" />
-                Dedutíveis Livro-Caixa
-              </span>
-              <Badge tone="sage">Carnê-Leão</Badge>
-            </div>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary inline-flex items-center gap-1.5">
+              <BookOpenCheck className="h-3.5 w-3.5" />
+              Dedutíveis Livro-Caixa
+            </span>
             <p className="font-mono text-xl font-semibold text-foreground tabular-nums">
               {loading
                 ? "—"

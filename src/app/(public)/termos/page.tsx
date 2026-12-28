@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge, Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
+import { Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
 
 const SECTIONS = [
   { id: "objeto", label: "1. Objeto & Elegibilidade" },
@@ -34,10 +34,6 @@ export default function TermsOfUsePage() {
 
       <div className="border-b border-border/70 bg-editorial-atmosphere">
         <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-3">
-          <Badge tone="terracotta">
-            <FileText className="h-3.5 w-3.5" />
-            Mentalisty · Psicologia Clínica · Condições de Uso
-          </Badge>
           <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
             Termos de Uso
           </h1>

@@ -9,13 +9,11 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
 } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   CardBody,
@@ -66,10 +64,6 @@ function ResetPasswordForm() {
   return (
     <Card className="shadow-[var(--shadow-elevated)]">
       <CardHeader className="pb-5">
-        <Badge tone="sage" className="mb-3">
-          <KeyRound className="h-3 w-3" />
-          Nova Senha
-        </Badge>
         <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-foreground">
           Definir nova senha
         </h1>

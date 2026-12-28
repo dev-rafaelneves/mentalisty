@@ -7,11 +7,9 @@ import {
   Loader2,
   PhoneCall,
   Send,
-  ShieldCheck,
 } from "lucide-react";
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   CardBody,
@@ -222,11 +220,7 @@ export function PublicAssessmentForm({
         </CardBody>
       </Card>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-        <Badge tone="neutral">
-          <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-          Respostas sigilosas · Apenas seu psicólogo terá acesso
-        </Badge>
+      <div className="flex justify-end pt-1">
         <Button type="submit" size="lg" disabled={submitting}>
           {submitting ? (
             <Loader2 className="h-4 w-4 animate-spin" />

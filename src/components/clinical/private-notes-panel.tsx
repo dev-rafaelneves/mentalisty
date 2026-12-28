@@ -319,12 +319,9 @@ export function PrivateNotesPanel({
         <div className="bg-gradient-to-br from-amber-50/85 via-surface to-orange-50/45 dark:from-amber-950/35 dark:via-surface dark:to-orange-950/20 px-5 py-5 sm:px-6">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta">
-                  Registro Documental Privado
-                </span>
-                <Badge tone="warning">Sigilo Exclusivo · Não Exportável</Badge>
-              </div>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta">
+                Registro Documental Privado · Não Exportável
+              </span>
               <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground inline-flex items-center gap-2">
                 <FileLock2 className="h-5 w-5 text-terracotta shrink-0" />
                 Anotações Privadas

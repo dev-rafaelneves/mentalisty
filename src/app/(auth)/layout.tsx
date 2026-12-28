@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   FileLock2,
   Lock,
-  ShieldCheck,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -55,11 +54,6 @@ export default function AuthLayout({
         </div>
 
         <div className="relative z-10 max-w-md space-y-6 my-8">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-medium text-[#f2c8a8] ring-1 ring-white/15">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Consultório Isolado · LGPD &amp; CFP
-          </div>
-
           <h2 className="font-serif text-3xl xl:text-[34px] font-semibold leading-[1.15] tracking-[-0.02em] text-white">
             Um espaço <span className="italic text-[#f2c8a8]">sereno</span> e
             seguro para cuidar da sua prática clínica.

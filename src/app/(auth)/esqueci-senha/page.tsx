@@ -3,11 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { sendPasswordResetEmail } from "firebase/auth";
-import { ArrowLeft, KeyRound, Loader2, MailCheck } from "lucide-react";
+import { ArrowLeft, Loader2, MailCheck } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   CardBody,
@@ -42,10 +41,6 @@ export default function ForgotPasswordPage() {
   return (
     <Card className="shadow-[var(--shadow-elevated)]">
       <CardHeader className="pb-5">
-        <Badge tone="sage" className="mb-3">
-          <KeyRound className="h-3 w-3" />
-          Recuperação Segura
-        </Badge>
         <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-foreground">
           Recuperar senha
         </h1>

@@ -14,13 +14,11 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  Sparkles,
 } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import { ensurePersonalOrganizationForUser } from "@/modules/organizations/service";
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   CardBody,
@@ -91,10 +89,6 @@ export default function SignUpPage() {
   return (
     <Card className="shadow-[var(--shadow-elevated)]">
       <CardHeader className="pb-5">
-        <Badge tone="terracotta" className="mb-3">
-          <Sparkles className="h-3 w-3" />
-          Mentalisty · Gratuito para começar
-        </Badge>
         <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-foreground">
           Criar sua conta
         </h1>

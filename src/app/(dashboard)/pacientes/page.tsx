@@ -204,12 +204,9 @@ export default function PatientsPage() {
 
         <Card>
           <CardBody className="pt-5 pb-4 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                Total (CFP)
-              </p>
-              <Badge tone="neutral">5 anos</Badge>
-            </div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+              Total (CFP · 5 anos)
+            </p>
             <p className="font-serif text-3xl font-semibold text-foreground tabular-nums">
               {metrics.total}
             </p>

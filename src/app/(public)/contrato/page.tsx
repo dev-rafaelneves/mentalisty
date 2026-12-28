@@ -4,19 +4,15 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  CalendarClock,
   CheckCircle2,
   Clock,
   Loader2,
-  Lock,
   ShieldAlert,
-  ShieldCheck,
-  UserCheck,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { PublicContractForm } from "@/components/public-contract-form";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge, Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
+import { Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
 import {
   type PublicContractValidationResult,
   validatePublicContractToken,
@@ -45,10 +41,6 @@ function PublicContractContent() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 pb-4">
           <BrandLogo href="" />
           <div className="flex items-center gap-2">
-            <Badge tone="sage">
-              <ShieldCheck className="h-3 w-3" />
-              Contrato · LGPD
-            </Badge>
             <ThemeToggle variant="icon" />
           </div>
         </header>
@@ -73,13 +65,12 @@ function PublicContractContent() {
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
                   {validation.organizationName}
                 </p>
-                <Badge tone="neutral">
-                  <CalendarClock className="h-3 w-3" />
+                <p className="text-xs text-muted-foreground">
                   Válido até{" "}
                   <span className="font-mono">
                     {validation.expiresAt.toLocaleDateString("pt-BR")}
                   </span>
-                </Badge>
+                </p>
               </div>
 
               <div className="space-y-1.5">
@@ -97,21 +88,6 @@ function PublicContractContent() {
                   . Leia com atenção todas as cláusulas antes de confirmar o
                   aceite eletrônico.
                 </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-surface/80 px-3 py-1">
-                  <UserCheck className="h-3.5 w-3.5 text-primary" />
-                  Sem precisar criar conta
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-surface/80 px-3 py-1">
-                  <Lock className="h-3.5 w-3.5 text-primary" />
-                  Texto protegido por SHA-256
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-surface/80 px-3 py-1">
-                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                  Uso único · LGPD
-                </span>
               </div>
             </section>
 

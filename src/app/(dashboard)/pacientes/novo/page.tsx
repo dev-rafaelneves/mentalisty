@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Link2, Sparkles } from "lucide-react";
+import { ArrowLeft, Link2 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { PatientForm } from "@/components/patient-form";
-import { Badge } from "@/components/ui/primitives";
 import { createPatient } from "@/modules/patients/service";
 
 export default function NewPatientPage() {
@@ -25,15 +24,9 @@ export default function NewPatientPage() {
       </Link>
 
       <section className="rounded-3xl border border-border bg-surface bg-editorial-atmosphere p-6 sm:p-7 shadow-[var(--shadow-card)] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
-            Novo Cadastro
-          </p>
-          <Badge tone="sage">
-            <Sparkles className="h-3 w-3" />
-            Cadastro rápido ou completo
-          </Badge>
-        </div>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
+          Novo Cadastro
+        </p>
 
         <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
           Cadastrar paciente

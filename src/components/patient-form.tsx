@@ -7,13 +7,11 @@ import {
   HeartHandshake,
   Loader2,
   Receipt,
-  Shield,
   UserRound,
   Video,
 } from "lucide-react";
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   CardBody,
@@ -185,10 +183,6 @@ export function PatientForm({
                 </p>
               </div>
             </div>
-            <Badge tone="sage">
-              <Shield className="h-3 w-3" />
-              Acesso restrito
-            </Badge>
           </div>
         </CardHeader>
 

@@ -121,21 +121,18 @@ export function BackupPanel({
     <div className="space-y-6">
       <Card className="overflow-hidden">
         <CardHeader className="bg-editorial-atmosphere border-b border-border/70">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-                Art. 18 LGPD · Portabilidade Total
-              </p>
-              <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground inline-flex items-center gap-2 mt-0.5">
-                <FileJson2 className="h-5 w-5 text-primary" />
-                Backup Local &amp; Portabilidade
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Baixe uma cópia completa e estruturada do seu consultório em
-                JSON com verificação de integridade SHA-256.
-              </p>
-            </div>
-            <Badge tone="sage">SHA-256 · JSON</Badge>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+              Art. 18 LGPD · Portabilidade Total
+            </p>
+            <h2 className="font-serif text-xl sm:text-2xl font-semibold text-foreground inline-flex items-center gap-2 mt-0.5">
+              <FileJson2 className="h-5 w-5 text-primary" />
+              Backup Local &amp; Portabilidade
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Baixe uma cópia completa e estruturada do seu consultório em
+              JSON com verificação de integridade SHA-256.
+            </p>
           </div>
         </CardHeader>
 

@@ -4,11 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { ArrowRight, Eye, EyeOff, Loader2, LockKeyhole } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   CardBody,
@@ -54,10 +53,6 @@ export default function SignInPage() {
   return (
     <Card className="shadow-[var(--shadow-elevated)]">
       <CardHeader className="pb-5">
-        <Badge tone="sage" className="mb-3">
-          <LockKeyhole className="h-3 w-3" />
-          Acesso Profissional
-        </Badge>
         <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-foreground">
           Entrar no Mentalisty
         </h1>

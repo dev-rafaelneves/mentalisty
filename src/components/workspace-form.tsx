@@ -7,11 +7,9 @@ import {
   ExternalLink,
   Loader2,
   MessageSquare,
-  Shield,
 } from "lucide-react";
 import {
   AlertBanner,
-  Badge,
   Button,
   Card,
   CardBody,
@@ -254,22 +252,16 @@ export function WorkspaceForm({
 
       <Card id="sec-identidade" className="scroll-mt-24">
         <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="font-serif text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
-                Etapa 01
-              </p>
-              <h2 className="mt-0.5 font-serif text-xl font-semibold text-foreground">
-                Identificação Profissional &amp; Consultório
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Usados nos cabeçalhos de prontuário, recibos e declarações (CFP).
-              </p>
-            </div>
-            <Badge tone="sage">
-              <Shield className="h-3 w-3" />
-              Acesso restrito ao consultório
-            </Badge>
+          <div>
+            <p className="font-serif text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
+              Etapa 01
+            </p>
+            <h2 className="mt-0.5 font-serif text-xl font-semibold text-foreground">
+              Identificação Profissional &amp; Consultório
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Usados nos cabeçalhos de prontuário, recibos e declarações (CFP).
+            </p>
           </div>
         </CardHeader>
         <CardBody className="grid gap-4 sm:grid-cols-2">

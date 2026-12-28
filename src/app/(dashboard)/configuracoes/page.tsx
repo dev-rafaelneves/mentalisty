@@ -1,13 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import {
   type AuditLogItem,
   SettingsTabs,
 } from "@/components/settings-tabs";
-import { Badge } from "@/components/ui/primitives";
 import { listRecentAuditLogs } from "@/lib/audit";
 import { saveOnboardingAndSettings } from "@/modules/organizations/service";
 
@@ -57,18 +55,14 @@ export default function SettingsPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs text-muted-foreground">
             {workspace.profile?.crpNumber ? (
-              <Badge tone="sage">
-                <span className="font-mono">
-                  CRP {workspace.profile.crpNumber}
-                </span>
-              </Badge>
+              <span className="font-mono font-medium text-foreground">
+                CRP {workspace.profile.crpNumber}
+              </span>
             ) : null}
-            <Badge tone="neutral">
-              <ShieldCheck className="h-3 w-3 text-primary" />
-              Plano {workspace.subscription.planName}
-            </Badge>
+            {workspace.profile?.crpNumber ? <span aria-hidden="true">·</span> : null}
+            <span>Plano {workspace.subscription.planName}</span>
           </div>
         </div>
       </section>

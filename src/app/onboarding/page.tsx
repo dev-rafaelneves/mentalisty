@@ -2,11 +2,11 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge, SkipToContentLink } from "@/components/ui/primitives";
+import { SkipToContentLink } from "@/components/ui/primitives";
 import { WorkspaceForm } from "@/components/workspace-form";
 import { saveOnboardingAndSettings } from "@/modules/organizations/service";
 
@@ -52,10 +52,6 @@ export default function OnboardingPage() {
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-4 px-4 sm:px-6">
           <BrandLogo href="/onboarding" />
           <div className="flex items-center gap-2.5">
-            <Badge tone="terracotta" className="hidden sm:inline-flex">
-              <Sparkles className="h-3 w-3" />
-              Configuração inicial · ~2 min
-            </Badge>
             <ThemeToggle variant="icon" />
           </div>
         </div>

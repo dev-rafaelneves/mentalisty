@@ -838,7 +838,6 @@ export function PatientDetailTabs({
                       ))}
                     </select>
                   ) : null}
-                  <Badge tone="sage">Sigilo Clínico</Badge>
                 </div>
               </div>
             </CardHeader>

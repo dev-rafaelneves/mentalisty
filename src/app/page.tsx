@@ -11,7 +11,6 @@ import {
   Lock,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Wallet,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
@@ -21,7 +20,7 @@ import {
 } from "@/components/landing/landing-auth-actions";
 import { ProductShowcase } from "@/components/landing/product-showcase";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge, Button, Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
+import { Button, Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
 import { getSiteUrl } from "@/lib/site-url";
 
 const PLATFORM_PILLARS = [
@@ -236,11 +235,6 @@ export default function HomePage() {
         <section className="relative overflow-hidden bg-editorial-atmosphere border-b border-border/70">
           <div className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-22 sm:pb-24">
             <div className="mx-auto max-w-3xl text-center">
-              <Badge tone="terracotta" className="mb-6 px-3.5 py-1">
-                <Sparkles className="h-3.5 w-3.5" />
-                Gestão Clínica Completa para Psicólogos Autônomos
-              </Badge>
-
               <h1 className="font-serif text-4xl font-semibold tracking-[-0.025em] text-foreground sm:text-5xl lg:text-[56px] leading-[1.08]">
                 Seu consultório organizado,{" "}
                 <span className="italic text-primary">sereno</span> e protegido
@@ -375,10 +369,6 @@ export default function HomePage() {
         >
           <div className="rounded-3xl bg-gradient-to-br from-[#1d4a3e] to-[#112c24] dark:from-[#16332b] dark:to-[#0d1d18] p-7 sm:p-12 text-[#f6f9f7] shadow-[var(--shadow-elevated)] border border-white/10">
             <div className="max-w-2xl space-y-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-xs font-medium text-[#f2c8a8] ring-1 ring-white/15">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Arquitetura Ética e Legal
-              </span>
               <h2 className="font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-white">
                 Sigilo não é discurso — é regra aplicada no banco de dados
               </h2>
