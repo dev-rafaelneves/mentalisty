@@ -1,4 +1,5 @@
 import { auditLog } from "@/lib/audit";
+import { escapeCsvCell } from "@/lib/security";
 import { getStore, type MentalistyStore } from "@/lib/firebase/store";
 import type {
   BillingPackageDoc,
@@ -1134,11 +1135,6 @@ export async function getFinancialEntryForSession(
 // =============================================================================
 // Receita Saúde CSV / TSV Export (Audited, Zero CPF in Audit Logs)
 // =============================================================================
-
-function escapeCsvCell(value: string): string {
-  const safe = value.replace(/"/g, '""');
-  return /[;"\r\n]/.test(safe) ? `"${safe}"` : safe;
-}
 
 export async function exportReceitaSaudeReport(
   ctx: FinanceActorContext,

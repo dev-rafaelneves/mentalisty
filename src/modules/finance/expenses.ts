@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { auditLog } from "@/lib/audit";
+import { escapeCsvCell } from "@/lib/security";
 import { getStore, type MentalistyStore } from "@/lib/firebase/store";
 import type {
   ClinicExpenseDoc,
@@ -743,11 +744,6 @@ export async function getAnnualFinanceReport(
     },
     byCategory,
   };
-}
-
-function escapeCsvCell(value: string): string {
-  const safe = value.replace(/"/g, '""');
-  return /[;"\r\n]/.test(safe) ? `"${safe}"` : safe;
 }
 
 function centsToCsvBrl(cents: number): string {

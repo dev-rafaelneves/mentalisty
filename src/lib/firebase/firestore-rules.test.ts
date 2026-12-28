@@ -126,7 +126,8 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
     expect(pubContractBlock).toContain("allow list: if false;");
     expect(pubContractBlock).toContain("resource.data.signedAt == null");
     expect(pubContractBlock).toContain("request.resource.data.acceptedTerms == true");
-    expect(pubContractBlock).toContain("request.resource.data.contentSha256 != null");
+    expect(pubContractBlock).toContain("request.resource.data.contentSha256 is string");
+    expect(pubContractBlock).toContain("request.resource.data.contentSha256.size() == 64");
     expect(pubContractBlock).toContain("request.resource.data.renderedBody == resource.data.renderedBody");
 
     const pubAssessmentBlock = extractMatchBlock(
@@ -135,7 +136,8 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
     );
     expect(pubAssessmentBlock).toContain("allow list: if false;");
     expect(pubAssessmentBlock).toContain("resource.data.submittedAt == null");
-    expect(pubAssessmentBlock).toContain("request.resource.data.answers != null");
+    expect(pubAssessmentBlock).toContain("request.resource.data.answers is map");
+    expect(pubAssessmentBlock).toContain("request.resource.data.answers.size() >= 7");
     expect(pubAssessmentBlock).toContain("request.resource.data.scaleCode == resource.data.scaleCode");
   });
 
@@ -211,5 +213,60 @@ describe("Phase 5 — Firestore Security Rules & Firebase Hosting Hardening Audi
         (h) => h.key === "Cache-Control" && h.value.includes("no-store"),
       ),
     ).toBe(true);
+    expect(
+      escalaRule?.headers.some(
+        (h) => h.key === "Referrer-Policy" && h.value === "no-referrer",
+      ),
+    ).toBe(true);
+
+    // v1.5 Fase 1 — CSP, HSTS, COOP, X-Permitted-Cross-Domain-Policies, and private no-store on dashboard routes
+    expect(headerMap.get("Strict-Transport-Security")).toContain("max-age=63072000");
+    expect(headerMap.get("Content-Security-Policy")).toContain("default-src 'self'");
+    expect(headerMap.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+    expect(headerMap.get("Content-Security-Policy")).toContain("object-src 'none'");
+    expect(headerMap.get("Cross-Origin-Opener-Policy")).toBe("same-origin-allow-popups");
+    expect(headerMap.get("X-Permitted-Cross-Domain-Policies")).toBe("none");
+
+    const dashboardCacheRule = allHeaders.find((h) => h.source.includes("painel"));
+    expect(dashboardCacheRule).toBeDefined();
+    expect(
+      dashboardCacheRule?.headers.some(
+        (h) =>
+          h.key === "Cache-Control" &&
+          h.value.includes("private") &&
+          h.value.includes("no-store"),
+      ),
+    ).toBe(true);
+  });
+
+  it("blocks privilege escalation on organizations/subscription, binds audit_logs to caller UID, locks completed assessments, and whitelists public link updates (v1.5 Fase 1)", () => {
+    const orgBlock = extractMatchBlock(rulesText, "match /organizations/{orgId}");
+    expect(orgBlock).toContain("allow update: if isOrgOwner(orgId)");
+    expect(orgBlock).toContain("request.resource.data.ownerUserId == resource.data.ownerUserId");
+
+    const subBlock = extractMatchBlock(rulesText, "match /subscription/{docId}");
+    expect(subBlock).toContain("request.resource.data.planSlug == 'beta_free'");
+    expect(subBlock).toContain("allow update, delete: if false;");
+
+    const auditBlock = extractMatchBlock(rulesText, "match /audit_logs/{logId}");
+    expect(auditBlock).toContain("request.resource.data.organizationId == orgId");
+    expect(auditBlock).toContain("request.resource.data.actorUserId == request.auth.uid");
+
+    const assessmentBlock = extractMatchBlock(
+      rulesText,
+      "match /clinical_assessments/{assessmentId}",
+    );
+    expect(assessmentBlock).toContain("resource.data.status != 'COMPLETED'");
+
+    for (const pubHeader of [
+      "match /public_intakes/{token}",
+      "match /public_contracts/{token}",
+      "match /public_assessments/{token}",
+    ]) {
+      const block = extractMatchBlock(rulesText, pubHeader);
+      expect(block, `${pubHeader} must whitelist affectedKeys`).toContain(
+        "request.resource.data.diff(resource.data).affectedKeys().hasOnly(",
+      );
+    }
   });
 });

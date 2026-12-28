@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidHttpsUrl } from "@/lib/security";
 
 export const CRP_REGEX = /^\d{2}\/\d{4,7}$/;
 
@@ -177,8 +178,8 @@ export const onboardingSchema = z.object({
     .optional()
     .or(z.literal(""))
     .refine(
-      (val) => !val || /^https?:\/\/.+/.test(val),
-      "Informe uma URL iniciando com https://",
+      (val) => !val || isValidHttpsUrl(val),
+      "Informe uma URL segura iniciando com https://",
     ),
   cancellationPolicyNote: z.string().trim().max(500).optional().or(z.literal("")),
   pixKey: z.string().trim().max(160).optional().or(z.literal("")),

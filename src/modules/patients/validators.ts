@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidHttpsUrl } from "@/lib/security";
 import { isValidCpf } from "@/lib/validators";
 
 export const LGPD_CURRENT_CONSENT_VERSION = "1.0";
@@ -26,8 +27,8 @@ const optionalUrlSchema = z
   .optional()
   .or(z.literal(""))
   .refine(
-    (val) => !val || /^https?:\/\/.+/.test(val),
-    "Informe uma URL iniciando com https://",
+    (val) => !val || isValidHttpsUrl(val),
+    "Informe uma URL segura iniciando com https://",
   );
 
 export const patientFormSchema = z

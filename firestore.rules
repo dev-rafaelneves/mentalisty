@@ -1,9 +1,10 @@
 rules_version = '2';
 
 // Mentalisty — Multi-Tenant Firestore Security Rules (100% Firebase Spark Plan)
-// Enforces strict tenant isolation per `organizations/{orgId}`, append-only audit logs,
-// CFP 5-year retention (no physical delete of patients/sessions/anamneses), and
-// single-use LGPD-enforced public intake links without requiring Blaze/Cloud Functions.
+// Enforces strict tenant isolation per `organizations/{orgId}`, owner-locked workspace &
+// subscription integrity, append-only audit logs bound to caller UID, CFP 5-year retention
+// (no physical delete of clinical/patient/financial records), immutable finalized clinical
+// documents, and strictly field-whitelisted single-use LGPD public links.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isSignedIn() {
@@ -24,9 +25,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'owner';
     }
 
-    // User profile mirror (strictly own document)
+    // User profile mirror (strictly own document; immutable id)
     match /users/{uid} {
-      allow read, create, update: if isSelf(uid);
+      allow read: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && request.resource.data.id == uid;
+      allow update: if isSelf(uid)
+        && request.resource.data.id == resource.data.id;
       allow delete: if false;
     }
 
@@ -42,12 +47,15 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Multi-tenant workspace root
+    // Multi-tenant workspace root (id and ownerUserId permanently immutable after creation)
     match /organizations/{orgId} {
       allow create: if isSignedIn()
         && request.resource.data.id == orgId
         && request.resource.data.ownerUserId == request.auth.uid;
-      allow read, update: if isOrgMember(orgId);
+      allow read: if isOrgMember(orgId);
+      allow update: if isOrgOwner(orgId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.ownerUserId == resource.data.ownerUserId;
       allow delete: if false;
 
       match /members/{memberUid} {
@@ -60,35 +68,63 @@ service cloud.firestore {
       }
 
       match /settings/{docId} {
-        allow read, create, update: if isOrgMember(orgId);
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId;
+        allow update: if isOrgMember(orgId)
+          && request.resource.data.organizationId == resource.data.organizationId;
         allow delete: if false;
       }
 
+      // Subscription record: only initial free provisioning by owner; blocks client self-upgrade
       match /subscription/{docId} {
-        allow read, create, update: if isOrgMember(orgId);
-        allow delete: if false;
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgOwner(orgId)
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.planSlug == 'beta_free'
+          && request.resource.data.status == 'BETA_FREE';
+        allow update, delete: if false;
       }
 
       // Patients — CFP Res. 01/2009: archive only, never physically delete
       match /patients/{patientId} {
-        allow read, create, update: if isOrgMember(orgId);
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId;
+        allow update: if isOrgMember(orgId)
+          && request.resource.data.organizationId == resource.data.organizationId;
         allow delete: if false;
       }
 
       // Initial anamnesis — strictly tenant-scoped, no physical delete
       match /anamneses/{patientId} {
-        allow read, create, update: if isOrgMember(orgId);
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.patientId == patientId;
+        allow update: if isOrgMember(orgId)
+          && request.resource.data.organizationId == resource.data.organizationId
+          && request.resource.data.patientId == resource.data.patientId;
         allow delete: if false;
       }
 
       // Recurrence rules & clinical sessions
       match /recurrence_rules/{ruleId} {
-        allow read, create, update: if isOrgMember(orgId);
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId;
+        allow update: if isOrgMember(orgId)
+          && request.resource.data.organizationId == resource.data.organizationId;
         allow delete: if false;
       }
 
       match /sessions/{sessionId} {
-        allow read, create, update: if isOrgMember(orgId);
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId;
+        allow update: if isOrgMember(orgId)
+          && request.resource.data.organizationId == resource.data.organizationId
+          && request.resource.data.patientId == resource.data.patientId;
         allow delete: if false;
       }
 
@@ -185,7 +221,7 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // v1.2 Official CFP Documents (Res. CFP nº 06/2019 — Atestado Art. 10 & Relatório Art. 11)
+      // v1.2 / v1.3 Official CFP Documents (Res. CFP nº 06/2019 — Art. 10, 11, 13 & 14)
       // Immutable once FINALIZED (SHA-256 + CRP stamp) and never physically deleted (5-year retention).
       match /cfp_documents/{docId} {
         allow read: if isOrgMember(orgId);
@@ -221,20 +257,27 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // v1.3 Clinical Screening & Monitoring Scales (PHQ-9, GAD-7, DASS-21 — 5-year CFP retention)
+      // v1.3 Clinical Screening & Monitoring Scales (PHQ-9, GAD-7, DASS-21)
+      // Immutable once COMPLETED; 5-year CFP retention (no physical delete).
       match /clinical_assessments/{assessmentId} {
         allow read: if isOrgMember(orgId);
         allow create: if isOrgMember(orgId)
-          && request.resource.data.organizationId == orgId;
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.authorUserId == request.auth.uid;
         allow update: if isOrgMember(orgId)
+          && resource.data.status != 'COMPLETED'
           && request.resource.data.organizationId == resource.data.organizationId
-          && request.resource.data.patientId == resource.data.patientId;
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.authorUserId == resource.data.authorUserId;
         allow delete: if false;
       }
 
-      // Immutable append-only audit trail
+      // Immutable append-only audit trail (caller UID and tenant strictly bound)
       match /audit_logs/{logId} {
-        allow read, create: if isOrgMember(orgId);
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgMember(orgId)
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.actorUserId == request.auth.uid;
         allow update, delete: if false;
       }
     }
@@ -254,13 +297,44 @@ service cloud.firestore {
         && request.resource.data.usedAt == null;
       allow delete: if isOrgMember(resource.data.organizationId);
 
-      // Patient can submit ONCE with mandatory LGPD consent; org member can expire/invalidate
+      // Patient can submit ONCE with mandatory LGPD consent and strictly whitelisted fields
       allow update: if isOrgMember(resource.data.organizationId)
         || (
           resource.data.usedAt == null
           && resource.data.expiresAtMs > request.time.toMillis()
-          && request.resource.data.usedAt != null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'usedAt',
+            'lgpdConsentAccepted',
+            'lgpdConsentVersion',
+            'submittedData'
+          ])
+          && request.resource.data.usedAt is string
+          && request.resource.data.usedAt.size() <= 40
           && request.resource.data.lgpdConsentAccepted == true
+          && request.resource.data.lgpdConsentVersion is string
+          && request.resource.data.lgpdConsentVersion.size() <= 20
+          && request.resource.data.submittedData is map
+          && request.resource.data.submittedData.keys().hasOnly([
+            'fullName',
+            'socialName',
+            'birthDate',
+            'cpfDigits',
+            'email',
+            'phoneWhatsapp',
+            'emergencyContactName',
+            'emergencyContactPhone',
+            'emergencyContactRelation',
+            'payerIsPatient',
+            'payerName',
+            'payerCpfDigits',
+            'answers',
+            'legalGuardian'
+          ])
+          && request.resource.data.submittedData.fullName is string
+          && request.resource.data.submittedData.fullName.size() >= 2
+          && request.resource.data.submittedData.fullName.size() <= 180
+          && request.resource.data.submittedData.answers is map
+          && request.resource.data.submittedData.answers.size() <= 60
           && request.resource.data.organizationId == resource.data.organizationId
           && request.resource.data.patientId == resource.data.patientId
           && request.resource.data.token == resource.data.token
@@ -278,15 +352,31 @@ service cloud.firestore {
         && request.resource.data.signedAt == null;
       allow delete: if isOrgMember(resource.data.organizationId);
 
-      // Patient can sign ONCE with mandatory terms acceptance & SHA-256 without altering contract text
+      // Patient can sign ONCE with mandatory terms acceptance, SHA-256, and strict field whitelist
       allow update: if isOrgMember(resource.data.organizationId)
         || (
           resource.data.signedAt == null
           && resource.data.expiresAtMs > request.time.toMillis()
-          && request.resource.data.signedAt != null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'signedAt',
+            'signerFullName',
+            'signerCpfDigits',
+            'acceptedTerms',
+            'acceptedLgpdVersion',
+            'contentSha256'
+          ])
+          && request.resource.data.signedAt is string
+          && request.resource.data.signedAt.size() <= 40
           && request.resource.data.acceptedTerms == true
-          && request.resource.data.signerFullName != null
-          && request.resource.data.contentSha256 != null
+          && request.resource.data.acceptedLgpdVersion is string
+          && request.resource.data.acceptedLgpdVersion.size() <= 20
+          && request.resource.data.signerFullName is string
+          && request.resource.data.signerFullName.size() >= 2
+          && request.resource.data.signerFullName.size() <= 180
+          && request.resource.data.signerCpfDigits is string
+          && request.resource.data.signerCpfDigits.size() == 11
+          && request.resource.data.contentSha256 is string
+          && request.resource.data.contentSha256.size() == 64
           && request.resource.data.organizationId == resource.data.organizationId
           && request.resource.data.patientId == resource.data.patientId
           && request.resource.data.contractId == resource.data.contractId
@@ -306,12 +396,20 @@ service cloud.firestore {
         && request.resource.data.submittedAt == null;
       allow delete: if isOrgMember(resource.data.organizationId);
 
+      // Patient can submit ONCE with strictly whitelisted keys and bounded answer map
       allow update: if isOrgMember(resource.data.organizationId)
         || (
           resource.data.submittedAt == null
           && resource.data.expiresAtMs > request.time.toMillis()
-          && request.resource.data.submittedAt != null
-          && request.resource.data.answers != null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'submittedAt',
+            'answers'
+          ])
+          && request.resource.data.submittedAt is string
+          && request.resource.data.submittedAt.size() <= 40
+          && request.resource.data.answers is map
+          && request.resource.data.answers.size() >= 7
+          && request.resource.data.answers.size() <= 25
           && request.resource.data.organizationId == resource.data.organizationId
           && request.resource.data.patientId == resource.data.patientId
           && request.resource.data.assessmentId == resource.data.assessmentId

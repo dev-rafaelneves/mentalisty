@@ -30,6 +30,7 @@ import {
   Input,
 } from "@/components/ui/primitives";
 import { useDialogAccessibility } from "@/components/ui/use-dialog-a11y";
+import { toSafeHttpsUrl } from "@/lib/security";
 import { formatCentsToBrl } from "@/lib/validators";
 import { buildWhatsAppUrl, renderWhatsAppTemplate } from "@/lib/whatsapp";
 import {
@@ -439,34 +440,40 @@ export function SessionDrawer({
           ) : null}
 
           <div className="grid grid-cols-2 gap-2.5">
-            {session.modality === "ONLINE" && session.telehealthUrl ? (
-              <a
-                href={session.telehealthUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="col-span-2"
-              >
-                <Button type="button" className="w-full">
-                  <Video className="h-4 w-4" />
-                  Abrir sala de teleconsulta
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Button>
-              </a>
-            ) : (
-              <div className="col-span-2 flex items-center gap-2 rounded-xl border border-border bg-surface-muted/50 px-3.5 py-2.5 text-xs text-muted-foreground">
-                {session.modality === "ONLINE" ? (
-                  <>
-                    <Video className="h-4 w-4 text-primary" />
-                    Sessão online (adicione um link em Editar)
-                  </>
-                ) : (
-                  <>
-                    <MapPin className="h-4 w-4 text-primary" />
-                    Atendimento presencial
-                  </>
-                )}
-              </div>
-            )}
+            {(() => {
+              const safeTelehealthUrl =
+                session.modality === "ONLINE"
+                  ? toSafeHttpsUrl(session.telehealthUrl)
+                  : null;
+              return safeTelehealthUrl ? (
+                <a
+                  href={safeTelehealthUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="col-span-2"
+                >
+                  <Button type="button" className="w-full">
+                    <Video className="h-4 w-4" />
+                    Abrir sala de teleconsulta
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Button>
+                </a>
+              ) : (
+                <div className="col-span-2 flex items-center gap-2 rounded-xl border border-border bg-surface-muted/50 px-3.5 py-2.5 text-xs text-muted-foreground">
+                  {session.modality === "ONLINE" ? (
+                    <>
+                      <Video className="h-4 w-4 text-primary" />
+                      Sessão online (adicione um link https:// em Editar)
+                    </>
+                  ) : (
+                    <>
+                      <MapPin className="h-4 w-4 text-primary" />
+                      Atendimento presencial
+                    </>
+                  )}
+                </div>
+              );
+            })()}
 
             <a
               href={whatsappUrl}

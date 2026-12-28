@@ -29,6 +29,7 @@ import {
   CardHeader,
 } from "@/components/ui/primitives";
 import { listRecentAuditLogs } from "@/lib/audit";
+import { toSafeHttpsUrl } from "@/lib/security";
 import {
   formatCentsToBrl,
   resolvePsychologistDisplayName,
@@ -539,19 +540,25 @@ export default function DashboardHomePage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {session.modality === "ONLINE" && session.telehealthUrl ? (
-                        <a
-                          href={session.telehealthUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <Button variant="primary" size="sm">
-                            <Video className="h-3.5 w-3.5" />
-                            Teleconsulta
-                            <ExternalLink className="h-3 w-3" />
-                          </Button>
-                        </a>
-                      ) : null}
+                      {(() => {
+                        const safeTelehealthUrl =
+                          session.modality === "ONLINE"
+                            ? toSafeHttpsUrl(session.telehealthUrl)
+                            : null;
+                        return safeTelehealthUrl ? (
+                          <a
+                            href={safeTelehealthUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Button variant="primary" size="sm">
+                              <Video className="h-3.5 w-3.5" />
+                              Teleconsulta
+                              <ExternalLink className="h-3 w-3" />
+                            </Button>
+                          </a>
+                        ) : null;
+                      })()}
 
                       <Link
                         href={`/pacientes/detalhe?id=${session.patientId}&sessionId=${session.id}&tab=prontuario`}

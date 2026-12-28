@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidHttpsUrl } from "@/lib/security";
 
 export const SESSION_STATUSES = [
   "SCHEDULED",
@@ -82,8 +83,8 @@ const optionalUrlSchema = z
   .optional()
   .or(z.literal(""))
   .refine(
-    (val) => !val || /^https?:\/\/.+/.test(val),
-    "Informe uma URL iniciando com https://",
+    (val) => !val || isValidHttpsUrl(val),
+    "Informe uma URL segura iniciando com https://",
   );
 
 export const createSessionSchema = z

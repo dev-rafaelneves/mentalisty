@@ -1,3 +1,4 @@
+import { toSafeHttpsUrl } from "@/lib/security";
 import type { AgendaSessionItem } from "./service";
 
 export type IcsPrivacyMode = "initials" | "full_name";
@@ -91,14 +92,18 @@ export function buildIcsCalendar(
       `Modalidade: ${modalityLabel}`,
       `Duração: ${session.durationMin} min`,
     ];
-    if (session.modality === "ONLINE" && session.telehealthUrl) {
-      descParts.push(`Link da sala: ${session.telehealthUrl}`);
+    const safeTelehealthUrl =
+      session.modality === "ONLINE"
+        ? toSafeHttpsUrl(session.telehealthUrl)
+        : null;
+    if (safeTelehealthUrl) {
+      descParts.push(`Link da sala: ${safeTelehealthUrl}`);
     }
     descParts.push("Gerado pelo Mentalisty (sigilo profissional CFP).");
 
     const location =
       session.modality === "ONLINE"
-        ? session.telehealthUrl || "Teleconsulta Online"
+        ? safeTelehealthUrl || "Teleconsulta Online"
         : options.organizationName || "Consultório Presencial";
 
     lines.push("BEGIN:VEVENT");
