@@ -8,10 +8,25 @@ import { getSiteUrl } from "./site-url";
 const ROOT = process.cwd();
 
 describe("v1.4 Fase 1 — SEO, Open Graph, Robots/Sitemap Privacy & Landing Page Audit", () => {
-  it("resolves canonical site URL cleanly and strips trailing slashes", () => {
+  it("resolves canonical site URL cleanly, strips trailing slashes, and rejects localhost/non-HTTPS values", () => {
     const prev = process.env.NEXT_PUBLIC_APP_URL;
     try {
       delete process.env.NEXT_PUBLIC_APP_URL;
+      expect(getSiteUrl()).toBe("https://mentalisty.web.app");
+
+      process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+      expect(getSiteUrl()).toBe("https://mentalisty.web.app");
+
+      process.env.NEXT_PUBLIC_APP_URL = "http://127.0.0.1:3000";
+      expect(getSiteUrl()).toBe("https://mentalisty.web.app");
+
+      process.env.NEXT_PUBLIC_APP_URL = "https://localhost:3000";
+      expect(getSiteUrl()).toBe("https://mentalisty.web.app");
+
+      process.env.NEXT_PUBLIC_APP_URL = "http://mentalisty.com.br";
+      expect(getSiteUrl()).toBe("https://mentalisty.web.app");
+
+      process.env.NEXT_PUBLIC_APP_URL = "not-a-valid-url";
       expect(getSiteUrl()).toBe("https://mentalisty.web.app");
 
       process.env.NEXT_PUBLIC_APP_URL = "https://mentalisty.com.br///";
