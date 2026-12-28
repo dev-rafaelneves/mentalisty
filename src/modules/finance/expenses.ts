@@ -9,6 +9,7 @@ import type {
   OrganizationDoc,
   OrganizationSettingsDoc,
   PsychologistProfileDoc,
+  PsychologistTaxRegime,
   UserDoc,
 } from "@/lib/firebase/types";
 import { createUuid } from "@/lib/id";
@@ -176,6 +177,7 @@ export interface AnnualFinanceReport {
   organizationName: string;
   psychologistName: string;
   psychologistCrp: string;
+  psychologistTaxRegime?: PsychologistTaxRegime;
   psychologistCpfFormatted: string | null;
   psychologistCnpj: string | null;
   months: AnnualMonthRow[];
@@ -727,6 +729,8 @@ export async function getAnnualFinanceReport(
       organizationName: orgDoc?.name,
     }),
     psychologistCrp: profileDoc?.crpNumber ?? "CRP não informado",
+    psychologistTaxRegime:
+      profileDoc?.taxRegime ?? (profileDoc?.cnpj ? "PJ" : "PF"),
     psychologistCpfFormatted: profileDoc?.cpfDigits
       ? formatCpf(profileDoc.cpfDigits)
       : null,

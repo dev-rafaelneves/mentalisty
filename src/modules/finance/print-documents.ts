@@ -1,3 +1,4 @@
+import type { PsychologistTaxRegime } from "@/lib/firebase/types";
 import {
   escapePrintHtml,
   PRINT_BASE_CSS,
@@ -12,16 +13,42 @@ import type {
 } from "./service";
 import { formatDateKeyBr } from "./validators";
 
+function formatProfessionalTaxIdHtml(params: {
+  taxRegime?: PsychologistTaxRegime;
+  cpfFormatted: string | null;
+  cnpj: string | null;
+}): string {
+  const parts: string[] = [];
+  if (params.taxRegime === "PF_PFAE") {
+    if (params.cpfFormatted) {
+      parts.push(`CPF: <span class="mono">${escapePrintHtml(params.cpfFormatted)}</span>`);
+    }
+    if (params.cnpj) {
+      parts.push(
+        `CNPJ Técnico (PFAE): <span class="mono">${escapePrintHtml(params.cnpj)}</span>`,
+      );
+    }
+    return parts.join(" · ");
+  }
+  if (params.cnpj) {
+    return `CNPJ: <span class="mono">${escapePrintHtml(params.cnpj)}</span>`;
+  }
+  if (params.cpfFormatted) {
+    return `CPF: <span class="mono">${escapePrintHtml(params.cpfFormatted)}</span>`;
+  }
+  return "";
+}
+
 export function renderReceiptPrintHtml(doc: PaymentReceiptDocument): string {
   const issuedBr = new Date(doc.issuedAt).toLocaleDateString("pt-BR");
   const amountFormatted = formatCentsToBrl(doc.amountCents);
   const paidDateBr = formatDateKeyBr(doc.paidDate);
 
-  const profTaxId = doc.psychologistCnpj
-    ? `CNPJ: <span class="mono">${escapePrintHtml(doc.psychologistCnpj)}</span>`
-    : doc.psychologistCpfFormatted
-      ? `CPF: <span class="mono">${escapePrintHtml(doc.psychologistCpfFormatted)}</span>`
-      : "";
+  const profTaxId = formatProfessionalTaxIdHtml({
+    taxRegime: doc.psychologistTaxRegime,
+    cpfFormatted: doc.psychologistCpfFormatted,
+    cnpj: doc.psychologistCnpj,
+  });
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -198,7 +225,7 @@ export function renderReceiptPrintHtml(doc: PaymentReceiptDocument): string {
     </div>
 
     <div class="pf-notice">
-      <strong>Nota informativa (Receita Saúde):</strong> Este recibo tem finalidade de controle interno e comprovação simples de pagamento. Para atendimentos prestados como Pessoa Física com dedução no IRPF, a emissão oficial do recibo deve ser registrada no aplicativo <strong>Receita Saúde</strong> (IN RFB nº 2.240/2024).
+      <strong>Nota informativa (Receita Saúde${doc.psychologistTaxRegime === "PF_PFAE" ? " &amp; PFAE / LC 214/2025" : ""}):</strong> Este recibo tem finalidade de controle interno e comprovação simples de pagamento. Para atendimentos prestados como Pessoa Física com dedução no IRPF, a emissão oficial do recibo deve ser registrada no aplicativo <strong>Receita Saúde</strong> (IN RFB nº 2.240/2024)${doc.psychologistTaxRegime === "PF_PFAE" ? ", observando a apuração IBS/CBS vinculada ao CNPJ Técnico (PFAE — Natureza Jurídica 413-8) conforme orientação contábil" : ""}.
     </div>
 
     <footer>Mentalisty · Psicologia Clínica</footer>
@@ -351,11 +378,11 @@ export function renderAnnualReportPrintHtml(
   report: AnnualFinanceReport,
 ): string {
   const issuedBr = new Date(report.generatedAt).toLocaleDateString("pt-BR");
-  const profTaxId = report.psychologistCnpj
-    ? `CNPJ: <span class="mono">${escapePrintHtml(report.psychologistCnpj)}</span>`
-    : report.psychologistCpfFormatted
-      ? `CPF: <span class="mono">${escapePrintHtml(report.psychologistCpfFormatted)}</span>`
-      : "";
+  const profTaxId = formatProfessionalTaxIdHtml({
+    taxRegime: report.psychologistTaxRegime,
+    cpfFormatted: report.psychologistCpfFormatted,
+    cnpj: report.psychologistCnpj,
+  });
 
   const monthRowsHtml = report.months
     .map((m) => {

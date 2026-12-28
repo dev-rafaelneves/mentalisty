@@ -16,6 +16,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
+import { LEGAL_DOCUMENTS_VERSION } from "@/lib/legal-operator";
 import { ensurePersonalOrganizationForUser } from "@/modules/organizations/service";
 import {
   AlertBanner,
@@ -34,6 +35,7 @@ export default function SignUpPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -53,6 +55,12 @@ export default function SignUpPage() {
       setError("As senhas não conferem.");
       return;
     }
+    if (!legalAccepted) {
+      setError(
+        "É obrigatório ler e aceitar os Termos de Uso, a Política de Privacidade (LGPD) e o DPA para criar sua conta.",
+      );
+      return;
+    }
 
     setLoading(true);
     try {
@@ -70,6 +78,12 @@ export default function SignUpPage() {
         userName: name.trim(),
         userEmail: email.trim(),
         emailVerified: credential.user.emailVerified,
+        legalConsent: {
+          acceptedAt: new Date().toISOString(),
+          termsVersion: LEGAL_DOCUMENTS_VERSION.terms,
+          privacyVersion: LEGAL_DOCUMENTS_VERSION.privacy,
+          dpaVersion: LEGAL_DOCUMENTS_VERSION.dpa,
+        },
       });
 
       router.push("/onboarding");
@@ -195,23 +209,54 @@ export default function SignUpPage() {
             ) : null}
           </div>
 
-          <Button type="submit" size="lg" className="w-full" disabled={loading}>
+          <label className="flex items-start gap-2.5 rounded-xl border border-border bg-surface-muted/40 p-3 cursor-pointer">
+            <input
+              id="legalAccepted"
+              type="checkbox"
+              required
+              checked={legalAccepted}
+              onChange={(e) => setLegalAccepted(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-border accent-primary shrink-0"
+            />
+            <span className="text-xs text-foreground leading-relaxed">
+              Li e concordo com os{" "}
+              <Link
+                href="/termos"
+                target="_blank"
+                className="font-medium text-primary hover:underline"
+              >
+                Termos de Uso (v{LEGAL_DOCUMENTS_VERSION.terms})
+              </Link>
+              , a{" "}
+              <Link
+                href="/privacidade"
+                target="_blank"
+                className="font-medium text-primary hover:underline"
+              >
+                Política de Privacidade (v{LEGAL_DOCUMENTS_VERSION.privacy})
+              </Link>{" "}
+              e o{" "}
+              <Link
+                href="/privacidade#dpa"
+                target="_blank"
+                className="font-medium text-primary hover:underline"
+              >
+                Acordo de Processamento de Dados — DPA (v{LEGAL_DOCUMENTS_VERSION.dpa})
+              </Link>{" "}
+              como Controlador LGPD, declarando atuar sob sigilo profissional (CFP). *
+            </span>
+          </label>
+
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full"
+            disabled={loading || !legalAccepted}
+          >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {loading ? "Criando consultório..." : "Criar meu consultório"}
             {!loading ? <ArrowRight className="h-4 w-4" /> : null}
           </Button>
-
-          <p className="text-[11px] text-center text-muted-foreground leading-relaxed">
-            Ao criar sua conta, você concorda com nossos{" "}
-            <Link href="/termos" className="text-primary hover:underline">
-              Termos de Uso
-            </Link>{" "}
-            e nossa{" "}
-            <Link href="/privacidade" className="text-primary hover:underline">
-              Política de Privacidade (LGPD)
-            </Link>
-            .
-          </p>
         </form>
 
         <p className="mt-6 pt-5 border-t border-border/80 text-center text-sm text-muted-foreground">

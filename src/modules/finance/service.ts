@@ -13,6 +13,7 @@ import type {
   PatientDoc,
   PaymentMethod,
   PsychologistProfileDoc,
+  PsychologistTaxRegime,
   SessionDoc,
   UserDoc,
 } from "@/lib/firebase/types";
@@ -462,6 +463,7 @@ export interface PaymentReceiptDocument {
   organizationName: string;
   psychologistName: string;
   psychologistCrp: string;
+  psychologistTaxRegime?: PsychologistTaxRegime;
   psychologistCpfFormatted: string | null;
   psychologistCnpj: string | null;
   payerName: string;
@@ -1287,6 +1289,8 @@ export async function buildPaymentReceiptDocument(
       organizationName: orgDoc?.name,
     }),
     psychologistCrp: profileDoc?.crpNumber ?? "CRP não informado",
+    psychologistTaxRegime:
+      profileDoc?.taxRegime ?? (profileDoc?.cnpj ? "PJ" : "PF"),
     psychologistCpfFormatted: profileDoc?.cpfDigits
       ? formatCpf(profileDoc.cpfDigits)
       : null,

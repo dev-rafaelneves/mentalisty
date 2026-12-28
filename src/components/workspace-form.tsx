@@ -18,12 +18,20 @@ import {
   Input,
   Textarea,
 } from "@/components/ui/primitives";
-import { CRP_REGEX, onboardingSchema, type OnboardingInput } from "@/lib/validators";
+import type { PsychologistTaxRegime } from "@/lib/firebase/types";
+import {
+  CRP_REGEX,
+  maskCnpjInput,
+  maskCpfInput,
+  onboardingSchema,
+  type OnboardingInput,
+} from "@/lib/validators";
 import { buildWhatsAppUrl, renderWhatsAppTemplate } from "@/lib/whatsapp";
 
 export interface WorkspaceFormDefaults {
   organizationName: string;
   crpNumber: string;
+  taxRegime?: PsychologistTaxRegime;
   cpfMasked: string | null;
   cnpj: string;
   phoneWhatsapp: string;
@@ -53,6 +61,9 @@ export function WorkspaceForm({
     defaults.organizationName,
   );
   const [crpNumber, setCrpNumber] = useState(defaults.crpNumber);
+  const [taxRegime, setTaxRegime] = useState<PsychologistTaxRegime>(
+    defaults.taxRegime ?? (defaults.cnpj ? "PJ" : "PF"),
+  );
   const [cpf, setCpf] = useState("");
   const [cnpj, setCnpj] = useState(defaults.cnpj);
   const [phoneWhatsapp, setPhoneWhatsapp] = useState(defaults.phoneWhatsapp);
@@ -147,6 +158,7 @@ export function WorkspaceForm({
     const parsed = onboardingSchema.safeParse({
       organizationName,
       crpNumber,
+      taxRegime,
       cpf,
       cnpj,
       phoneWhatsapp,
@@ -314,6 +326,35 @@ export function WorkspaceForm({
             ) : null}
           </div>
 
+          <div className="sm:col-span-2">
+            <FieldLabel htmlFor="taxRegime">
+              Enquadramento fiscal (2026–2027)
+            </FieldLabel>
+            <select
+              id="taxRegime"
+              value={taxRegime}
+              onChange={(e) =>
+                setTaxRegime(e.target.value as PsychologistTaxRegime)
+              }
+              className="flex h-10 w-full rounded-xl border border-border bg-surface px-3.5 py-2 text-sm text-foreground transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
+              <option value="PF">
+                Pessoa Física autônoma (CPF · Receita Saúde / Carnê-Leão)
+              </option>
+              <option value="PF_PFAE">
+                Pessoa Física com CNPJ Técnico / PFAE (LC 214/2025 · IBS/CBS 2027 + CPF Receita Saúde)
+              </option>
+              <option value="PJ">
+                Pessoa Jurídica / Clínica constituída (CNPJ numérico ou alfanumérico)
+              </option>
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+              Preparado para o <strong>CNPJ Alfanumérico</strong> (IN RFB nº
+              2.229/2024) e o <strong>CNPJ Técnico / PFAE</strong> da Reforma
+              Tributária (LC nº 214/2025 · Natureza Jurídica 413-8).
+            </p>
+          </div>
+
           <div>
             <FieldLabel htmlFor="cpf">
               CPF do profissional{" "}
@@ -321,8 +362,10 @@ export function WorkspaceForm({
             </FieldLabel>
             <Input
               id="cpf"
+              inputMode="numeric"
+              className="font-mono"
               value={cpf}
-              onChange={(e) => setCpf(e.target.value)}
+              onChange={(e) => setCpf(maskCpfInput(e.target.value))}
               placeholder={
                 defaults.cpfMasked
                   ? "Deixe em branco para manter o atual"
@@ -335,13 +378,23 @@ export function WorkspaceForm({
           </div>
 
           <div>
-            <FieldLabel htmlFor="cnpj">CNPJ (opcional, se PJ)</FieldLabel>
+            <FieldLabel htmlFor="cnpj">
+              {taxRegime === "PF_PFAE"
+                ? "CNPJ Técnico / PFAE (alfanumérico ou numérico)"
+                : taxRegime === "PJ"
+                  ? "CNPJ da clínica (numérico ou alfanumérico)"
+                  : "CNPJ ou CNPJ Técnico / PFAE (opcional)"}
+            </FieldLabel>
             <Input
               id="cnpj"
+              className="font-mono uppercase"
               value={cnpj}
-              onChange={(e) => setCnpj(e.target.value)}
-              placeholder="00.000.000/0001-00"
+              onChange={(e) => setCnpj(maskCnpjInput(e.target.value))}
+              placeholder="00.000.000/0001-00 ou 12.ABC.345/01DE-35"
             />
+            {fieldError("cnpj") ? (
+              <p className="mt-1 text-xs text-danger">{fieldError("cnpj")}</p>
+            ) : null}
           </div>
 
           <div className="sm:col-span-2">

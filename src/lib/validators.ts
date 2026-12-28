@@ -7,6 +7,66 @@ export function normalizeDigits(value: string): string {
   return value.replace(/\D/g, "");
 }
 
+/**
+ * Strips formatting from a legacy numeric OR new alphanumeric CNPJ (IN RFB nº 2.229/2024).
+ */
+export function normalizeCnpjAlphanumeric(value: string): string {
+  return value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 14);
+}
+
+/**
+ * Official Receita Federal Alphanumeric & Numeric CNPJ validation (IN RFB nº 2.229/2024).
+ * Positions 1–12 accept 0–9 and A–Z; positions 13–14 are numeric check digits computed via
+ * Modulo 11 using ASCII(char) - 48. 100% backwards-compatible with legacy numeric CNPJs.
+ */
+export function isValidCnpj(raw: string): boolean {
+  const clean = normalizeCnpjAlphanumeric(raw);
+  if (clean.length !== 14) return false;
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(clean)) return false;
+  if (/^(\d)\1{13}$/.test(clean)) return false;
+
+  const charVal = (c: string) => c.charCodeAt(0) - 48;
+
+  const weights1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  let sum1 = 0;
+  for (let i = 0; i < 12; i++) {
+    sum1 += charVal(clean[i]) * weights1[i];
+  }
+  const rem1 = sum1 % 11;
+  const dv1 = rem1 < 2 ? 0 : 11 - rem1;
+  if (dv1 !== Number(clean[12])) return false;
+
+  const weights2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  let sum2 = 0;
+  for (let i = 0; i < 13; i++) {
+    sum2 += charVal(clean[i]) * weights2[i];
+  }
+  const rem2 = sum2 % 11;
+  const dv2 = rem2 < 2 ? 0 : 11 - rem2;
+  return dv2 === Number(clean[13]);
+}
+
+export function formatCnpj(raw: string): string {
+  const c = normalizeCnpjAlphanumeric(raw);
+  if (c.length !== 14) return raw.trim().toUpperCase();
+  return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
+}
+
+export function maskCnpjInput(raw: string): string {
+  const rawClean = raw.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 14);
+  // Enforce digits-only on last 2 check-digit positions
+  const prefix = rawClean.slice(0, 12);
+  const dv = rawClean.slice(12, 14).replace(/[^0-9]/g, "");
+  const c = `${prefix}${dv}`;
+  if (c.length <= 2) return c;
+  if (c.length <= 5) return `${c.slice(0, 2)}.${c.slice(2)}`;
+  if (c.length <= 8) return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5)}`;
+  if (c.length <= 12) {
+    return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8)}`;
+  }
+  return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
+}
+
 export function isValidCpf(raw: string): boolean {
   const digits = normalizeDigits(raw);
   if (digits.length !== 11) return false;
@@ -138,6 +198,8 @@ export function formatCentsToBrl(cents: number): string {
   }).format(cents / 100);
 }
 
+export const PSYCHOLOGIST_TAX_REGIMES = ["PF", "PF_PFAE", "PJ"] as const;
+
 export const onboardingSchema = z.object({
   organizationName: z
     .string()
@@ -148,6 +210,7 @@ export const onboardingSchema = z.object({
     .string()
     .trim()
     .regex(CRP_REGEX, "Use o formato XX/XXXXX (ex: 06/123456)"),
+  taxRegime: z.enum(PSYCHOLOGIST_TAX_REGIMES).optional(),
   cpf: z
     .string()
     .trim()
@@ -159,7 +222,11 @@ export const onboardingSchema = z.object({
     .trim()
     .max(18)
     .optional()
-    .or(z.literal("")),
+    .or(z.literal(""))
+    .refine(
+      (val) => !val || isValidCnpj(val),
+      "CNPJ inválido (aceita formato numérico ou alfanumérico IN RFB 2.229/2024)",
+    ),
   phoneWhatsapp: z
     .string()
     .trim()

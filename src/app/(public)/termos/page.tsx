@@ -3,16 +3,22 @@ import { ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
+import {
+  getLegalOperatorInfo,
+  LEGAL_DOCUMENTS_VERSION,
+} from "@/lib/legal-operator";
 
 const SECTIONS = [
   { id: "objeto", label: "1. Objeto & Elegibilidade" },
-  { id: "responsabilidade", label: "2. Ética & Fiscal" },
+  { id: "responsabilidade", label: "2. Ética, Telepsicologia & Fiscal 2026–2027" },
   { id: "planos", label: "3. Planos & Evolução" },
-  { id: "portabilidade", label: "4. Portabilidade & Backup" },
-  { id: "uso", label: "5. Uso Adequado" },
+  { id: "portabilidade", label: "4. Portabilidade, Backup & Encerramento" },
+  { id: "uso", label: "5. Uso Adequado & Contato" },
 ];
 
 export default function TermsOfUsePage() {
+  const op = getLegalOperatorInfo();
+
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
       <SkipToContentLink />
@@ -38,7 +44,9 @@ export default function TermsOfUsePage() {
             Termos de Uso
           </h1>
           <p className="text-sm text-muted-foreground">
-            Mentalisty · Psicologia Clínica · Atualizados em Dezembro de 2026
+            Mentalisty · Psicologia Clínica · Versão{" "}
+            <span className="font-mono">{LEGAL_DOCUMENTS_VERSION.terms}</span> ·{" "}
+            {LEGAL_DOCUMENTS_VERSION.effectiveDateLabel}
           </p>
 
           <div className="pt-2 flex flex-wrap gap-1.5">
@@ -64,29 +72,52 @@ export default function TermsOfUsePage() {
           <CardBody className="pt-7 space-y-8 text-sm text-foreground/90 leading-relaxed">
             <section id="objeto" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
-                1. Objeto e Elegibilidade
+                1. Objeto, Operador e Elegibilidade Profissional
               </h2>
               <p>
-                O <strong>Mentalisty</strong> é um sistema web de gestão clínica
-                e financeira voltado a psicólogos(as) devidamente inscritos(as)
-                no Conselho Regional de Psicologia (CRP). Ao criar uma conta, o
-                profissional declara estar habilitado para o exercício da
-                Psicologia e responsabiliza-se pela veracidade das informações
-                cadastrais e profissionais fornecidas.
+                O <strong>{op.platformName}</strong> (operado por{" "}
+                <strong>{op.operatorName}</strong>) é um sistema web de gestão
+                clínica e financeira voltado a psicólogos(as) devidamente
+                inscritos(as) e regulares junto ao Conselho Regional de
+                Psicologia (CRP). Ao criar sua conta e registrar o aceite destes
+                Termos, da{" "}
+                <Link
+                  href="/privacidade"
+                  className="font-medium text-primary hover:underline"
+                >
+                  Política de Privacidade e do DPA
+                </Link>
+                , o profissional declara estar legalmente habilitado para o
+                exercício da Psicologia e responsabiliza-se pela veracidade dos
+                dados cadastrais e profissionais informados.
               </p>
             </section>
 
             <section id="responsabilidade" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
-                2. Responsabilidade Clínica, Ética e Fiscal
+                2. Responsabilidade Clínica, Ética, Telepsicologia e Fiscal (2026–2027)
               </h2>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
                   O conteúdo inserido em anamneses, evoluções do Prontuário
                   Psicológico, adendos, Anotações Privadas, Contrato Terapêutico
                   Digital e Documentos CFP (Declaração, Atestado, Relatório,
-                  Laudo e Parecer — Resolução CFP nº 06/2019) é de
-                  responsabilidade exclusiva do profissional autor.
+                  Laudo e Parecer — <strong>Resolução CFP nº 06/2019</strong>)
+                  é de responsabilidade exclusiva do profissional autor.
+                </li>
+                <li>
+                  Para atendimentos online, o profissional declara observar a{" "}
+                  <strong>Resolução CFP nº 09/2024</strong> (serviços
+                  psicológicos mediados por TICs), utilizando salas de
+                  teleconsulta exclusivamente sob{" "}
+                  <code className="font-mono text-xs">https://</code> com
+                  criptografia adequada e preservando o sigilo do ambiente.
+                </li>
+                <li>
+                  No atendimento a menores de 18 anos, compete ao profissional
+                  assegurar a autorização do responsável legal nos termos do{" "}
+                  <strong>Art. 14 da LGPD</strong> e{" "}
+                  <strong>Art. 8º do Código de Ética Profissional do Psicólogo</strong>.
                 </li>
                 <li>
                   As escalas clínicas disponíveis na plataforma (
@@ -98,18 +129,21 @@ export default function TermsOfUsePage() {
                   manejo clínico de risco pelo psicólogo(a).
                 </li>
                 <li>
-                  Os módulos de apoio ao <strong>Receita Saúde</strong>,{" "}
-                  <strong>Livro-Caixa</strong> e{" "}
-                  <strong>Resumo Anual IRPF</strong> organizam recebimentos e
-                  despesas para facilitar a rotina contábil, mas{" "}
-                  <strong>não substituem a emissão oficial</strong> no aplicativo
+                  Os módulos de apoio ao <strong>Receita Saúde</strong> (IN RFB
+                  nº 2.240/2024), <strong>Livro-Caixa</strong>,{" "}
+                  <strong>Resumo Anual IRPF</strong>, suporte a{" "}
+                  <strong>CNPJ Alfanumérico</strong> (IN RFB nº 2.229/2024) e
+                  enquadramento de <strong>CNPJ Técnico / PFAE</strong> (LC nº
+                  214/2025 — Reforma Tributária IBS/CBS) organizam recebimentos
+                  e despesas para facilitar a rotina contábil, mas{" "}
+                  <strong>não substituem a emissão oficial</strong> nos sistemas
                   da Receita Federal, a validação de dedutibilidade fiscal nem a
                   orientação de contador habilitado.
                 </li>
                 <li>
-                  A guarda segura de credenciais de acesso e do dispositivo
-                  utilizado no consultório (incluindo quando instalado como PWA
-                  no celular) é de responsabilidade do usuário.
+                  A guarda segura das credenciais, a verificação do e-mail
+                  profissional e o bloqueio do dispositivo utilizado (desktop ou
+                  PWA no celular) são de responsabilidade do usuário.
                 </li>
               </ul>
             </section>
@@ -131,26 +165,46 @@ export default function TermsOfUsePage() {
 
             <section id="portabilidade" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
-                4. Portabilidade e Backup Local Recomendado
+                4. Portabilidade, Backup Criptografado e Encerramento de Conta
               </h2>
               <p>
                 Os dados pertencem integralmente ao consultório do profissional.
                 Recomendamos utilizar periodicamente o recurso{" "}
-                <strong>Backup &amp; Portabilidade (JSON)</strong> disponível em{" "}
-                <em>Configurações</em> para manter uma cópia local protegida por
-                senha em seu próprio computador.
+                <strong>Backup &amp; Portabilidade Criptografado (AES-256-GCM)</strong>{" "}
+                em <em>Configurações</em> para manter uma cópia local protegida
+                por senha sob sua guarda. Em caso de encerramento de conta, a
+                guarda legal mínima de 5 anos dos prontuários (Res. CFP nº
+                01/2009) permanece sob responsabilidade do profissional após a
+                exportação integral dos arquivos.
               </p>
             </section>
 
             <section id="uso" className="space-y-2.5 scroll-mt-24">
               <h2 className="font-serif text-xl font-semibold text-foreground">
-                5. Uso Adequado e Propriedade Intelectual
+                5. Uso Adequado, Propriedade Intelectual e Contato Legal
               </h2>
               <p>
                 É vedado tentar contornar mecanismos de segurança, acessar dados
                 de outros consultórios ou utilizar a plataforma para fins
                 ilícitos. O código-fonte, identidade visual e marca Mentalisty
-                são protegidos pela legislação aplicável.
+                são protegidos pela legislação aplicável. Em conformidade com o{" "}
+                <strong>Marco Civil da Internet (Lei nº 12.965/2014)</strong> e
+                o <strong>Decreto nº 7.962/2013</strong>, dúvidas, solicitações
+                de suporte ou questões legais podem ser enviadas para{" "}
+                <a
+                  href={`mailto:${op.supportEmail}`}
+                  className="font-mono text-primary hover:underline"
+                >
+                  {op.supportEmail}
+                </a>{" "}
+                ou ao canal de privacidade (DPO) em{" "}
+                <a
+                  href={`mailto:${op.dpoEmail}`}
+                  className="font-mono text-primary hover:underline"
+                >
+                  {op.dpoEmail}
+                </a>
+                .
               </p>
             </section>
           </CardBody>
@@ -162,7 +216,7 @@ export default function TermsOfUsePage() {
             href="/privacidade"
             className="font-medium text-primary hover:underline"
           >
-            Ler Política de Privacidade (LGPD) →
+            Ler Política de Privacidade &amp; DPA (LGPD) →
           </Link>
         </div>
       </main>

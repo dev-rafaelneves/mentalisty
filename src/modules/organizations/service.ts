@@ -12,6 +12,7 @@ import {
   type OrganizationSettingsDoc,
   type OrganizationSubscriptionDoc,
   type PsychologistProfileDoc,
+  type PsychologistTaxRegime,
   type UserDoc,
 } from "@/lib/firebase/types";
 import { createUuid, generateRandomToken } from "@/lib/id";
@@ -23,6 +24,7 @@ import {
   resolveOrganizationEvolutionTemplates,
 } from "@/modules/templates/presets";
 import {
+  formatCnpj,
   formatCpf,
   looksLikeEmailHandle,
   normalizeDigits,
@@ -55,6 +57,12 @@ export async function ensurePersonalOrganizationForUser(
     userName: string;
     userEmail?: string;
     emailVerified?: boolean;
+    legalConsent?: {
+      acceptedAt: string;
+      termsVersion: string;
+      privacyVersion: string;
+      dpaVersion: string;
+    };
   },
   store: MentalistyStore = getStore(),
 ): Promise<{ organizationId: string; created: boolean }> {
@@ -111,6 +119,16 @@ export async function ensurePersonalOrganizationForUser(
     emailVerified:
       params.emailVerified ?? existingUser?.emailVerified ?? false,
     activeOrganizationId: orgId,
+    termsAcceptedAt:
+      params.legalConsent?.acceptedAt ?? existingUser?.termsAcceptedAt ?? null,
+    termsVersion:
+      params.legalConsent?.termsVersion ?? existingUser?.termsVersion ?? null,
+    privacyVersion:
+      params.legalConsent?.privacyVersion ??
+      existingUser?.privacyVersion ??
+      null,
+    dpaVersion:
+      params.legalConsent?.dpaVersion ?? existingUser?.dpaVersion ?? null,
     createdAt: existingUser?.createdAt ?? now,
     updatedAt: now,
   });
@@ -124,7 +142,12 @@ export async function ensurePersonalOrganizationForUser(
       action: "WORKSPACE_PROVISIONED",
       resourceType: "organization",
       resourceId: orgId,
-      metadata: { planSlug: "beta_free", initialMode: "solo" },
+      metadata: {
+        planSlug: "beta_free",
+        initialMode: "solo",
+        legalTermsVersion: params.legalConsent?.termsVersion ?? null,
+        legalDpaVersion: params.legalConsent?.dpaVersion ?? null,
+      },
     },
     store,
   );
@@ -201,6 +224,7 @@ export interface WorkspaceProfileData {
   };
   profile: {
     crpNumber: string;
+    taxRegime: PsychologistTaxRegime;
     cpfMasked: string | null;
     hasCpf: boolean;
     cnpj: string | null;
@@ -271,6 +295,8 @@ export async function getWorkspaceProfileData(
     profile: profileDoc
       ? {
           crpNumber: profileDoc.crpNumber,
+          taxRegime:
+            profileDoc.taxRegime ?? (profileDoc.cnpj ? "PJ" : "PF"),
           cpfMasked: profileDoc.cpfDigits ? maskCpf(profileDoc.cpfDigits) : null,
           hasCpf: Boolean(profileDoc.cpfDigits),
           cnpj: profileDoc.cnpj,
@@ -354,6 +380,14 @@ export async function saveOnboardingAndSettings(
       ? cpfDigitsInput
       : (existingProfile?.cpfDigits ?? null);
 
+  const normalizedCnpj = input.cnpj?.trim()
+    ? formatCnpj(input.cnpj.trim())
+    : null;
+  const resolvedTaxRegime: PsychologistTaxRegime =
+    input.taxRegime ??
+    existingProfile?.taxRegime ??
+    (normalizedCnpj ? "PJ" : "PF");
+
   await store.setDoc<PsychologistProfileDoc>(
     `psychologist_profiles/${ctx.userId}`,
     {
@@ -361,8 +395,9 @@ export async function saveOnboardingAndSettings(
       userId: ctx.userId,
       organizationId: ctx.organizationId,
       crpNumber: input.crpNumber,
+      taxRegime: resolvedTaxRegime,
       cpfDigits,
-      cnpj: input.cnpj || null,
+      cnpj: normalizedCnpj,
       phoneWhatsapp: input.phoneWhatsapp,
       specialtyApproach: input.specialtyApproach || null,
       createdAt: existingProfile?.createdAt ?? now,

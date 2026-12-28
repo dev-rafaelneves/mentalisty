@@ -98,6 +98,7 @@ export default function SettingsPage() {
         defaults={{
           organizationName: workspace.organization.name,
           crpNumber: workspace.profile?.crpNumber ?? "",
+          taxRegime: workspace.profile?.taxRegime ?? "PF",
           cpfMasked: workspace.profile?.cpfMasked ?? null,
           cnpj: workspace.profile?.cnpj ?? "",
           phoneWhatsapp: workspace.profile?.phoneWhatsapp ?? "",

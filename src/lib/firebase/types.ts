@@ -111,6 +111,10 @@ export interface UserDoc extends Record<string, unknown> {
   email: string;
   emailVerified: boolean;
   activeOrganizationId: string | null;
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
+  privacyVersion?: string | null;
+  dpaVersion?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -131,11 +135,20 @@ export interface OrganizationMemberDoc extends Record<string, unknown> {
   createdAt: string;
 }
 
+/**
+ * Fiscal regime for Brazilian psychologists (2026–2027 framework):
+ * - PF: Autonomous individual (CPF · Receita Saúde / Carnê-Leão)
+ * - PF_PFAE: Autonomous individual with "CNPJ Técnico" / PFAE (LC nº 214/2025, Natureza Jurídica 413-8 — IBS/CBS)
+ * - PJ: Incorporated legal entity / clinic (CNPJ)
+ */
+export type PsychologistTaxRegime = "PF" | "PF_PFAE" | "PJ";
+
 export interface PsychologistProfileDoc extends Record<string, unknown> {
   id: string;
   userId: string;
   organizationId: string;
   crpNumber: string;
+  taxRegime?: PsychologistTaxRegime;
   cpfDigits: string | null;
   cnpj: string | null;
   phoneWhatsapp: string | null;
