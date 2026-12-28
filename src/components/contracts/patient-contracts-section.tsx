@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import {
   AlertBanner,
   Badge,
@@ -62,6 +63,8 @@ export function PatientContractsSection({
   contracts: TherapeuticContractDoc[];
   onReload: () => Promise<void>;
 }) {
+  const { workspace } = useAuth();
+  const emailVerified = workspace?.user.emailVerified ?? false;
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -92,6 +95,12 @@ export function PatientContractsSection({
   }, [contracts]);
 
   async function handleGenerateContract() {
+    if (!emailVerified) {
+      setError(
+        "Confirme seu e-mail profissional antes de gerar links de Contrato Terapêutico para pacientes.",
+      );
+      return;
+    }
     setError(null);
     setNotice(null);
     setCreating(true);
@@ -178,7 +187,12 @@ export function PatientContractsSection({
           <Button
             type="button"
             size="sm"
-            disabled={creating}
+            disabled={creating || !emailVerified}
+            title={
+              !emailVerified
+                ? "Confirme seu e-mail profissional para gerar links públicos"
+                : undefined
+            }
             onClick={handleGenerateContract}
             className="shrink-0"
           >

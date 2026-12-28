@@ -186,6 +186,13 @@ export interface AuditLogDoc extends Record<string, unknown> {
   createdAtMs: number;
 }
 
+export interface LegalGuardianConsentInfo {
+  fullName: string;
+  relation: string;
+  cpfDigits: string | null;
+  consentAccepted: boolean;
+}
+
 export interface PatientDoc extends Record<string, unknown> {
   id: string;
   organizationId: string;
@@ -211,6 +218,7 @@ export interface PatientDoc extends Record<string, unknown> {
   telehealthUrl: string | null;
   lgpdConsentAt: string | null;
   lgpdConsentVersion: string | null;
+  legalGuardian?: LegalGuardianConsentInfo | null;
   hasAnamnesis: boolean;
   activeIntakeToken: string | null;
   activeIntakeExpiresAt: string | null;
@@ -226,6 +234,7 @@ export interface PatientAnamnesisDoc extends Record<string, unknown> {
   templateName?: string | null;
   questionsSnapshot?: AnamnesisQuestionItem[];
   answers: Record<string, string>;
+  legalGuardian?: LegalGuardianConsentInfo | null;
   filledBy: "PATIENT_LINK" | "PSYCHOLOGIST";
   submittedAt: string | null;
   updatedAt: string;
@@ -245,6 +254,7 @@ export interface PublicIntakeSubmittedPayload {
   payerName: string | null;
   payerCpfDigits: string | null;
   answers: Record<string, string>;
+  legalGuardian?: LegalGuardianConsentInfo | null;
 }
 
 export interface PublicIntakeDoc extends Record<string, unknown> {
@@ -255,6 +265,7 @@ export interface PublicIntakeDoc extends Record<string, unknown> {
   psychologistCrp: string | null;
   patientId: string;
   patientPrefill: {
+    displayFirstName?: string;
     fullName: string;
     socialName: string;
     birthDate: string;

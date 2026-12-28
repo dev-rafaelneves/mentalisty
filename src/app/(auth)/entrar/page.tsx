@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { getFirebaseClientAuth } from "@/lib/firebase/client";
@@ -16,8 +16,10 @@ import {
   Input,
 } from "@/components/ui/primitives";
 
-export default function SignInPage() {
+function SignInForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const inactivityExpired = searchParams.get("motivo") === "inatividade";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -63,6 +65,16 @@ export default function SignInPage() {
 
       <CardBody>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {inactivityExpired ? (
+            <AlertBanner
+              tone="warning"
+              title="Sessão encerrada por inatividade"
+            >
+              Por segurança e proteção do sigilo clínico, sua sessão foi
+              encerrada automaticamente após 30 minutos sem atividade. Faça
+              login novamente para continuar.
+            </AlertBanner>
+          ) : null}
           {error ? <AlertBanner tone="danger">{error}</AlertBanner> : null}
 
           <div>
@@ -136,5 +148,24 @@ export default function SignInPage() {
         </p>
       </CardBody>
     </Card>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense
+      fallback={
+        <div
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+          className="text-sm text-muted-foreground text-center py-8"
+        >
+          Carregando acesso...
+        </div>
+      }
+    >
+      <SignInForm />
+    </Suspense>
   );
 }

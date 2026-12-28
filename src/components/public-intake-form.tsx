@@ -31,9 +31,13 @@ import {
   maskPhoneBrInput,
 } from "@/lib/validators";
 import { submitPublicIntake } from "@/modules/patients/service";
-import { publicIntakeSubmissionSchema } from "@/modules/patients/validators";
+import {
+  isMinorFromBirthDate,
+  publicIntakeSubmissionSchema,
+} from "@/modules/patients/validators";
 
 interface PublicIntakePrefill {
+  displayFirstName?: string;
   fullName: string;
   socialName: string;
   birthDate: string;
@@ -105,6 +109,11 @@ export function PublicIntakeForm({
   const [payerIsPatient, setPayerIsPatient] = useState(prefill.payerIsPatient);
   const [payerName, setPayerName] = useState(prefill.payerName);
   const [payerCpf, setPayerCpf] = useState("");
+  const [legalGuardianName, setLegalGuardianName] = useState("");
+  const [legalGuardianRelation, setLegalGuardianRelation] = useState("");
+  const [legalGuardianCpf, setLegalGuardianCpf] = useState("");
+  const [legalGuardianConsentAccepted, setLegalGuardianConsentAccepted] =
+    useState(false);
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     for (const q of questions) initial[q.id] = "";
@@ -118,6 +127,7 @@ export function PublicIntakeForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   const entity = formatProfessionalAndOrg(psychologistName, organizationName);
+  const isMinor = useMemo(() => isMinorFromBirthDate(birthDate), [birthDate]);
 
   const progressSteps = useMemo(() => {
     const step1Done =
@@ -132,7 +142,12 @@ export function PublicIntakeForm({
       requiredQuestions.length > 0
         ? requiredQuestions.every((q) => (answers[q.id] ?? "").trim().length > 0)
         : Object.values(answers).some((v) => v.trim().length > 0);
-    const step4Done = lgpdConsentAccepted;
+    const step4Done =
+      lgpdConsentAccepted &&
+      (!isMinor ||
+        (legalGuardianName.trim().length >= 2 &&
+          legalGuardianRelation.trim().length >= 2 &&
+          legalGuardianConsentAccepted));
 
     return [
       { id: "dados", label: "Dados", done: step1Done },
@@ -150,6 +165,10 @@ export function PublicIntakeForm({
     questions,
     answers,
     lgpdConsentAccepted,
+    isMinor,
+    legalGuardianName,
+    legalGuardianRelation,
+    legalGuardianConsentAccepted,
   ]);
 
   const completedStepsCount = progressSteps.filter((s) => s.done).length;
@@ -188,6 +207,12 @@ export function PublicIntakeForm({
       payerIsPatient,
       payerName,
       payerCpf,
+      legalGuardianName: isMinor ? legalGuardianName : "",
+      legalGuardianRelation: isMinor ? legalGuardianRelation : "",
+      legalGuardianCpf: isMinor ? legalGuardianCpf : "",
+      legalGuardianConsentAccepted: isMinor
+        ? legalGuardianConsentAccepted
+        : false,
       answers,
       lgpdConsentAccepted,
     });
@@ -620,6 +645,106 @@ export function PublicIntakeForm({
             </p>
           </div>
 
+          {isMinor ? (
+            <div className="rounded-2xl border border-terracotta/35 bg-terracotta-soft/45 p-4 space-y-3.5">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-terracotta">
+                  LGPD Art. 14 &amp; Código de Ética CFP Art. 8º
+                </p>
+                <p className="mt-1 text-sm font-semibold text-foreground">
+                  Consentimento obrigatório do Responsável Legal (menor de 18 anos)
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
+                  Como a data de nascimento informada corresponde a menor de 18
+                  anos, o atendimento psicológico e o tratamento de dados
+                  sensíveis exigem autorização expressa de um responsável legal.
+                </p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <FieldLabel htmlFor="legalGuardianName">
+                    Nome completo do responsável legal *
+                  </FieldLabel>
+                  <Input
+                    id="legalGuardianName"
+                    required
+                    value={legalGuardianName}
+                    onChange={(e) => setLegalGuardianName(e.target.value)}
+                    placeholder="Nome completo de mãe, pai ou tutor legal"
+                  />
+                  {fieldErrors.legalGuardianName?.[0] ? (
+                    <p className="mt-1 text-xs text-danger">
+                      {fieldErrors.legalGuardianName[0]}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <FieldLabel htmlFor="legalGuardianRelation">
+                    Vínculo legal *
+                  </FieldLabel>
+                  <Input
+                    id="legalGuardianRelation"
+                    required
+                    value={legalGuardianRelation}
+                    onChange={(e) => setLegalGuardianRelation(e.target.value)}
+                    placeholder="Ex.: Mãe, Pai, Tutor legal"
+                  />
+                  {fieldErrors.legalGuardianRelation?.[0] ? (
+                    <p className="mt-1 text-xs text-danger">
+                      {fieldErrors.legalGuardianRelation[0]}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <FieldLabel htmlFor="legalGuardianCpf">
+                    CPF do responsável (opcional)
+                  </FieldLabel>
+                  <Input
+                    id="legalGuardianCpf"
+                    inputMode="numeric"
+                    className="font-mono"
+                    value={legalGuardianCpf}
+                    onChange={(e) =>
+                      setLegalGuardianCpf(maskCpfInput(e.target.value))
+                    }
+                    placeholder="000.000.000-00"
+                  />
+                  {fieldErrors.legalGuardianCpf?.[0] ? (
+                    <p className="mt-1 text-xs text-danger">
+                      {fieldErrors.legalGuardianCpf[0]}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              <label className="flex items-start gap-3 rounded-xl border border-border bg-surface p-3 cursor-pointer">
+                <input
+                  id="legalGuardianConsentAccepted"
+                  type="checkbox"
+                  checked={legalGuardianConsentAccepted}
+                  onChange={(e) =>
+                    setLegalGuardianConsentAccepted(e.target.checked)
+                  }
+                  className="mt-0.5 h-4 w-4 rounded border-border accent-primary shrink-0"
+                />
+                <span className="text-xs sm:text-sm font-medium text-foreground leading-snug">
+                  Declaro ser responsável legal pelo(a) menor de 18 anos
+                  identificado(a) acima e autorizo expressamente o atendimento
+                  psicológico e o tratamento de dados pessoais e sensíveis
+                  (LGPD Art. 14 e Código de Ética CFP Art. 8º). *
+                </span>
+              </label>
+              {fieldErrors.legalGuardianConsentAccepted?.[0] ? (
+                <p className="text-xs text-danger">
+                  {fieldErrors.legalGuardianConsentAccepted[0]}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           <label className="flex items-start gap-3 rounded-xl border border-border/80 bg-surface p-3.5 cursor-pointer hover:bg-surface-muted/40 transition-colors">
             <input
               id="lgpdConsentAccepted"
@@ -638,7 +763,11 @@ export function PublicIntakeForm({
             type="submit"
             size="lg"
             className="w-full"
-            disabled={submitting || !lgpdConsentAccepted}
+            disabled={
+              submitting ||
+              !lgpdConsentAccepted ||
+              (isMinor && !legalGuardianConsentAccepted)
+            }
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />

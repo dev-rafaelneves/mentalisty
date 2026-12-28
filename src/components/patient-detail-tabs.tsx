@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import {
   AlertBanner,
   Badge,
@@ -180,6 +181,8 @@ export function PatientDetailTabs({
   onReloadPatient: () => Promise<void>;
   onReloadClinical: () => Promise<void>;
 }) {
+  const { workspace } = useAuth();
+  const emailVerified = workspace?.user.emailVerified ?? false;
   const [activeTab, setActiveTab] = useState<PatientDetailTabKey>(initialTab);
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -266,6 +269,12 @@ export function PatientDetailTabs({
   }
 
   async function handleGenerateLink() {
+    if (!emailVerified) {
+      setLinkError(
+        "Confirme seu e-mail profissional (no banner acima ou em Configurações > Segurança) antes de gerar links públicos para pacientes.",
+      );
+      return;
+    }
     setLinkError(null);
     setLinkCopied(false);
     setGeneratingLink(true);
@@ -552,7 +561,12 @@ export function PatientDetailTabs({
                   type="button"
                   variant={currentIntakeLink ? "outline" : "primary"}
                   size="sm"
-                  disabled={generatingLink}
+                  disabled={generatingLink || !emailVerified}
+                  title={
+                    !emailVerified
+                      ? "Confirme seu e-mail profissional para gerar links públicos"
+                      : undefined
+                  }
                   onClick={handleGenerateLink}
                   className="shrink-0"
                 >

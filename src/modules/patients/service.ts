@@ -24,6 +24,7 @@ import {
   resolvePsychologistDisplayName,
 } from "@/lib/validators";
 import {
+  isMinorFromBirthDate,
   LGPD_CURRENT_CONSENT_VERSION,
   type PatientFormInput,
   type PublicIntakeSubmissionInput,
@@ -233,22 +234,30 @@ export async function syncSubmittedIntakeForPatient(
   const updatedPatientPatch: Partial<PatientDoc> = {
     fullName: sub.fullName,
     fullNameLower: sub.fullName.toLowerCase(),
-    socialName: sub.socialName,
-    socialNameLower: sub.socialName ? sub.socialName.toLowerCase() : null,
-    birthDate: sub.birthDate,
+    socialName: sub.socialName ?? patientDoc.socialName,
+    socialNameLower: (sub.socialName ?? patientDoc.socialName)
+      ? (sub.socialName ?? patientDoc.socialName)!.toLowerCase()
+      : null,
+    birthDate: sub.birthDate ?? patientDoc.birthDate,
     cpfDigits: sub.cpfDigits ?? patientDoc.cpfDigits,
-    email: sub.email,
-    phoneWhatsapp: sub.phoneWhatsapp,
-    emergencyContactName: sub.emergencyContactName,
-    emergencyContactPhone: sub.emergencyContactPhone,
-    emergencyContactRelation: sub.emergencyContactRelation,
+    email: sub.email ?? patientDoc.email,
+    phoneWhatsapp: sub.phoneWhatsapp || patientDoc.phoneWhatsapp,
+    emergencyContactName:
+      sub.emergencyContactName ?? patientDoc.emergencyContactName,
+    emergencyContactPhone:
+      sub.emergencyContactPhone ?? patientDoc.emergencyContactPhone,
+    emergencyContactRelation:
+      sub.emergencyContactRelation ?? patientDoc.emergencyContactRelation,
     payerIsPatient: sub.payerIsPatient,
-    payerName: sub.payerIsPatient ? null : sub.payerName,
+    payerName: sub.payerIsPatient
+      ? null
+      : (sub.payerName ?? patientDoc.payerName),
     payerCpfDigits: sub.payerIsPatient
       ? null
       : (sub.payerCpfDigits ?? patientDoc.payerCpfDigits),
     lgpdConsentAt: intakeDoc.usedAt,
     lgpdConsentVersion: intakeDoc.lgpdConsentVersion ?? LGPD_CURRENT_CONSENT_VERSION,
+    legalGuardian: sub.legalGuardian ?? patientDoc.legalGuardian ?? null,
     hasAnamnesis: true,
     activeIntakeToken: null,
     activeIntakeExpiresAt: null,
@@ -269,6 +278,7 @@ export async function syncSubmittedIntakeForPatient(
       templateName: intakeDoc.templateName ?? null,
       questionsSnapshot: intakeDoc.anamnesisQuestions,
       answers: sub.answers,
+      legalGuardian: sub.legalGuardian ?? null,
       filledBy: "PATIENT_LINK",
       submittedAt: intakeDoc.usedAt,
       updatedAt: nowIso,
@@ -290,6 +300,7 @@ export async function syncSubmittedIntakeForPatient(
         lgpdConsentVersion:
           intakeDoc.lgpdConsentVersion ?? LGPD_CURRENT_CONSENT_VERSION,
         answeredFieldsCount: Object.keys(sub.answers).length,
+        hasLegalGuardianConsent: Boolean(sub.legalGuardian?.consentAccepted),
       },
     },
     store,
@@ -770,6 +781,11 @@ export async function createPatientIntakeToken(
     options?.templateId,
   );
 
+  // LGPD Art. 6º III (Minimização): expose ONLY first name for greeting in unauthenticated link.
+  // Never expose full name, phone, email, birthDate, CPF, emergency contact, or payer data publicly.
+  const displayFirstName =
+    (patientDoc.socialName || patientDoc.fullName).trim().split(/\s+/)[0] || "";
+
   const publicDoc: PublicIntakeDoc = {
     token: rawToken,
     organizationId: ctx.organizationId,
@@ -778,16 +794,17 @@ export async function createPatientIntakeToken(
     psychologistCrp: psychProfile?.crpNumber ?? null,
     patientId,
     patientPrefill: {
-      fullName: patientDoc.fullName,
-      socialName: patientDoc.socialName ?? "",
-      birthDate: patientDoc.birthDate ?? "",
-      email: patientDoc.email ?? "",
-      phoneWhatsapp: patientDoc.phoneWhatsapp ?? "",
-      emergencyContactName: patientDoc.emergencyContactName ?? "",
-      emergencyContactPhone: patientDoc.emergencyContactPhone ?? "",
-      emergencyContactRelation: patientDoc.emergencyContactRelation ?? "",
-      payerIsPatient: patientDoc.payerIsPatient,
-      payerName: patientDoc.payerName ?? "",
+      displayFirstName,
+      fullName: "",
+      socialName: "",
+      birthDate: "",
+      email: "",
+      phoneWhatsapp: "",
+      emergencyContactName: "",
+      emergencyContactPhone: "",
+      emergencyContactRelation: "",
+      payerIsPatient: true,
+      payerName: "",
     },
     templateId: selectedTemplate.id,
     templateName: selectedTemplate.name,
@@ -937,6 +954,18 @@ export async function submitPublicIntake(
     !input.payerIsPatient && input.payerCpf
       ? normalizeDigits(input.payerCpf)
       : "";
+  const guardianCpfRaw = input.legalGuardianCpf
+    ? normalizeDigits(input.legalGuardianCpf)
+    : "";
+  const minor = isMinorFromBirthDate(input.birthDate);
+  const legalGuardian = minor
+    ? {
+        fullName: (input.legalGuardianName ?? "").trim(),
+        relation: (input.legalGuardianRelation ?? "").trim(),
+        cpfDigits: guardianCpfRaw.length === 11 ? guardianCpfRaw : null,
+        consentAccepted: Boolean(input.legalGuardianConsentAccepted),
+      }
+    : null;
 
   const nowIso = new Date().toISOString();
 
@@ -959,6 +988,7 @@ export async function submitPublicIntake(
       payerName: input.payerIsPatient ? null : input.payerName || null,
       payerCpfDigits: payerCpfRaw.length === 11 ? payerCpfRaw : null,
       answers: input.answers,
+      legalGuardian,
     },
   });
 

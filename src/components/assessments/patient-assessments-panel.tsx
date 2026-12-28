@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import {
   AlertBanner,
   Badge,
@@ -72,6 +73,8 @@ export function PatientAssessmentsPanel({
   assessments: ClinicalAssessmentDoc[];
   onReload: () => Promise<void>;
 }) {
+  const { workspace } = useAuth();
+  const emailVerified = workspace?.user.emailVerified ?? false;
   const todayKey = useMemo(
     () => formatDateKeyInTz(new Date(), DEFAULT_TIMEZONE),
     [],
@@ -159,6 +162,12 @@ export function PatientAssessmentsPanel({
   }
 
   async function handleGenerateLink() {
+    if (!emailVerified) {
+      setError(
+        "Confirme seu e-mail profissional antes de enviar links públicos de escalas clínicas para pacientes.",
+      );
+      return;
+    }
     setError(null);
     setNotice(null);
     setGeneratingLink(true);
@@ -244,7 +253,12 @@ export function PatientAssessmentsPanel({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={generatingLink}
+                disabled={generatingLink || !emailVerified}
+                title={
+                  !emailVerified
+                    ? "Confirme seu e-mail profissional para gerar links públicos"
+                    : undefined
+                }
                 onClick={handleGenerateLink}
               >
                 {generatingLink ? (

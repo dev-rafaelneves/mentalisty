@@ -78,6 +78,15 @@ function PublicAnamnesisContent() {
                   Cadastro &amp; Anamnese Inicial
                 </h1>
                 <p className="text-sm text-muted-foreground leading-relaxed">
+                  {validation.patientPrefill.displayFirstName ? (
+                    <>
+                      Olá,{" "}
+                      <strong className="text-foreground">
+                        {validation.patientPrefill.displayFirstName}
+                      </strong>
+                      .{" "}
+                    </>
+                  ) : null}
                   Solicitado por{" "}
                   <strong className="text-foreground">
                     {validation.psychologistName}

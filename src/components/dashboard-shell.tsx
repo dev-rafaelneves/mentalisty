@@ -14,6 +14,7 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
+import { SessionSecurityGuard } from "@/components/session-security-guard";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge, Button, SkipToContentLink } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
@@ -193,6 +194,7 @@ export function DashboardShell({
         className="flex-1 lg:pl-72 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-12 focus:outline-none"
       >
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+          <SessionSecurityGuard emailVerified={emailVerified} />
           <PwaInstallBanner />
           {children}
         </div>
