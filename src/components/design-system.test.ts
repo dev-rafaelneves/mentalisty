@@ -68,9 +68,10 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(terms).not.toMatch(/beta/i);
 
     expect(landing).toContain("ProductShowcase");
-    expect(showcase).toContain("Agenda Clínica");
-    expect(showcase).toContain("Prontuário CFP");
-    expect(showcase).toContain("Financeiro & Receita Saúde");
+    expect(showcase).toContain("Agenda & .ics CFP");
+    expect(showcase).toContain("Prontuário & Escalas");
+    expect(showcase).toContain("Contrato & Docs CFP");
+    expect(showcase).toContain("Livro-Caixa & IRPF");
     expect(privacy).toContain("ThemeToggle");
     expect(terms).toContain("ThemeToggle");
   });

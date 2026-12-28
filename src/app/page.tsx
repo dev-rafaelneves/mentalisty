@@ -1,41 +1,92 @@
-"use client";
-
 import Link from "next/link";
 import {
-  ArrowRight,
+  Activity,
+  BarChart3,
   CalendarCheck2,
   CheckCircle2,
+  ChevronDown,
   FileJson2,
   FileLock2,
+  FileSignature,
   Lock,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Wallet,
 } from "lucide-react";
-import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
+import {
+  LandingHeaderAuthButtons,
+  LandingPrimaryCtaButton,
+} from "@/components/landing/landing-auth-actions";
 import { ProductShowcase } from "@/components/landing/product-showcase";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge, Button, Card, CardBody } from "@/components/ui/primitives";
+import { getSiteUrl } from "@/lib/site-url";
+
+const PLATFORM_PILLARS = [
+  {
+    icon: CalendarCheck2,
+    tone: "sage" as const,
+    title: "Agenda, Bloqueios & .ics CFP",
+    description:
+      "Visões Dia, Semana e Mês, recorrência semanal/quinzenal, bloqueios de férias/almoço e exportação .ics para Google e Apple Calendar usando iniciais sigilosas (M.S.).",
+  },
+  {
+    icon: FileLock2,
+    tone: "sage" as const,
+    title: "Prontuário CFP & Modelos",
+    description:
+      "Editor de modelos de Anamnese por público e templates de Evolução (SOAP, TCC, Psicanálise). Travamento imutável com CRP + SHA-256 e Notas Privadas separadas.",
+  },
+  {
+    icon: Activity,
+    tone: "sage" as const,
+    title: "Escalas PHQ-9, GAD-7 & DASS-21",
+    description:
+      "Aplicação em sessão ou via link público seguro de uso único, pontuação automática, alerta ético para item 9 do PHQ-9 e gráfico longitudinal na ficha do paciente.",
+  },
+  {
+    icon: FileSignature,
+    tone: "terracotta" as const,
+    title: "Contrato Digital & Docs CFP",
+    description:
+      "Contrato Terapêutico personalizável com assinatura LGPD + SHA-256 e gerador guiado de Declaração, Atestado (Art. 10), Relatório (Art. 11), Laudo (Art. 13) e Parecer (Art. 14).",
+  },
+  {
+    icon: Wallet,
+    tone: "sage" as const,
+    title: "Financeiro, Livro-Caixa & IRPF",
+    description:
+      "Pacotes, cobrança Pix via WhatsApp em 1 clique, apoio ao Receita Saúde (CSV), Livro-Caixa com despesas fixas em 1 clique e Resumo Anual em PDF para o contador.",
+  },
+  {
+    icon: BarChart3,
+    tone: "terracotta" as const,
+    title: "Indicadores & App Instalável (PWA)",
+    description:
+      "Gráficos de Receita × Despesas (6 e 12 meses), comparecimento, ticket médio, ocupação semanal, alerta de pacientes sem sessão e PWA instalável no celular.",
+  },
+];
 
 const STEPS = [
   {
     number: "01",
     title: "Configure seu consultório em minutos",
     description:
-      "Informe seu CRP, valor padrão de sessão, chave Pix e templates de WhatsApp. Seu consultório nasce isolado e pronto para atender.",
+      "Informe seu CRP, valor padrão de sessão, chave Pix, modelos de anamnese/evolução e cláusulas do seu Contrato Terapêutico.",
   },
   {
     number: "02",
-    title: "Envie a anamnese e organize a semana",
+    title: "Envie anamnese, contrato e escalas pelo celular",
     description:
-      "Compartilhe o link único de pré-cadastro com aceite LGPD pelo celular do paciente e agende sessões avulsas, semanais ou quinzenais.",
+      "Compartilhe links únicos sem login para o paciente preencher cadastro, aceite LGPD, assinar o contrato e responder escalas de acompanhamento.",
   },
   {
     number: "03",
     title: "Evolua com sigilo e feche o mês sem planilhas",
     description:
-      "Trave evoluções oficiais com carimbo CFP + SHA-256, mantenha notas privadas separadas e exporte o CSV pronto para o Receita Saúde.",
+      "Trave evoluções e documentos CFP com SHA-256, acompanhe indicadores clínicos e exporte Receita Saúde + Relatório Anual IRPF em 1 clique.",
   },
 ];
 
@@ -48,25 +99,98 @@ const SECURITY_PILLARS = [
   {
     icon: Lock,
     title: "Imutabilidade com SHA-256",
-    text: "Evoluções finalizadas ficam travadas no servidor com carimbo de data/hora, CRP e hash criptográfico verificável — alterações entram como adendos datados.",
+    text: "Evoluções, Contratos assinados e Documentos CFP (Art. 10 a 14) ficam travados no banco com carimbo de data/hora, CRP e hash criptográfico verificável.",
   },
   {
     icon: ShieldCheck,
-    title: "Guarda de 5 Anos & LGPD",
-    text: "Exclusão física bloqueada nas regras de segurança, link público de anamnese de uso único (no-store) e trilha de auditoria append-only sem dados clínicos.",
+    title: "Guarda de 5 Anos, LGPD & PWA Seguro",
+    text: "Exclusão física bloqueada nas regras de segurança, links públicos de uso único (no-store) e Service Worker estritamente estático — nunca faz cache de dados clínicos.",
   },
   {
     icon: FileJson2,
     title: "Portabilidade & Backup JSON",
-    text: "Seus dados pertencem ao seu consultório. Exporte a qualquer momento um backup completo em JSON com checksum SHA-256 verificado.",
+    text: "Seus dados pertencem ao seu consultório. Exporte a qualquer momento um backup completo em JSON com checksum SHA-256 e revise a trilha de auditoria.",
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    question:
+      "O Mentalisty atende às Resoluções CFP nº 01/2009 e nº 06/2019?",
+    answer:
+      "Sim. O Prontuário Psicológico fica fisicamente separado das Anotações Privadas (Registro Documental), trava evoluções finalizadas com carimbo de CRP + hash SHA-256, impede exclusão física para respeitar a guarda mínima de 5 anos e oferece modelos guiados para Declaração (Art. 9º), Atestado (Art. 10), Relatório (Art. 11), Laudo (Art. 13) e Parecer Psicológico (Art. 14).",
+  },
+  {
+    question: "Preciso pagar ou cadastrar cartão de crédito para começar?",
+    answer:
+      "Não. Você pode criar seu consultório gratuitamente, sem cartão de crédito e sem limite de tempo para testar toda a rotina clínica, agenda, prontuário, escalas, contrato digital e controle financeiro.",
+  },
+  {
+    question: "Meu paciente precisa criar conta para preencher a anamnese ou assinar o contrato?",
+    answer:
+      "Não. Você gera links públicos de uso único e com prazo de validade para Anamnese + LGPD, Contrato Terapêutico Digital (inclusive encadeados no mesmo fluxo) e Escalas (PHQ-9, GAD-7, DASS-21). O paciente abre direto no celular, preenche com segurança e os dados entram automaticamente na sua ficha privada.",
+  },
+  {
+    question: "Como funciona o apoio ao Receita Saúde, Livro-Caixa e IRPF?",
+    answer:
+      "Os recebimentos confirmados são organizados em regime de caixa com CPF do pagador e do beneficiário separados, prontos para exportar em CSV ou copiar para o Receita Saúde. No Livro-Caixa, você registra despesas dedutíveis por categoria do Carnê-Leão, repete despesas fixas com 1 clique e gera o Relatório Anual consolidado (12 meses) em CSV e PDF editorial para o contador.",
+  },
+  {
+    question: "As escalas PHQ-9, GAD-7 e DASS-21 substituem testes do SATEPSI?",
+    answer:
+      "Não. PHQ-9, GAD-7 e DASS-21 são instrumentos de domínio público amplamente utilizados para rastreio e acompanhamento longitudinal da evolução clínica, não restritos ao SATEPSI. Eles apoiam o monitoramento terapêutico e nunca substituem a avaliação diagnóstica do psicólogo.",
+  },
+  {
+    question: "Posso usar no celular como aplicativo e manter o sigilo dos pacientes?",
+    answer:
+      "Sim. O Mentalisty é um PWA instalável no Android e no iPhone (Safari) com layout adaptado para toque. Por rigor LGPD, o Service Worker armazena apenas ícones e arquivos estáticos da interface — nunca faz cache de dados clínicos, prontuários ou links de pacientes.",
   },
 ];
 
 export default function HomePage() {
-  const { firebaseUser, loading } = useAuth();
+  const siteUrl = getSiteUrl();
+
+  const softwareJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Mentalisty",
+    applicationCategory: "HealthApplication",
+    operatingSystem: "Web, Android, iOS (PWA)",
+    url: siteUrl,
+    inLanguage: "pt-BR",
+    description:
+      "Plataforma de gestão clínica e financeira para psicólogos autônomos sob CFP e LGPD: agenda com bloqueios e .ics, prontuário imutável SHA-256, contrato terapêutico digital, escalas PHQ-9/GAD-7/DASS-21, documentos CFP, Livro-Caixa e Receita Saúde.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "BRL",
+    },
+  };
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQ_ITEMS.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
+  };
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
+
       {/* Editorial Sticky Header */}
       <header className="sticky top-0 z-30 border-b border-border/80 bg-surface/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -76,50 +200,44 @@ export default function HomePage() {
             aria-label="Seções da página inicial"
             className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground"
           >
-            <a href="#produto" className="hover:text-foreground transition-colors">
+            <a
+              href="#produto"
+              className="hover:text-foreground transition-colors"
+            >
               Produto
             </a>
-            <a href="#como-funciona" className="hover:text-foreground transition-colors">
-              Como funciona
+            <a
+              href="#recursos"
+              className="hover:text-foreground transition-colors"
+            >
+              Recursos
             </a>
-            <a href="#sigilo" className="hover:text-foreground transition-colors">
+            <a
+              href="#sigilo"
+              className="hover:text-foreground transition-colors"
+            >
               CFP &amp; LGPD
+            </a>
+            <a href="#faq" className="hover:text-foreground transition-colors">
+              Dúvidas
             </a>
           </nav>
 
           <div className="flex items-center gap-2">
             <ThemeToggle variant="icon" />
-            {!loading && firebaseUser ? (
-              <Link href="/painel">
-                <Button size="sm">
-                  Abrir painel
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link href="/entrar">
-                  <Button variant="ghost" size="sm">
-                    Entrar
-                  </Button>
-                </Link>
-                <Link href="/cadastro">
-                  <Button size="sm">Criar conta grátis</Button>
-                </Link>
-              </>
-            )}
+            <LandingHeaderAuthButtons />
           </div>
         </div>
       </header>
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* Editorial Hero Section */}
         <section className="relative overflow-hidden bg-editorial-atmosphere border-b border-border/70">
           <div className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-22 sm:pb-24">
             <div className="mx-auto max-w-3xl text-center">
               <Badge tone="terracotta" className="mb-6 px-3.5 py-1">
                 <Sparkles className="h-3.5 w-3.5" />
-                Mentalisty v1.0 · Feito para Psicólogos Autônomos
+                Gestão Clínica Completa para Psicólogos Autônomos
               </Badge>
 
               <h1 className="font-serif text-4xl font-semibold tracking-[-0.025em] text-foreground sm:text-5xl lg:text-[56px] leading-[1.08]">
@@ -129,21 +247,14 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-6 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto">
-                Agenda recorrente, anamnese pública LGPD sem login de paciente,
-                prontuário aderente à Resolução CFP nº 01/2009 e controle
-                financeiro pronto para o Receita Saúde — tudo em um único
-                espaço calmo, rápido e gratuito para começar.
+                Agenda com bloqueios e .ics sigiloso, prontuário CFP imutável,
+                contrato terapêutico digital, escalas PHQ-9/GAD-7/DASS-21,
+                documentos CFP em PDF e financeiro completo com Livro-Caixa e
+                Receita Saúde — gratuito para começar.
               </p>
 
               <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-                <Link href={firebaseUser ? "/painel" : "/cadastro"}>
-                  <Button size="lg">
-                    {firebaseUser
-                      ? "Abrir meu consultório"
-                      : "Criar meu consultório gratuito"}
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
+                <LandingPrimaryCtaButton />
                 <a href="#produto">
                   <Button variant="outline" size="lg">
                     Ver o sistema por dentro
@@ -159,15 +270,15 @@ export default function HomePage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                  LGPD &amp; Termo de Consentimento
+                  Contrato Digital &amp; LGPD (SHA-256)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                  Exportação Receita Saúde (CSV)
+                  Livro-Caixa, Receita Saúde &amp; IRPF
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                  Modo Claro &amp; Escuro Noturno
+                  <Smartphone className="h-3.5 w-3.5 text-primary" />
+                  PWA Instalável (Android &amp; iPhone)
                 </span>
               </div>
             </div>
@@ -179,77 +290,45 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Core Pillars Grid */}
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-22">
+        {/* Complete 6-Pillar Platform Grid */}
+        <section
+          id="recursos"
+          className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-22 scroll-mt-20"
+        >
           <div className="max-w-2xl mb-10">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-terracotta">
-              Essencial sem ruído
+              Tudo o que a clínica precisa, sem ruído
             </p>
             <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
-              Quatro pilares construídos para a rotina real da clínica
+              Seis pilares desenhados para a rotina real do consultório
             </h2>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardBody className="pt-6 space-y-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-                  <CalendarCheck2 className="h-5 w-5" />
-                </div>
-                <h3 className="font-serif text-lg font-semibold text-foreground">
-                  Agenda Recorrente
-                </h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Visões Dia, Semana e Mês, sessões semanais ou quinzenais,
-                  falta cobrada vs. isenta e lembrete rápido no WhatsApp.
-                </p>
-              </CardBody>
-            </Card>
-
-            <Card>
-              <CardBody className="pt-6 space-y-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-                  <FileLock2 className="h-5 w-5" />
-                </div>
-                <h3 className="font-serif text-lg font-semibold text-foreground">
-                  Prontuário CFP
-                </h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Autosave em rascunho, travamento imutável com CRP e SHA-256,
-                  adendos datados e Anotações Privadas fisicamente separadas.
-                </p>
-              </CardBody>
-            </Card>
-
-            <Card>
-              <CardBody className="pt-6 space-y-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-                  <Wallet className="h-5 w-5" />
-                </div>
-                <h3 className="font-serif text-lg font-semibold text-foreground">
-                  Financeiro &amp; Pix
-                </h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Cobrança automática por sessão ou pacote mensal, envio de Pix
-                  em 1 clique e tabela pronta para o Receita Saúde.
-                </p>
-              </CardBody>
-            </Card>
-
-            <Card>
-              <CardBody className="pt-6 space-y-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-terracotta-soft text-terracotta-foreground">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <h3 className="font-serif text-lg font-semibold text-foreground">
-                  Documentos PDF
-                </h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Prontuário Psicológico (sem notas privadas), Declaração de
-                  Comparecimento (Res. CFP 06/2019) e Recibo Simples em 1 clique.
-                </p>
-              </CardBody>
-            </Card>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {PLATFORM_PILLARS.map((pillar) => {
+              const Icon = pillar.icon;
+              return (
+                <Card key={pillar.title}>
+                  <CardBody className="pt-6 space-y-3">
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                        pillar.tone === "terracotta"
+                          ? "bg-terracotta-soft text-terracotta-foreground"
+                          : "bg-accent text-accent-foreground"
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="font-serif text-lg font-semibold text-foreground">
+                      {pillar.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {pillar.description}
+                    </p>
+                  </CardBody>
+                </Card>
+              );
+            })}
           </div>
         </section>
 
@@ -264,7 +343,7 @@ export default function HomePage() {
                 Fluxo leve no desktop e no celular
               </p>
               <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
-                Do primeiro cadastro ao Receita Saúde em 3 passos
+                Do primeiro atendimento ao fechamento anual em 3 passos
               </h2>
             </div>
 
@@ -289,7 +368,10 @@ export default function HomePage() {
         </section>
 
         {/* Deep Eucalyptus Security & CFP Architecture Section */}
-        <section id="sigilo" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-22 scroll-mt-20">
+        <section
+          id="sigilo"
+          className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-22 scroll-mt-20"
+        >
           <div className="rounded-3xl bg-gradient-to-br from-[#1d4a3e] to-[#112c24] dark:from-[#16332b] dark:to-[#0d1d18] p-7 sm:p-12 text-[#f6f9f7] shadow-[var(--shadow-elevated)] border border-white/10">
             <div className="max-w-2xl space-y-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-xs font-medium text-[#f2c8a8] ring-1 ring-white/15">
@@ -330,6 +412,38 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Structured FAQ Section (Accessible native details + FAQPage JSON-LD) */}
+        <section
+          id="faq"
+          className="mx-auto max-w-4xl px-4 pb-16 sm:px-6 sm:pb-20 scroll-mt-20"
+        >
+          <div className="text-center max-w-2xl mx-auto mb-10 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+              Perguntas Frequentes
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
+              Dúvidas comuns de psicólogos
+            </h2>
+          </div>
+
+          <div className="space-y-3">
+            {FAQ_ITEMS.map((item) => (
+              <details
+                key={item.question}
+                className="group rounded-2xl border border-border bg-surface p-5 shadow-2xs transition-colors open:border-primary/30"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-serif text-base sm:text-lg font-semibold text-foreground marker:content-none">
+                  <span>{item.question}</span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 group-open:text-primary" />
+                </summary>
+                <p className="mt-3 text-sm text-muted-foreground leading-relaxed border-t border-border/60 pt-3">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+
         {/* Final Launch CTA */}
         <section className="mx-auto max-w-4xl px-4 pb-20 sm:px-6 text-center">
           <Card className="bg-editorial-atmosphere border-primary/20">
@@ -342,15 +456,13 @@ export default function HomePage() {
               </h2>
               <p className="mx-auto max-w-xl text-sm sm:text-base text-muted-foreground leading-relaxed">
                 Crie sua conta gratuita agora e configure seu consultório no
-                Mentalisty v1.0 em menos de 5 minutos.
+                Mentalisty em menos de 5 minutos.
               </p>
               <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-                <Link href={firebaseUser ? "/painel" : "/cadastro"}>
-                  <Button size="lg">
-                    {firebaseUser ? "Ir para o meu Painel" : "Criar minha conta gratuita"}
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
+                <LandingPrimaryCtaButton
+                  loggedOutLabel="Criar minha conta gratuita"
+                  loggedInLabel="Ir para o meu Painel"
+                />
                 <Link href="/privacidade">
                   <Button variant="outline" size="lg">
                     Ler Política LGPD
@@ -368,21 +480,34 @@ export default function HomePage() {
           <div className="flex flex-col items-center sm:items-start gap-2">
             <BrandLogo href="/" />
             <p className="text-xs text-muted-foreground">
-              Gestão clínica e financeira sob LGPD e Resoluções CFP nº 01/2009 e nº 06/2019.
+              Gestão clínica e financeira sob LGPD e Resoluções CFP nº 01/2009 e
+              nº 06/2019.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-muted-foreground">
-            <Link href="/entrar" className="hover:text-foreground transition-colors">
+            <Link
+              href="/entrar"
+              className="hover:text-foreground transition-colors"
+            >
               Entrar
             </Link>
-            <Link href="/cadastro" className="hover:text-foreground transition-colors">
+            <Link
+              href="/cadastro"
+              className="hover:text-foreground transition-colors"
+            >
               Criar conta
             </Link>
-            <Link href="/privacidade" className="hover:text-foreground transition-colors">
+            <Link
+              href="/privacidade"
+              className="hover:text-foreground transition-colors"
+            >
               Política de Privacidade
             </Link>
-            <Link href="/termos" className="hover:text-foreground transition-colors">
+            <Link
+              href="/termos"
+              className="hover:text-foreground transition-colors"
+            >
               Termos de Uso
             </Link>
           </div>

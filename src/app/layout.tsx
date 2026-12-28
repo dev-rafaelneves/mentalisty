@@ -7,16 +7,63 @@ import {
   THEME_INIT_SCRIPT,
   ThemeProvider,
 } from "@/components/theme-provider";
+import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
+const siteUrl = getSiteUrl();
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "Mentalisty — Gestão Clínica para Psicólogos",
+    default: "Mentalisty — Prontuário CFP, Agenda e Financeiro para Psicólogos",
     template: "%s | Mentalisty",
   },
   description:
-    "Sistema SaaS para psicólogos autônomos: agenda clínica, prontuário aderente ao CFP e LGPD, anotações privadas e controle financeiro com apoio ao Receita Saúde.",
+    "Sistema para psicólogos autônomos: agenda com bloqueios e .ics CFP, prontuário imutável (SHA-256), contrato terapêutico digital, escalas PHQ-9/GAD-7/DASS-21, documentos CFP, Livro-Caixa e Receita Saúde.",
+  keywords: [
+    "sistema para psicólogos",
+    "prontuário eletrônico psicologia CFP",
+    "agenda para psicólogo autônomo",
+    "receita saúde psicólogos",
+    "livro caixa carnê leão psicólogo",
+    "contrato terapêutico digital LGPD",
+    "PHQ-9 GAD-7 DASS-21 psicologia",
+    "documentos CFP resolução 06/2019",
+  ],
   applicationName: "Mentalisty",
+  authors: [{ name: "Mentalisty" }],
+  creator: "Mentalisty",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: siteUrl,
+    siteName: "Mentalisty",
+    title: "Mentalisty — Prontuário CFP, Agenda e Financeiro para Psicólogos",
+    description:
+      "Agenda clínica com .ics sigiloso, prontuário imutável (SHA-256), contrato digital LGPD, escalas PHQ-9/GAD-7/DASS-21, documentos CFP e Receita Saúde em um espaço sereno e gratuito para começar.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Mentalisty — Gestão Clínica para Psicólogos sob CFP e LGPD",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Mentalisty — Gestão Clínica para Psicólogos (CFP & LGPD)",
+    description:
+      "Prontuário CFP imutável, agenda recorrente com .ics, contrato terapêutico digital, escalas clínicas e Receita Saúde.",
+    images: ["/og-image.png"],
+  },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
