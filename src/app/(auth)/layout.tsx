@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { SkipToContentLink } from "@/components/ui/primitives";
 
 const MANIFESTO_POINTS = [
   {
@@ -36,6 +37,7 @@ export default function AuthLayout({
 }) {
   return (
     <div className="min-h-dvh grid lg:grid-cols-12 bg-background text-foreground">
+      <SkipToContentLink />
       {/* Editorial Deep Eucalyptus Brand Column */}
       <aside className="relative hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col justify-between overflow-hidden bg-gradient-to-br from-[#1f4e42] via-[#163a31] to-[#0f251f] p-11 xl:p-14 text-[#f6f9f7]">
         {/* Subtle warm terracotta & sage atmospheric glow */}
@@ -91,8 +93,8 @@ export default function AuthLayout({
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between gap-4 border-t border-white/12 pt-5 text-[11px] text-white/65">
-          <span>Mentalisty v1.0 · CFP Res. 01/2009 e 06/2019</span>
+        <div className="relative z-10 flex items-center justify-between gap-4 border-t border-white/12 pt-5 text-[11px] text-white/75">
+          <span>Mentalisty · CFP Res. 01/2009 e 06/2019</span>
           <div className="flex items-center gap-3">
             <Link href="/privacidade" className="hover:text-white transition-colors">
               Privacidade
@@ -120,7 +122,11 @@ export default function AuthLayout({
           <ThemeToggle variant="icon" />
         </header>
 
-        <main className="flex-1 flex flex-col justify-center px-4 py-8 sm:px-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 flex flex-col justify-center px-4 py-8 sm:px-8 focus:outline-none"
+        >
           <div className="mx-auto w-full max-w-md">{children}</div>
         </main>
 

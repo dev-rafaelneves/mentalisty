@@ -21,7 +21,7 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
     expect(css).toContain('"JetBrains Mono Variable"');
     expect(css).toContain("--background: #f7f4ee;");
     expect(css).toContain("--primary: #1f4e42;");
-    expect(css).toContain("--terracotta: #b86f49;");
+    expect(css).toContain("--terracotta: #9e5530;");
     expect(css).toContain(".dark {");
     expect(css).toContain("--background: #0f1613;");
     expect(css).toContain("--primary: #52ad8f;");
@@ -345,7 +345,7 @@ describe("Etapa V0 — Design System, Typography, Dual Theme & v1.0 Brand Founda
       expect(html).toContain("#DF9C6E");
       expect(html).toContain("#1f4e42");
       expect(html).toContain("#b86f49");
-      expect(html).toContain("Mentalisty v1.0");
+      expect(html).toContain("Mentalisty · Psicologia Clínica");
       expect(html).not.toMatch(/\bbeta\b/i);
     }
 

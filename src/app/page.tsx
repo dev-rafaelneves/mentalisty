@@ -21,7 +21,7 @@ import {
 } from "@/components/landing/landing-auth-actions";
 import { ProductShowcase } from "@/components/landing/product-showcase";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge, Button, Card, CardBody } from "@/components/ui/primitives";
+import { Badge, Button, Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
 import { getSiteUrl } from "@/lib/site-url";
 
 const PLATFORM_PILLARS = [
@@ -182,6 +182,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
+      <SkipToContentLink />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareJsonLd) }}
@@ -230,7 +231,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main id="main-content" className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {/* Editorial Hero Section */}
         <section className="relative overflow-hidden bg-editorial-atmosphere border-b border-border/70">
           <div className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-22 sm:pb-24">

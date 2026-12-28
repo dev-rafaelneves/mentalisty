@@ -93,7 +93,7 @@ export default function SignUpPage() {
       <CardHeader className="pb-5">
         <Badge tone="terracotta" className="mb-3">
           <Sparkles className="h-3 w-3" />
-          Mentalisty v1.0 · Gratuito para começar
+          Mentalisty · Gratuito para começar
         </Badge>
         <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-foreground">
           Criar sua conta

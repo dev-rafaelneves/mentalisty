@@ -16,7 +16,7 @@ import {
 import { BrandLogo } from "@/components/brand-logo";
 import { PublicIntakeForm } from "@/components/public-intake-form";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge, Card, CardBody } from "@/components/ui/primitives";
+import { Badge, Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
 import {
   type PublicIntakeValidationResult,
   validatePublicIntakeToken,
@@ -40,6 +40,7 @@ function PublicAnamnesisContent() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground py-6 sm:py-10 px-4 sm:px-6">
+      <SkipToContentLink />
       <div className="mx-auto max-w-2xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 pb-4">
           <BrandLogo href="" />
@@ -52,10 +53,16 @@ function PublicAnamnesisContent() {
           </div>
         </header>
 
+        <main id="main-content" tabIndex={-1} className="space-y-6 focus:outline-none">
         {!validation ? (
           <Card>
-            <CardBody className="py-14 flex items-center justify-center gap-2.5 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            <CardBody
+              role="status"
+              aria-live="polite"
+              aria-busy="true"
+              className="py-14 flex items-center justify-center gap-2.5 text-sm text-muted-foreground"
+            >
+              <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
               Validando link seguro...
             </CardBody>
           </Card>
@@ -175,6 +182,7 @@ function PublicAnamnesisContent() {
             </CardBody>
           </Card>
         )}
+        </main>
 
         <footer className="pt-2 pb-4 text-center text-xs text-muted-foreground">
           Protegido por sigilo profissional (CFP) e LGPD ·{" "}
@@ -195,7 +203,12 @@ export default function PublicAnamnesisPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-dvh flex items-center justify-center bg-background text-sm text-muted-foreground">
+        <div
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+          className="min-h-dvh flex items-center justify-center bg-background text-sm text-muted-foreground"
+        >
           Carregando formulário...
         </div>
       }

@@ -14,7 +14,7 @@ const buttonVariants = cva(
         outline:
           "border border-border bg-surface text-foreground hover:border-border-strong hover:bg-surface-muted/70",
         terracotta:
-          "bg-terracotta text-white hover:opacity-92 shadow-[0_1px_2px_rgba(122,66,36,0.22)]",
+          "bg-terracotta text-terracotta-button-foreground hover:opacity-92 shadow-[0_1px_2px_rgba(122,66,36,0.22)]",
         ghost:
           "text-muted-foreground hover:bg-surface-muted/80 hover:text-foreground",
         danger: "bg-danger text-danger-foreground hover:opacity-92",
@@ -177,13 +177,35 @@ export function AlertBanner({
       "border-red-200 bg-red-50/80 text-red-950 dark:border-red-800/70 dark:bg-red-950/45 dark:text-red-100",
   }[tone];
 
+  const isAssertive = tone === "danger";
+  const isAlert = tone === "danger" || tone === "warning";
+
   return (
     <div
-      role="alert"
+      role={isAlert ? "alert" : "status"}
+      aria-live={isAssertive ? "assertive" : "polite"}
+      aria-atomic="true"
       className={cn("rounded-xl border px-4 py-3 text-sm", styles, className)}
     >
       {title ? <p className="font-semibold mb-0.5">{title}</p> : null}
       <div>{children}</div>
     </div>
+  );
+}
+
+export function SkipToContentLink({
+  href = "#main-content",
+  label = "Pular para o conteúdo principal",
+}: {
+  href?: string;
+  label?: string;
+}) {
+  return (
+    <a
+      href={href}
+      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:inline-flex focus:items-center focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-[var(--shadow-elevated)] focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 focus:ring-offset-background"
+    >
+      {label}
+    </a>
   );
 }

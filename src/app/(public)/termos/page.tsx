@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, FileText } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge, Card, CardBody } from "@/components/ui/primitives";
+import { Badge, Card, CardBody, SkipToContentLink } from "@/components/ui/primitives";
 
 const SECTIONS = [
   { id: "objeto", label: "1. Objeto & Elegibilidade" },
@@ -15,6 +15,7 @@ const SECTIONS = [
 export default function TermsOfUsePage() {
   return (
     <div className="min-h-dvh flex flex-col bg-background text-foreground">
+      <SkipToContentLink />
       <header className="border-b border-border/80 bg-surface/90 backdrop-blur-md sticky top-0 z-20">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
           <BrandLogo href="/" />
@@ -35,13 +36,13 @@ export default function TermsOfUsePage() {
         <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-3">
           <Badge tone="terracotta">
             <FileText className="h-3.5 w-3.5" />
-            Mentalisty v1.0 · Condições de Uso
+            Mentalisty · Psicologia Clínica · Condições de Uso
           </Badge>
           <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground">
             Termos de Uso
           </h1>
           <p className="text-sm text-muted-foreground">
-            Versão 1.0 · Última atualização: Dezembro de 2026
+            Mentalisty · Psicologia Clínica · Atualizados em Dezembro de 2026
           </p>
 
           <div className="pt-2 flex flex-wrap gap-1.5">
@@ -58,7 +59,11 @@ export default function TermsOfUsePage() {
         </div>
       </div>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 space-y-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 space-y-6 focus:outline-none"
+      >
         <Card>
           <CardBody className="pt-7 space-y-8 text-sm text-foreground/90 leading-relaxed">
             <section id="objeto" className="space-y-2.5 scroll-mt-24">
@@ -82,19 +87,33 @@ export default function TermsOfUsePage() {
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
                   O conteúdo inserido em anamneses, evoluções do Prontuário
-                  Psicológico, adendos, Anotações Privadas e documentos emitidos
-                  é de responsabilidade exclusiva do profissional autor.
+                  Psicológico, adendos, Anotações Privadas, Contrato Terapêutico
+                  Digital e Documentos CFP (Declaração, Atestado, Relatório,
+                  Laudo e Parecer — Resolução CFP nº 06/2019) é de
+                  responsabilidade exclusiva do profissional autor.
                 </li>
                 <li>
-                  O módulo de apoio ao <strong>Receita Saúde</strong> organiza os
-                  dados recebidos e gera arquivos CSV para facilitar a rotina do
-                  profissional, mas{" "}
-                  <strong>não substitui a emissão oficial</strong> no aplicativo
-                  da Receita Federal nem orientação contábil especializada.
+                  As escalas clínicas disponíveis na plataforma (
+                  <strong>PHQ-9</strong>, <strong>GAD-7</strong> e{" "}
+                  <strong>DASS-21</strong>) são instrumentos de domínio público
+                  para rastreio e acompanhamento longitudinal, não restritos ao
+                  SATEPSI; seus escores auxiliam o acompanhamento terapêutico e{" "}
+                  <strong>não substituem a avaliação diagnóstica</strong> nem o
+                  manejo clínico de risco pelo psicólogo(a).
+                </li>
+                <li>
+                  Os módulos de apoio ao <strong>Receita Saúde</strong>,{" "}
+                  <strong>Livro-Caixa</strong> e{" "}
+                  <strong>Resumo Anual IRPF</strong> organizam recebimentos e
+                  despesas para facilitar a rotina contábil, mas{" "}
+                  <strong>não substituem a emissão oficial</strong> no aplicativo
+                  da Receita Federal, a validação de dedutibilidade fiscal nem a
+                  orientação de contador habilitado.
                 </li>
                 <li>
                   A guarda segura de credenciais de acesso e do dispositivo
-                  utilizado no consultório é de responsabilidade do usuário.
+                  utilizado no consultório (incluindo quando instalado como PWA
+                  no celular) é de responsabilidade do usuário.
                 </li>
               </ul>
             </section>
@@ -142,7 +161,7 @@ export default function TermsOfUsePage() {
         </Card>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>Mentalisty v1.0 · Termos de Uso</span>
+          <span>Mentalisty · Psicologia Clínica · Termos de Uso</span>
           <Link
             href="/privacidade"
             className="font-medium text-primary hover:underline"

@@ -15,6 +15,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-terracotta: var(--terracotta);
+  --color-terracotta-button-foreground: var(--terracotta-button-foreground);
   --color-terracotta-soft: var(--terracotta-soft);
   --color-terracotta-foreground: var(--terracotta-foreground);
   --color-muted-foreground: var(--muted-foreground);
@@ -29,7 +30,7 @@
 }
 
 /* ==========================================================================
-   Mentalisty v1.0 — Modo Claro Editorial ("Linen")
+   Mentalisty — Modo Claro Editorial ("Linen") · WCAG 2.1 AA
    ========================================================================== */
 :root {
   color-scheme: light;
@@ -45,13 +46,14 @@
   --primary-foreground: #f6f9f7;
   --accent: #e4efe9;
   --accent-foreground: #173d33;
-  --terracotta: #b86f49;
+  --terracotta: #9e5530;
+  --terracotta-button-foreground: #ffffff;
   --terracotta-soft: #f6eae1;
   --terracotta-foreground: #7a4224;
   --muted-foreground: #58665f;
   --danger: #b43c3c;
   --danger-foreground: #ffffff;
-  --warning: #b0731e;
+  --warning: #945c10;
   --success: #216847;
 
   --shadow-card: 0 1px 2px rgba(24, 35, 30, 0.04), 0 10px 26px -18px rgba(24, 35, 30, 0.12);
@@ -59,7 +61,7 @@
 }
 
 /* ==========================================================================
-   Mentalisty v1.0 — Modo Escuro Noturno ("Floresta Profunda")
+   Mentalisty — Modo Escuro Noturno ("Floresta Profunda") · WCAG 2.1 AA
    ========================================================================== */
 .dark {
   color-scheme: dark;
@@ -76,11 +78,12 @@
   --accent: #1c352d;
   --accent-foreground: #cce9dd;
   --terracotta: #d79268;
+  --terracotta-button-foreground: #1a0e07;
   --terracotta-soft: #2d2119;
   --terracotta-foreground: #f3c6a8;
   --muted-foreground: #9baaa2;
-  --danger: #de6060;
-  --danger-foreground: #ffffff;
+  --danger: #e56b6b;
+  --danger-foreground: #1a0707;
   --warning: #dba04b;
   --success: #45a878;
 
@@ -90,6 +93,25 @@
 
 html {
   scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:where(a, button, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 body {

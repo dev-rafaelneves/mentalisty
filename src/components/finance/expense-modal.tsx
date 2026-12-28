@@ -7,6 +7,7 @@ import {
   Button,
   Input,
 } from "@/components/ui/primitives";
+import { useDialogAccessibility } from "@/components/ui/use-dialog-a11y";
 import type { ClinicExpenseDoc, ExpenseCategory } from "@/lib/firebase/types";
 import {
   createClinicExpense,
@@ -89,6 +90,7 @@ export function ExpenseModal({
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useDialogAccessibility({ open, onClose });
 
   useEffect(() => {
     if (!open) return;
@@ -179,8 +181,15 @@ export function ExpenseModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="expense-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-surface shadow-2xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-surface shadow-2xl focus:outline-none"
+      >
         <div className="flex items-start justify-between gap-3 border-b border-border bg-editorial-atmosphere px-6 py-5">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta inline-flex items-center gap-1.5">

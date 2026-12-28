@@ -9,6 +9,7 @@ import {
   FieldLabel,
   Input,
 } from "@/components/ui/primitives";
+import { useDialogAccessibility } from "@/components/ui/use-dialog-a11y";
 import {
   createSessionOrSeries,
   type SelectablePatientOption,
@@ -64,6 +65,7 @@ export function NewSessionModal({
   const [endsOn, setEndsOn] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useDialogAccessibility({ open, onClose });
 
   if (!open) return null;
 
@@ -126,8 +128,15 @@ export function NewSessionModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-session-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-border bg-surface shadow-[var(--shadow-elevated)]">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-border bg-surface shadow-[var(--shadow-elevated)] focus:outline-none"
+      >
         <div className="flex items-center justify-between border-b border-border bg-editorial-atmosphere px-6 py-4">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-accent-foreground">

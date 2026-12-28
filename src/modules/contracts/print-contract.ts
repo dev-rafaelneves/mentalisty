@@ -261,7 +261,7 @@ export function renderContractPrintHtml(doc: TherapeuticContractDoc): string {
           </div>`
     }
 
-    <footer>Mentalisty v1.3 · Psicologia Clínica · Sigilo Profissional (CFP) &amp; LGPD (Lei nº 13.709/2018)</footer>
+    <footer>Mentalisty · Psicologia Clínica · Sigilo Profissional (CFP) &amp; LGPD (Lei nº 13.709/2018)</footer>
   </div>
 </body>
 </html>`;

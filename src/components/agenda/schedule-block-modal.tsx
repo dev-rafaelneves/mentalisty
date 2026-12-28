@@ -19,6 +19,7 @@ import {
   FieldLabel,
   Input,
 } from "@/components/ui/primitives";
+import { useDialogAccessibility } from "@/components/ui/use-dialog-a11y";
 import type {
   ScheduleBlockDoc,
   ScheduleBlockType,
@@ -81,6 +82,7 @@ export function ScheduleBlockModal({
   const [affectedWarning, setAffectedWarning] = useState<
     AffectedSessionWarning[]
   >([]);
+  const dialogRef = useDialogAccessibility({ open, onClose });
 
   if (!open) return null;
 
@@ -186,8 +188,15 @@ export function ScheduleBlockModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="schedule-block-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="my-auto w-full max-w-xl rounded-3xl border border-border bg-surface shadow-[var(--shadow-elevated)] overflow-hidden">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="my-auto w-full max-w-xl rounded-3xl border border-border bg-surface shadow-[var(--shadow-elevated)] overflow-hidden focus:outline-none"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border bg-editorial-atmosphere px-6 py-4">
           <div className="flex items-center gap-2.5">

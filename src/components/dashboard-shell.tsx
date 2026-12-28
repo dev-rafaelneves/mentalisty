@@ -15,7 +15,7 @@ import { useAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge, Button } from "@/components/ui/primitives";
+import { Badge, Button, SkipToContentLink } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -58,6 +58,7 @@ export function DashboardShell({
 
   return (
     <div className="min-h-dvh flex flex-col lg:flex-row bg-background text-foreground">
+      <SkipToContentLink />
       {/* Desktop Editorial Sidebar */}
       <aside className="hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 border-r border-border bg-surface">
         <div className="p-5 pb-4 border-b border-border/80">
@@ -138,7 +139,7 @@ export function DashboardShell({
                 {userName}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Mentalisty v1.3
+                Mentalisty · Psicologia Clínica
               </p>
             </div>
             <Button
@@ -186,7 +187,11 @@ export function DashboardShell({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 lg:pl-72 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 lg:pl-72 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-12 focus:outline-none"
+      >
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
           <PwaInstallBanner />
           {children}

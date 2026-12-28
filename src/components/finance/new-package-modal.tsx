@@ -8,6 +8,7 @@ import {
   FieldLabel,
   Input,
 } from "@/components/ui/primitives";
+import { useDialogAccessibility } from "@/components/ui/use-dialog-a11y";
 import type { BillingPackageType } from "@/lib/firebase/types";
 import { createBillingPackage } from "@/modules/finance/service";
 import { createBillingPackageSchema } from "@/modules/finance/validators";
@@ -42,6 +43,7 @@ export function NewPackageModal({
   const [expiresOn, setExpiresOn] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useDialogAccessibility({ open, onClose });
 
   if (!open) return null;
 
@@ -98,8 +100,15 @@ export function NewPackageModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-package-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-lg rounded-3xl border border-border bg-surface shadow-[var(--shadow-elevated)] overflow-hidden">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-lg rounded-3xl border border-border bg-surface shadow-[var(--shadow-elevated)] overflow-hidden focus:outline-none"
+      >
         <div className="flex items-center justify-between border-b border-border bg-editorial-atmosphere px-6 py-4">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-foreground">

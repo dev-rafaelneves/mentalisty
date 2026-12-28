@@ -29,6 +29,7 @@ import {
   FieldLabel,
   Input,
 } from "@/components/ui/primitives";
+import { useDialogAccessibility } from "@/components/ui/use-dialog-a11y";
 import { formatCentsToBrl } from "@/lib/validators";
 import { buildWhatsAppUrl, renderWhatsAppTemplate } from "@/lib/whatsapp";
 import {
@@ -116,6 +117,10 @@ export function SessionDrawer({
   const [docBusy, setDocBusy] = useState(false);
 
   const sessionId = session?.id ?? null;
+  const dialogRef = useDialogAccessibility({
+    open: Boolean(session),
+    onClose,
+  });
 
   const refreshBillingState = useCallback(async () => {
     if (!sessionId) {
@@ -372,8 +377,15 @@ export function SessionDrawer({
       role="dialog"
       aria-modal="true"
       aria-labelledby="session-drawer-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="flex max-h-[92dvh] sm:max-h-dvh sm:h-dvh w-full sm:max-w-md flex-col rounded-t-3xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-border bg-surface shadow-[var(--shadow-elevated)] overflow-hidden">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="flex max-h-[92dvh] sm:max-h-dvh sm:h-dvh w-full sm:max-w-md flex-col rounded-t-3xl sm:rounded-none border-t sm:border-t-0 sm:border-l border-border bg-surface shadow-[var(--shadow-elevated)] overflow-hidden focus:outline-none"
+      >
         {/* Mobile bottom-sheet drag indicator */}
         <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-editorial-atmosphere">
           <span

@@ -432,7 +432,7 @@ export function renderCfpDocumentPrintHtml(doc: CfpDocumentDoc): string {
       <strong>Sigilo Profissional (Resolução CFP nº 06/2019 e Código de Ética):</strong> Este documento é de natureza sigilosa e restrito à finalidade declarada acima, sendo vedada sua reprodução ou utilização para fins diversos sem consentimento expresso da pessoa atendida e respaldo legal.
     </div>
 
-    <footer>Mentalisty v1.2 · Psicologia Clínica · ${escapePrintHtml(meta.articleRef)}</footer>
+    <footer>Mentalisty · Psicologia Clínica · ${escapePrintHtml(meta.articleRef)}</footer>
   </div>
 </body>
 </html>`;

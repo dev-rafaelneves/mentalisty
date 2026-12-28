@@ -201,7 +201,7 @@ export function renderReceiptPrintHtml(doc: PaymentReceiptDocument): string {
       <strong>Nota informativa (Receita Saúde):</strong> Este recibo tem finalidade de controle interno e comprovação simples de pagamento. Para atendimentos prestados como Pessoa Física com dedução no IRPF, a emissão oficial do recibo deve ser registrada no aplicativo <strong>Receita Saúde</strong> (IN RFB nº 2.240/2024).
     </div>
 
-    <footer>Mentalisty v1.0 · Psicologia Clínica</footer>
+    <footer>Mentalisty · Psicologia Clínica</footer>
   </div>
 </body>
 </html>`;
@@ -340,7 +340,7 @@ export function renderAttendanceDeclarationPrintHtml(
     </div>
 
     <footer>
-      Documento emitido em conformidade com a Resolução CFP nº 06/2019 (sem registro de sintomas, diagnóstico ou CID) · Mentalisty v1.0.
+      Documento emitido em conformidade com a Resolução CFP nº 06/2019 (sem registro de sintomas, diagnóstico ou CID) · Mentalisty · Psicologia Clínica.
     </footer>
   </div>
 </body>
@@ -681,7 +681,7 @@ export function renderAnnualReportPrintHtml(
       <div class="meta">Psicólogo(a) · <span class="mono">CRP ${escapePrintHtml(report.psychologistCrp)}</span></div>
     </div>
 
-    <footer>Mentalisty v1.2 · Psicologia Clínica · Relatório Anual Livro-Caixa</footer>
+    <footer>Mentalisty · Psicologia Clínica · Relatório Anual Livro-Caixa</footer>
   </div>
 </body>
 </html>`;

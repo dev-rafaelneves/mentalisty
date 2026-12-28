@@ -394,7 +394,7 @@ export function renderProntuarioPrintHtml(doc: ProntuarioExportDocument): string
     </section>
 
     <footer>
-      Documento confidencial de sigilo profissional (Código de Ética Profissional do Psicólogo · CFP e LGPD) · Gerado pelo Mentalisty v1.0.
+      Documento confidencial de sigilo profissional (Código de Ética Profissional do Psicólogo · CFP e LGPD) · Mentalisty · Psicologia Clínica.
     </footer>
   </div>
 </body>
